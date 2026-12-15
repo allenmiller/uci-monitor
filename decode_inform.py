@@ -3,46 +3,15 @@
 
 import argparse
 import json
-import struct
 import subprocess
-import zlib
 from pathlib import Path
 
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 
-
-def decode_inform(frame, key):
-    if len(frame) < 40:
-        raise ValueError("Incomplete Inform header")
-
-    if frame[:4] != b"TNBU":
-        raise ValueError("Invalid Inform magic number")
-
-    version, mac, flags, nonce, payload_version, payload_length = (
-        struct.unpack(">I6sH16sII", frame[4:40])
-    )
-
-    if len(frame) != 40 + payload_length:
-        raise ValueError("Inform payload length mismatch")
-
-    plaintext = AESGCM(key).decrypt(
-        nonce,
-        frame[40:],
-        frame[:40],
-    )
-
-    document = json.loads(zlib.decompress(plaintext))
-
-    header = {
-        "version": version,
-        "mac": mac.hex(":"),
-        "flags": f"0x{flags:04x}",
-        "payload_version": payload_version,
-        "payload_length": payload_length,
-    }
-
-    return header, document
+from uci_monitor.decoder import (
+    load_key,
+    decode_capture_line,
+)
 
 
 def main():
@@ -64,8 +33,12 @@ def main():
 
     args = parser.parse_args()
 
-    key = bytes.fromhex(args.key_file.read_text().strip())
-    args.output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    key = load_key(args.key_file)
+    args.output_dir.mkdir(
+        parents=True,
+        exist_ok=True,
+        mode=0o700,
+    )
 
     command = [
         "tshark",
@@ -91,32 +64,28 @@ def main():
 
     for line in result.stdout.splitlines():
         try:
-            frame_number, timestamp, stream, payload = line.split("\t")
-            frame = bytes.fromhex(payload)
+            record = decode_capture_line(line, key)
 
-            header, document = decode_inform(frame, key)
+            stream = record["capture"]["tcp_stream"]
+            header = record["header"]
+            document = record["document"]
 
-            output = args.output_dir / f"inform-{int(stream):04d}.json"
+            output = (
+                args.output_dir / f"inform-{stream:04d}.json"
+            )
 
-            record = {
-                "capture": {
-                    "frame": int(frame_number),
-                    "timestamp": timestamp,
-                    "tcp_stream": int(stream),
-                },
-                "header": header,
-                "document": document,
-            }
-
-            output.write_text(json.dumps(record, indent=2) + "\n")
+            output.write_text(
+                json.dumps(record, indent=2) + "\n"
+            )
             output.chmod(0o600)
 
             docsis_log = document.get("ev_log_docsis", "")
             event_count = len(docsis_log.splitlines())
+            frame_size = 40 + header["payload_length"]
 
             print(
                 f"Stream {stream:>3}: "
-                f"{len(frame):>5} bytes, "
+                f"{frame_size:>5} bytes, "
                 f"{len(document):>3} JSON fields, "
                 f"{event_count:>3} DOCSIS log lines"
             )
