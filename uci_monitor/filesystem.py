@@ -24,6 +24,11 @@ def sync_directory(path):
 def ensure_private_directory(path):
     """Create the archive directory or validate it without changing its mode."""
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    validate_private_directory(path)
+
+
+def validate_private_directory(path):
+    """Check an existing archive directory without creating or changing it."""
     with directory_fd(path) as fd:
         info = os.fstat(fd)
         if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:

@@ -33,11 +33,12 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Missing newline repair and private preservation of ambiguous archive tails.
 - Restrictive archive file permissions.
 - Exclusive writer ownership per archive directory and locks for open UTC dates.
+- Verified temporary gzip copies under the daily archive lock.
 - Automated unit and regression testing.
 
 ### Planned capabilities
 
-- Verified, crash-safe archive compression.
+- Atomic gzip publication and interrupted-publication recovery.
 - Automatic reconnection and capture watchdog.
 - TOML-based configuration.
 - Raspberry Pi and systemd deployment.
@@ -233,7 +234,7 @@ On reopening a daily archive, the writer restores a missing newline on a complet
 
 By default the writer flushes and synchronizes records, repairs and recovery copies, and synchronizes the directory on daily open and after recovery file creation. `--no-fsync` still flushes writes but skips all of these synchronization calls. A power loss can then lose both a tail and its recovery copy. See [recovery and durability](docs/project-status.md#recovery-and-durability).
 
-Automatic archive compression and retention management are planned but not yet implemented.
+The [compression library](docs/project-status.md#verified-temporary-gzip-copies) prepares a verified temporary gzip copy for one past UTC date. The copy exists only inside a locked context. The collector does not run compression. Publication, original removal, automatic scheduling and retention management remain pending.
 
 An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
 
@@ -270,12 +271,14 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── decoder.py
 │   ├── capture.py
+│   ├── compression.py
 │   ├── filesystem.py
 │   ├── locking.py
 │   └── storage.py
 ├── tests/
 │   ├── test_decoder.py
 │   ├── test_capture.py
+│   ├── test_compression.py
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_storage.py

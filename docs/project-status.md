@@ -83,10 +83,12 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Add non-destructive tail recovery, filesystem safety checks and directory synchronization.
 
+- [x] Prepare and independently verify temporary gzip copies under the writer's date lock.
+
 ### Pending
 
-- [ ] Implement safe daily archive compression and interrupted-compression recovery.
-- [ ] Integrate daily locks into the future compressor.
+- [ ] Publish verified gzip archives without overwriting existing files.
+- [ ] Implement interrupted-publication recovery and late-record preservation.
 - [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
@@ -117,6 +119,7 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── decoder.py
 │   ├── capture.py
+│   ├── compression.py
 │   ├── filesystem.py
 │   ├── locking.py
 │   └── storage.py
@@ -127,6 +130,7 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── test_decoder.py
 │   ├── test_capture.py
+│   ├── test_compression.py
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_storage.py
@@ -362,6 +366,7 @@ Validated live tests:
 | Automated locking tests | 11 passed |
 | Writer and collector integration tests | 12 passed |
 | Storage durability and safety tests | 21 passed |
+| Verified compression tests | 25 passed |
 
 Run tests from the repository root:
 
@@ -369,7 +374,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 85-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
+The 110-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
 
 ## 13. Persistent telemetry archive
 
@@ -410,6 +415,26 @@ With synchronization enabled, `uci_monitor.filesystem.sync_directory()` calls `o
 
 `sync=False` (`--no-fsync`) retains locking, safety checks, preservation, checked writes and flushing, but skips file and directory fsync throughout. Power loss can then persist truncation before the recovery copy. Even with synchronization, guarantees depend on the OS, filesystem and storage hardware. Newly created ancestor directory entries are not separately synchronized. Parsing loads the entire unterminated suffix into memory. Raspberry Pi power-loss validation remains pending.
 
+### Verified temporary gzip copies
+
+`uci_monitor.compression.prepare_compression(directory, day, level=6)` is a context manager for one explicit UTC `datetime.date`. It requires an existing private archive directory. It takes the writer's exclusive date lock without waiting before inspecting the source. It rejects today and future dates. A past date and final newline are eligibility checks only. There is no grace period or line-by-line JSON validation.
+
+The source must be a nonempty, newline-terminated, singly linked regular file. The library opens it read-only with no-follow and nonblocking flags. It compares device, inode, size, nanosecond modification and status-change times, and link count on the open descriptor and directory entry. It rechecks after hashing, compression and verification. These checks assume trusted parents, a private local directory and cooperating writers. Normal reads may update access times.
+
+The library hashes the original, streams a second pass into gzip, then decompresses the finalized copy through EOF for an independent SHA-256 and uncompressed byte-count comparison. Each pass uses 128 KiB chunks. The second source pass trades additional disk reads for a baseline independent of the compression code. The gzip header omits the source filename and uses zero modification time. The writer finishes the gzip trailer before flushing and synchronizing the underlying temporary file.
+
+The yielded `PreparedArchive` exposes `source_path`, `temporary_path`, `source_identity`, `digest` and `check_source()`. A future publisher must operate inside this context, recheck identity and retain the lock through publication and any source removal. Lower-level `open_source`, `stream_digest`, `temporary_gzip` and `verify_gzip` do not acquire locks. Callers working on archives must hold the corresponding date lock throughout.
+
+| Outcome | Caller action |
+|---|---|
+| `LockBusy` | Skip the date and retry later |
+| `InvalidArchive` | Leave the candidate alone and inspect its eligibility |
+| `SourceChanged` (an `InvalidArchive`) | Discard the result and investigate concurrent changes |
+| `VerificationError` | Reject the gzip copy |
+| `OSError` | Report the filesystem failure, including a missing source or failed sync |
+
+Temporary files use exclusive creation in the archive directory with private mode `0600` and names like `.inform-<random>.gz.tmp`. Normal and exceptional exits remove the temporary name only if it still identifies the created file. Cleanup errors propagate. A crash or failed cleanup may leave a private scratch file. Treat it as sensitive and unverified. Temporary directory entries are not synchronized for publication. No final name is created, no existing gzip is consumed and the original is never removed. There is no archive discovery, recovery of interrupted publication, CLI or automatic compression.
+
 ### Compression measurements and policy
 
 | Metric | Measured or estimated value |
@@ -423,7 +448,7 @@ With synchronization enabled, `uci_monitor.filesystem.sync_directory()` calls `o
 | Estimated compressed storage/day | 2.49 MB |
 | Estimated compressed storage/year | 0.91 GB |
 
-Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Compression and expiration are not implemented.
+Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Only temporary compression and verification are implemented.
 
 ## 14. Operational status and precautions
 
@@ -435,7 +460,7 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-1. Implement safe daily gzip compression (`uci_monitor/compression.py`, proposed `compress_archives.py`) and synthetic tests. Acquire the same date lock as the writer before inspecting or modifying a candidate. Write a private temporary gzip file, verify decompressed content against the original using SHA-256, synchronize the replacement, publish atomically without clobbering unrelated files, synchronize the directory, then remove the original and synchronize the directory again. Handle interrupted operations and coexistence of original and gzip by verifying both before deleting anything. Define a policy for late records and clock changes. Never compress an active file.
+1. Extend the locked preparation context to publish verified gzip files atomically without overwriting existing names. Synchronize the directory before removing the original and again afterward. Handle interrupted operations and coexistence of original and gzip by verifying both before deleting anything. Define a policy for late records and clock changes. Never compress an active file.
 2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
 3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
