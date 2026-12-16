@@ -96,6 +96,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Implement Phase 9 live collector and capture session identification with synthetic validation.
 
+- [x] Implement Phase 10 transport reconnection, bounded backoff and orderly shutdown with synthetic tests.
+
 ### Pending
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
@@ -105,7 +107,7 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [ ] Implement timestamp normalization.
 - [ ] Implement capture gap detection.
 - [ ] Implement possible event log gap detection.
-- [ ] Implement automatic reconnection and watchdog.
+- [ ] Implement the Phase 11 capture inactivity watchdog.
 - [ ] Implement TOML configuration.
 - [ ] Implement configurable retention policies.
 - [ ] Deploy Raspberry Pi systemd service.
@@ -145,6 +147,7 @@ uci-monitor/
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_publication.py
+│   ├── test_reconnect.py
 │   ├── test_sessions.py
 │   ├── test_storage.py
 │   ├── test_supplemental.py
@@ -363,17 +366,29 @@ The device epoch and local timestamp agreed with Pacific Standard Time in the or
 
 ## 12. Continuous collector implementation
 
-`uci_monitor/capture.py` manages SSH and tshark subprocesses using a context manager and an OS pipe. SSH is noninteractive and uses keepalives; subprocess diagnostics remain on stderr. Unexpected EOF raises `CaptureError`. Both subprocesses are cleaned up on context exit.
+`uci_monitor/capture.py` manages SSH and tshark subprocesses using a context manager and an OS pipe. SSH is noninteractive and uses keepalives; subprocess diagnostics remain on stderr. Unexpected EOF raises `TransportError`, a retryable subclass of `CaptureError`. Both subprocesses are cleaned up on context exit.
 
 `collect_inform.py` validates the decoded management MAC, prints concise summaries and supports count-limited collection. It does not print complete telemetry. Default capture parameters match section 2 and can be overridden with `--gateway`, `--interface`, `--mac`, `--port`, `--user` and `--key-file`.
 
 ### Phase 9 capture session identification
 
-The collector generates one canonical UUIDv4 `capture.collector_id` per invocation. Each call to `run_capture_session()` starts a single pipeline with a fresh canonical UUIDv4 `capture.session_id` and a new `capture.session_sequence` starting at 1. Startup diagnostics report the IDs. The current collector invokes the pipeline once. Reconnection and watchdog behavior remain pending.
+The collector generates one canonical UUIDv4 `capture.collector_id` per invocation. Each call to `run_capture_session()` starts a single pipeline with a fresh canonical UUIDv4 `capture.session_id` and a new `capture.session_sequence` starting at 1. Startup diagnostics report the IDs. Phase 10 reuses this session boundary for replacement pipelines.
 
 The collector adds the fields after decoding and acceptance checks, before append. The sequence advances on successful append, or after the checks with `--no-archive`. Rejections consume no numbers. Storage errors remain fatal. Display failures cannot reuse an accepted number. UTC rollover and supplemental routing preserve both identities and sequence continuity.
 
 The decoder, offline output, modem document and Inform header remain unchanged. Existing records need no migration. Tail recovery validates each optional UUID and positive integer sequence when present and preserves malformed tails for inspection. See [live capture identity](telemetry-notes.md#live-capture-identity).
+
+### Phase 10 capture supervision
+
+`supervise_capture()` runs one pipeline at a time. Only `TransportError` triggers a retry. An unexpected EOF includes the observed SSH and tshark statuses when available. SSH exit 255 and immediate tshark EOF after launch remain retryable. Nonzero tshark status can also accompany truncated upstream input. No diagnostic text parsing is involved. Local launch and cleanup errors, archive or lock failures, key-loading failures and unexpected program errors are fatal. Rejected Inform records keep the current session alive and increment the record failure count.
+
+The session duration covers the pipeline invocation through context exit. Monotonic time controls duration, retry deadlines and actual elapsed backoff, including interrupted waits. After a transport loss, double the delay up to the cap without computing an unbounded exponent. A session lasting at least 300 seconds with at least one accepted record resets the next delay to 5 seconds by default. The default maximum is 60 seconds. Recovery never replenishes the invocation-wide retry budget. See the [collector options and exit policy](../README.md#reconnection-and-shutdown).
+
+Process callbacks stop and reap both children and close pipe descriptors before the supervisor can start a replacement. Each child gets bounded waits of five seconds after terminate and five after kill, including the fallback after a signaling error. A failed cleanup prevents retry. The archive instance and collector-wide lock survive backoff. `close_active_archive()` closes the daily file and releases its lock without changing totals. Subsequent appends re-evaluate publication state. Final shutdown releases directory ownership.
+
+SIGINT and SIGTERM handlers only record shutdown intent. The collector checks it at startup, between records and in short waits during capture and backoff. Pipe reads preserve partial lines across reads and check shutdown even without a complete line. No idle duration is interpreted as a fault. A live but stalled pipeline can persist until operator shutdown. Phase 11 will address inactivity detection. Previous handlers are restored after cleanup. The live writer uses nonblocking date lock attempts spaced 100 ms apart. Shutdown during contention cancels the pending record before file access and reports it without counting it. Collector ownership lasts through cleanup. Archive operations already in progress finish before shutdown. Other storage callers retain blocking acquisition by default.
+
+UTC diagnostics and the final summary distinguish failed transports, scheduled delays, actual replacement attempts and per-record errors. Successful recovery alone leaves count-limited completion successful. Intentional shutdown before any records also succeeds unless there was a record or fatal failure. Retry exhaustion and disabled reconnection after an unexpected transport failure exit 1.
 
 ### Validation results
 
@@ -393,6 +408,7 @@ The decoder, offline output, modem document and Inform header remain unchanged. 
 | Supplemental archive and timestamp tests | 20 passed |
 | Compressor CLI and discovery tests | 23 passed |
 | Phase 9 capture identity and recovery tests | 13 passed |
+| Phase 10 reconnection and shutdown tests | 45 passed |
 
 Run tests from the repository root:
 
@@ -400,7 +416,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-All 200 tests passed, including the 187 existing tests. Phase 9 used synthetic data and mocked pipelines. The running collector has not been upgraded to Phase 9. Section 14 records the separate Phase 8 live checks on Solstice.
+All 245 tests passed, including the previous 200. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. The running Phase 8 collector has not been upgraded or used to validate Phase 9 or Phase 10. Section 14 records the separate Phase 8 live checks on Solstice.
 
 ## 13. Persistent telemetry archive
 
@@ -564,7 +580,7 @@ The upgraded collector resumed collection at **2026-12-16 05:04:41.504 UTC** and
 
 ### Operational precautions
 
-The upgraded collector continues collecting telemetry in tmux on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. The collector has no automatic reconnection or stalled-stream watchdog. Sleep or network failures can still interrupt collection.
+The upgraded collector continues collecting telemetry in tmux on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. That running Phase 8 version has no automatic reconnection or stalled-stream watchdog. Sleep or network failures can still interrupt collection.
 
 Do not access secrets, actual captures, decoded telemetry or live archive contents without explicit authorization. Do not modify the gateway or install software on it. Keep sensitive data outside Git; consider moving production data and credentials outside the development workspace. Git ignore rules are not access controls.
 
@@ -572,10 +588,10 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-**Phase 9 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
+**Phase 10 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
-2. Implement automatic reconnection with bounded backoff in Phase 10 and stalled-stream detection in Phase 11. Use the new session identifiers for capture gap reporting. Distinguish transport failures from storage failures.
+2. Implement stalled-stream detection in Phase 11. Use the new session identifiers for capture gap reporting. Distinguish transport failures from storage failures.
 3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.

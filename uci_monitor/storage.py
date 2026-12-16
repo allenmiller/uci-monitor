@@ -7,6 +7,7 @@ import math
 import os
 import re
 import tempfile
+import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR
@@ -19,7 +20,11 @@ from .filesystem import (
     publication_state,
     sync_directory,
 )
-from .locking import archive_lock, collector_lock
+from .locking import LockBusy, archive_lock, collector_lock
+
+
+class ArchiveWaitCancelled(RuntimeError):
+    """Shutdown cancelled a busy date lock wait before archive access."""
 
 
 class StorageError(RuntimeError):
@@ -143,7 +148,8 @@ class TelemetryArchive:
     sync=False still flushes writes but skips all file and directory fsyncs.
     """
 
-    def __init__(self, directory, sync=True):
+    def __init__(self, directory, sync=True, *, stop_requested=None):
+        self._stop_requested = stop_requested
         self.directory = Path(directory)
         self.sync = sync
 
@@ -164,7 +170,7 @@ class TelemetryArchive:
             ensure_private_directory(self.directory)
             with ExitStack() as pending:
                 pending.enter_context(collector_lock(self.directory))
-                pending.callback(self._close_daily)
+                pending.callback(self.close_active_archive)
                 self._owner = pending.pop_all()
         except OSError as exc:
             raise StorageError(f"Cannot initialize {self.directory}: {exc}") from exc
@@ -228,10 +234,22 @@ class TelemetryArchive:
 
     def _open_archive(self, date):
         """Open the archive corresponding to a UTC date."""
-        self._close_daily()
+        self.close_active_archive()
         path = self.directory / f"inform-{date}.jsonl"
         with ExitStack() as pending:
-            pending.enter_context(archive_lock(self.directory, date))
+            if self._stop_requested is None:
+                pending.enter_context(archive_lock(self.directory, date))
+            else:
+                while True:
+                    try:
+                        pending.enter_context(archive_lock(self.directory, date, blocking=False))
+                        break
+                    except LockBusy:
+                        if self._stop_requested():
+                            raise ArchiveWaitCancelled from None
+                        time.sleep(0.1)
+                        if self._stop_requested():
+                            raise ArchiveWaitCancelled
             published, _ = publication_state(path)
             if published is not None:
                 path = path.with_suffix(".late.jsonl")
@@ -274,7 +292,7 @@ class TelemetryArchive:
                 self._flush(self._file)
             except BaseException:
                 # A retry must inspect any partially written tail under lock.
-                self._close_daily()
+                self.close_active_archive()
                 raise
 
             self.records_written += 1
@@ -288,11 +306,15 @@ class TelemetryArchive:
                 f"Unable to archive Inform record: {exc}"
             ) from exc
 
-    def _close_daily(self):
+    def close_active_archive(self):
+        """Close the daily file and release its lock, retaining writer ownership."""
         self._file = None
         self._date = None
         self._path = None
-        self._daily.close()
+        try:
+            self._daily.close()
+        except OSError as exc:
+            raise StorageError(f"Cannot close active archive: {exc}") from exc
 
     def close(self):
         """Release the daily archive, then directory ownership."""

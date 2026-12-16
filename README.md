@@ -24,6 +24,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 
 - Remote packet capture using the gateway's native `tcpdump`.
 - Continuous packet streaming over SSH.
+- Automatic capture reconnection with bounded exponential backoff.
 - HTTP extraction and TCP reassembly using `tshark`.
 - AES-GCM authentication and decryption of Inform messages.
 - Zlib payload decompression.
@@ -40,7 +41,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 ### Planned capabilities
 
 - Controlled validation of compression on the deployment host.
-- Automatic reconnection and capture watchdog.
+- Stalled-stream watchdog.
 - TOML-based configuration.
 - Raspberry Pi and systemd deployment.
 - Persistent DOCSIS event extraction and deduplication.
@@ -190,7 +191,7 @@ python collect_inform.py \
 
 Replace the gateway hostname, capture interface and modem management MAC address with the appropriate values for your environment.
 
-The collector stops on interruption, reaching the requested message count, capture failure (including unexpected EOF), or storage failure. It does not reconnect automatically or detect a stalled stream.
+The collector reconnects automatically after unexpected capture EOF. The count limit applies to accepted records across the whole invocation. A connected but silent pipeline can remain stalled indefinitely. Inactivity detection is planned for Phase 11.
 
 For a limited collection test:
 
@@ -203,6 +204,26 @@ To display all available collector options:
 ```bash
 python collect_inform.py --help
 ```
+
+### Reconnection and shutdown
+
+| Option | Default | Meaning |
+|---|---:|---|
+| `--no-reconnect` | Off | Exit on the first transport loss |
+| `--retry-initial-delay` | 5 s | First delay and delay after a healthy session |
+| `--retry-max-delay` | 60 s | Upper bound, at least the initial delay |
+| `--retry-reset-after` | 300 s | Minimum session duration to reset the delay, also requiring one accepted record |
+| `--max-retries` | 0 | Replacement pipelines allowed over the entire invocation. Zero allows unlimited retries |
+
+Delays and the reset threshold must be positive finite seconds. Scheduled waits have a 1 ms floor even for smaller configured maxima, so rounding cannot turn a tiny delay into an immediate retry. Consecutive short or empty sessions produce delays of 5, 10, 20, 40, 60, 60 seconds by default, without jitter. A healthy session resets the next delay only. With `--max-retries 2`, at most three pipelines can start including the initial attempt.
+
+SSH disconnects, gateway unavailability and remote tcpdump termination normally surface as unexpected EOF. SSH status 255 can also indicate persistent configuration or authentication trouble. It remains retryable without parsing SSH diagnostics. Use a finite retry limit or `--no-reconnect` when troubleshooting. Missing local executables, local launch or cleanup failures, invalid Inform keys, collector lock contention, storage failures and unexpected program errors stop collection.
+
+An incompatible tshark can start and immediately exit. The [tshark manual](https://www.wireshark.org/docs/man-pages/tshark.html) provides no portable exit-code rule for distinguishing this from truncated upstream input. Either child can still be running at EOF. Ambiguous EOF remains retryable, even with a nonzero tshark status. A persistent misconfiguration can therefore retry indefinitely with default settings. Startup reports the interface, port and archive sync mode. Gateway, modem MAC and local paths are omitted for privacy.
+
+During backoff the collector keeps directory ownership and closes the active archive. The next accepted record reopens its UTC date under the daily lock, including supplemental routing if the date was compressed while disconnected. UTC diagnostics distinguish scheduled retries, session starts and first accepted records. The summary counts actual replacement attempts separately from transport losses and rejected records.
+
+Ctrl-C and SIGTERM request orderly shutdown. While a compressor owns the date lock, the collector checks for shutdown between attempts about every 100 ms. Cancellation reports the pending record as unarchived and unaccepted. Once acquired, the lock protects recovery and append through completion. Child cleanup allows each process five seconds after termination and another five after kill. Failure to confirm reaping stops collection. In-flight archive work and child cleanup can delay exit. Successful count completion or intentional shutdown, even before the first record, exits 0 if there were no record failures. A recovered disconnect alone does not cause failure. Rejected records still produce final status 1, as do fatal errors, exhausted retries and transport loss with reconnect disabled. Invalid arguments exit 2.
 
 ### Telemetry archives
 
@@ -320,6 +341,7 @@ uci-monitor/
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_publication.py
+│   ├── test_reconnect.py
 │   ├── test_sessions.py
 │   ├── test_storage.py
 │   ├── test_supplemental.py
