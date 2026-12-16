@@ -1,8 +1,9 @@
 # Offline DOCSIS and RF analysis
 
 A5.1, A5.1R and A4.1 have passed synthetic validation with 66 analysis tests
-and 291 collector tests. Operational validation of A4.1 against the frozen
-[Incident 001](incidents/2026-12-16.md) evidence remains pending.
+and 291 collector tests. A4.1 is complete following [operational validation](#incident-001-operational-validation)
+against the frozen Incident 001 dataset. The next analysis phase is
+**A5.2 — detailed DOCSIS event analysis**.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.
@@ -216,7 +217,32 @@ The coverage plot (`03_measurement_coverage.png`) distinguishes all three
 reference states by valid channel count. Empty inputs retain CSV headers
 and plots with unavailable measurements identified.
 
-The next step is separate validation against frozen Incident 001 evidence.
-The stricter slot and validity checks may change which comparisons qualify.
-Multi-file replay, wrap inference and detailed DOCSIS event analysis remain
-outside this phase.
+### Incident 001 operational validation
+
+A4.1 reproduced all principal numerical findings of the preliminary
+[Incident 001 investigation](incidents/2026-12-16.md) for the fixed reference
+population. The frozen input contained 3,175 snapshots (55,870,937 bytes).
+The validation explicitly selected 19 downstream SC-QAM frequencies from
+387 through 495 MHz in 6 MHz steps, including 465 MHz.
+
+Of 3,174 adjacent snapshot pairs, 3,168 were complete, 3 partial and 3
+unavailable. Complete comparisons across the full snapshot totaled 143,270
+uncorrectable increments. The largest burst was 83,123 at 21:44:19 UTC,
+followed in size by 11,055.
+
+| December 16, 2026 window (UTC) | Uncorrectable increments |
+|---|---:|
+| Baseline 20:40–21:40 | 0 |
+| Incident 21:40–21:50 | 83,123 |
+| Recovery 21:50–22:10 | 0 |
+
+The incident window also recorded 13,511 correctable increments.
+Reference measurement coverage was **100% during the incident window**.
+Both endpoints of each comparison had to fall inside the half-open window.
+The zero baseline and recovery counts apply to uncorrectable increments
+on the selected channels. They do not describe 801 MHz or other frequencies
+outside the reference set.
+
+Keep validation reports private and separate from the original evidence
+bundle and its checksum manifest. Multi-file replay and counter wrap
+inference remain outside A4.1.

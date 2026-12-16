@@ -326,9 +326,11 @@ compares downstream SC-QAM counters across adjacent snapshots, reports rejected
 comparisons and ranks bursts only when the fixed population is complete.
 Codeword increments cannot establish IP packet loss.
 
-All 66 synthetic analysis tests and 291 collector tests passed. Validation
-against frozen Incident 001 evidence remains pending. A5.2 will cover detailed
-DOCSIS event analysis.
+**A4.1 is complete.** [Operational validation](docs/analysis.md#incident-001-operational-validation)
+on the frozen Incident 001 dataset reproduced all principal numerical findings
+for the 19-frequency reference population. All 66 synthetic analysis tests and
+291 collector tests passed. The next analysis phase is **A5.2 — detailed DOCSIS
+event analysis**.
 
 Install the pinned analysis dependencies in a dedicated environment.
 

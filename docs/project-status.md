@@ -102,12 +102,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete A5.1 exploratory analysis and A5.1R reliability corrections.
 
-- [x] Implement A4.1 downstream SC-QAM counter comparisons with synthetic tests.
+- [x] Complete A4.1 downstream SC-QAM counter analysis and operational validation against the frozen Incident 001 dataset.
 
 ### Pending
 
-- [ ] Validate A4.1 against the frozen Incident 001 snapshot under separate authorization.
-- [ ] A5.2 — detailed DOCSIS event analysis, including rolling-log saturation.
+- [ ] A5.2 — detailed DOCSIS event analysis, the next exploratory analysis phase.
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
@@ -452,8 +451,14 @@ inside the window. Observed increments cannot identify exact error times.
 
 The 36 A4.1 tests bring the synthetic analysis suite to 66 passing tests with
 Agg and UserWarning treated as an error. All 291 collector tests passed.
-The preliminary incident calculations used different eligibility rules.
-Validating this implementation against the frozen evidence is a separate step.
+
+**Operational validation passed.** The [frozen Incident 001 analysis](analysis.md#incident-001-operational-validation)
+reproduced all principal numerical findings for the 19-frequency reference
+population. Across 3,175 snapshots, 3,168 comparisons were complete, 3 partial
+and 3 unavailable. Complete comparisons totaled 143,270 uncorrectable
+increments. Incident coverage was 100%, with 13,511 correctable and 83,123
+uncorrectable increments. Baseline and recovery each had zero uncorrectable
+increments on the reference channels.
 
 ### Validation results
 
@@ -670,12 +675,9 @@ reported latency excursion coinciding with DOCSIS synchronization loss
 and 83,123 new uncorrectable codewords in one comparison across 19 downstream
 frequencies. The physical cause and relationship to latency remain undetermined.
 
-1. **A4.1 — operational validation pending.** Check the fixed 19-frequency
-   population and window coverage against the frozen investigation. Explain
-   differences in eligibility before comparing other bursts.
-2. **A5.2 — detailed DOCSIS event analysis.** Investigate synchronization and
+1. **A5.2 — detailed DOCSIS event analysis.** Investigate synchronization and
    recovery events, rolling-log saturation and possible observation gaps.
-3. Correlate further incidents with independent latency measurements when
+2. Correlate further incidents with independent latency measurements when
    available. The monitoring service remains deferred as described in section 17.
 
 ## 16. Development handoff
