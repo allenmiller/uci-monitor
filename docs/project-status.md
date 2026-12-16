@@ -1,7 +1,7 @@
 # UCI Monitor — Project Status
 
 **Last updated:** December 15, 2026  
-**Status:** Proof of concept complete; continuous collector implementation pending.
+**Status:** Continuous capture and persistent JSONL archiving validated; supervised collection active on Solstice; production deployment pending.
 
 ## 1. Project objectives
 
@@ -35,9 +35,11 @@ Primary objectives:
 | Development host | Solstice, macOS |
 | Production host | Raspberry Pi, deployment pending |
 | Repository | ~/git/github/allenmiller/uci-monitor |
-| Version control | Git, GitLab |
+| Version control | Git, GitHub |
 | Python environment | .venv |
 | External Python dependency | cryptography |
+| Development Python | 3.15.3 |
+| Development tshark | 5.0.0 |
 
 Passwordless SSH access from Solstice to the gateway has been established and tested.
 
@@ -64,12 +66,24 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [x] Verify refactored decoder against original capture.
 - [x] Commit successful refactoring.
 
+- [x] Implement 18 decoder and 13 capture unit tests.
+- [x] Implement continuous collector with SSH/tshark lifecycle management.
+- [x] Validate count-limited and Ctrl-C shutdown, including local and remote process cleanup.
+- [x] Implement daily JSONL archive writer and 10 storage tests.
+- [x] Validate exact round trip of 14 real records.
+- [x] Integrate archive writer into live collector.
+- [x] Validate live archive permissions and persistence across restarts (eight chronological records).
+- [x] Measure gzip compression efficiency.
+- [x] Pass all 41 automated tests (standalone modules).
+- [x] Start supervised collection in tmux on Solstice.
+
 ### Pending
 
-- [ ] Implement automated decoder unit tests.
-- [ ] Implement reusable live capture module.
-- [ ] Implement continuous collector.
-- [ ] Implement complete telemetry archive.
+- [ ] Confirm storage and collector integration commits and pushes.
+- [ ] Implement safe daily archive compression and interrupted-compression recovery.
+- [ ] Implement single-instance locking and writer/compressor coordination.
+- [ ] Implement capture session identification.
+
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
 - [ ] Implement timestamp normalization.
@@ -89,14 +103,25 @@ Current implemented files and local working data:
 ```text
 uci-monitor/
 ├── .gitignore
+├── collect_inform.py
 ├── decode_inform.py
 ├── requirements.txt
 ├── uci_monitor/
 │   ├── __init__.py
-│   └── decoder.py
+│   ├── decoder.py
+│   ├── capture.py
+│   └── storage.py
 ├── docs/
+│   ├── project-status.md
 │   └── telemetry-notes.md
 ├── tests/
+│   ├── __init__.py
+│   ├── test_decoder.py
+│   ├── test_capture.py
+│   └── test_storage.py
+├── data/
+│   ├── archive-test/
+│   └── telemetry/
 ├── systemd/
 ├── secrets/
 │   └── uci_authkey
@@ -112,9 +137,9 @@ uci-monitor/
 
 Empty directories may not be tracked by Git.
 
-The authentication key, packet captures, decoded telemetry and virtual environment are excluded from version control.
+The authentication key, packet captures, decoded telemetry, persistent data directory and virtual environment are excluded from version control.
 
-The decoded Inform documents contain potentially sensitive device information and tokens. They must not be committed to GitLab.
+The decoded Inform documents contain potentially sensitive device information and tokens. They must not be committed to Git.
 
 ## 5. Inform protocol
 
@@ -293,4 +318,105 @@ Comparison of the two distinct event snapshots:
 | Common events | 7 |
 | Added events | 13 |
 | Removed events | 13 |
-|
+
+The snapshots contain seven common events, but the longest exact suffix/prefix overlap is zero. The T3 event at 16:32:14 disappears while older entries remain. Consequently, a simple rolling-window overlap algorithm is insufficient.
+
+A multiset comparison (`collections.Counter`) was validated on the two snapshots. There are 33 observed event occurrences across their multiset union: 17 T3 timeouts and 16 CM-STATUS notices. Persistent deduplication is not implemented yet. Proposed identity: modem, log type, resolved timestamp, full raw message and occurrence index. Track maximum observed multiplicity across snapshots, including reappearances. Identical events that never coexist in a snapshot cannot always be distinguished. Preserve raw snapshots and flag possible gaps rather than claiming lossless event capture.
+
+## 11. RF telemetry and timestamp findings
+
+See `docs/telemetry-notes.md` for detailed field observations. The original capture showed 26 active downstream SC-QAM channels, one downstream OFDM channel, four upstream SC-QAM channels and one upstream OFDMA channel. Treat a slot as active only when locked and its frequency is positive. Some zero-frequency slots misleadingly report `Locked`.
+
+Two snapshots showed temporary zero-frequency/zero-counter values in a contiguous suffix of downstream slots. This may reflect incomplete statistics retrieval, but the cause is unconfirmed. Preserve raw values, mark invalid samples, and use the last valid per-channel baseline and actual elapsed time for rate calculations. Handle reboot, channel reassignment and counter resets separately. Downstream SNR is reported with a negative sign; preserve raw values until interpretation is validated. Upstream `pwr_1_6` appears bandwidth-normalized; do not compare it directly with aggregate OFDMA power.
+
+The device epoch and local timestamp agreed with Pacific Standard Time in the original capture. DOCSIS event lines lack year and timezone. Future normalization should preserve raw timestamps, infer the year relative to device time, handle DST ambiguity and clock changes, and store UTC when resolvable. `bootid` was -1; use uptime and estimated boot epoch as additional evidence, not a guaranteed unique boot identifier.
+
+## 12. Continuous collector implementation
+
+`uci_monitor/capture.py` manages SSH and tshark subprocesses using a context manager and an OS pipe. SSH is noninteractive and uses keepalives; subprocess diagnostics remain on stderr. Unexpected EOF raises `CaptureError`. Both subprocesses are cleaned up on context exit.
+
+`collect_inform.py` validates the decoded management MAC, prints concise summaries and supports count-limited collection. It does not print complete telemetry. Default capture parameters match section 2 and can be overridden with `--gateway`, `--interface`, `--mac`, `--port`, `--user` and `--key-file`.
+
+Validated live tests:
+
+| Test | Result |
+|---|---|
+| Five-message capture | 5 decoded, 0 failures, 99.3 seconds |
+| Ctrl-C capture | 3 decoded, 0 failures, exit status 0 |
+| Local and remote process checks | No leftover capture processes detected in either test |
+| Automated decoder tests | 18 passed |
+| Automated capture tests | 13 passed |
+| Automated storage tests | 10 passed |
+
+Run tests from the repository root:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+The 41-test baseline covers the standalone modules, not every collector integration or failure path.
+
+## 13. Persistent telemetry archive
+
+`uci_monitor/storage.py` provides `TelemetryArchive` and `StorageError`. Complete decoded records are the authoritative historical data source; future event and metrics databases should be rebuildable from them.
+
+- Compact UTF-8 JSONL, one complete record per line.
+- Daily files named `inform-YYYY-MM-DD.jsonl`, using UTC packet capture date.
+- Append across restarts; recover incomplete trailing lines on reopening.
+- Flush each record and fsync by default; this reduces but does not eliminate crash-loss risk.
+- Archive directory mode 0700 and file mode 0600.
+- Single writer assumed; no enforced lock yet.
+- Refuse appending to a date with an existing compressed archive.
+- Storage errors should terminate collection rather than silently discard data.
+
+Collector storage options: `--archive-dir` (default `data/telemetry`), `--no-archive`, `--no-fsync`. Archiving is enabled by default.
+
+Validation: 14 offline records restored exactly, 246,113 bytes; live collection archived five records (87,802 bytes), followed by three more after restart. All eight records were valid JSON with 70 document fields and strictly increasing capture timestamps. File and directory permissions were verified. TCP stream numbers restarted at zero, so frame and stream numbers are not globally unique identifiers.
+
+### Compression measurements and policy
+
+| Metric | Measured or estimated value |
+|---|---:|
+| Sample records | 14 |
+| Uncompressed bytes | 246,113 |
+| Gzip level 6 bytes | 8,870 |
+| Compression ratio | 27.75:1 |
+| Savings | 96.4% |
+| Estimated raw storage/day | 69.04 MB |
+| Estimated compressed storage/day | 2.49 MB |
+| Estimated compressed storage/year | 0.91 GB |
+
+Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Compression and expiration are not implemented.
+
+## 14. Operational status and precautions
+
+As of December 15, 2026 (local time), the user reports that collection is running in a tmux session on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. The current collector has no automatic reconnection or stalled-stream watchdog; tmux alone does not protect against sleep or network failures.
+
+Do not access secrets, actual captures, decoded telemetry or live archive contents without explicit authorization. Do not modify the gateway or install software on it. Keep sensitive data outside Git; consider moving production data and credentials outside the development workspace. Git ignore rules are not access controls.
+
+## 15. Revised development roadmap
+
+Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
+
+1. Implement safe daily gzip compression (`uci_monitor/compression.py`, proposed `compress_archives.py`) and synthetic tests. Coordinate with the writer before operating on live data; implement locking or equivalent safe coordination first. Write a private temporary gzip file, verify decompressed content against the original using SHA-256, synchronize the replacement, publish atomically without clobbering unrelated files, synchronize the directory, then remove the original and synchronize the directory again. Handle interrupted operations and coexistence of original and gzip by verifying both before deleting anything. Define a policy for late records and clock changes. Never compress an active file.
+2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
+3. Implement TOML configuration, single-instance enforcement (if not already completed for compression), and optional retention policies. Default to no automatic deletion.
+4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
+5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
+6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.
+
+## 16. Development handoff
+
+Transition to Codex-assisted development in VS Code is planned. Create repository-level `AGENTS.md` with testing, security and operational constraints; maintain README for installation and usage. Start with a read-only review of tracked source, tests, documentation and Git history. Do not initiate live capture or access the gateway during automated development without authorization. Use synthetic fixtures for tests and review diffs before committing.
+
+Confirmed Git history (pushed to GitHub):
+
+| Commit | Description |
+|---|---|
+| `44d241d` | Implement and test continuous live Inform collector |
+| `fbc9756` | Add automated Inform decoder unit tests |
+| `df1479f` | Document completed investigation and collector implementation roadmap |
+| `6a1443e` | Extract reusable Inform decoder and capture line parser |
+| `940036c` | Initial working UCI Inform decoder and telemetry investigation |
+
+Storage and integration were implemented and validated after this confirmed Git baseline; their commit hashes and push status have not been supplied. Inspect `git status` and `git log` before making changes. The next implementation task is safe compression, with writer coordination and synthetic tests before touching live archives.

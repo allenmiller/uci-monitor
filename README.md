@@ -1,0 +1,337 @@
+# UCI Monitor
+
+A persistent telemetry collection and diagnostic monitoring system for the Ubiquiti UniFi Cable Internet (UCI) DOCSIS cable modem.
+
+## Overview
+
+UCI Monitor captures, decrypts and archives the Inform messages exchanged between a UCI cable modem and its UniFi gateway.
+
+The primary motivation is to preserve DOCSIS event logs and RF channel statistics that would otherwise be lost due to the modem's limited historical logging capabilities.
+
+The collected telemetry provides a foundation for long-term monitoring, connectivity troubleshooting and identifying potential cable Internet service impairments.
+
+No additional software is required on the UniFi gateway.
+
+## Project status
+
+**Under active development.**
+
+Continuous telemetry collection, authenticated Inform decoding and persistent local archiving are implemented and validated.
+
+The intended production environment is a Raspberry Pi running an unattended monitoring service.
+
+### Implemented capabilities
+
+- Remote packet capture using the gateway's native `tcpdump`.
+- Continuous packet streaming over SSH.
+- HTTP extraction and TCP reassembly using `tshark`.
+- AES-GCM authentication and decryption of Inform messages.
+- Zlib payload decompression.
+- Complete JSON telemetry preservation.
+- Daily UTC-based JSONL archives.
+- Persistent storage across collector restarts.
+- Recovery of incomplete trailing archive records.
+- Restrictive archive file permissions.
+- Automated unit and regression testing.
+
+### Planned capabilities
+
+- Verified, crash-safe archive compression.
+- Automatic reconnection and capture watchdog.
+- Single-instance locking.
+- TOML-based configuration.
+- Raspberry Pi and systemd deployment.
+- Persistent DOCSIS event extraction and deduplication.
+- Capture and event log gap detection.
+- Historical RF channel statistics and error rate analysis.
+- Historical visualization and diagnostic reporting.
+
+## Architecture
+
+```text
+┌──────────────────────┐
+│ Ubiquiti UCI Modem   │
+└──────────┬───────────┘
+           │
+           │ UniFi Inform messages
+           │ HTTP / TCP 8080
+           ▼
+┌──────────────────────┐
+│ UniFi Gateway        │
+│ Native tcpdump       │
+└──────────┬───────────┘
+           │
+           │ SSH / PCAP stream
+           ▼
+┌──────────────────────┐
+│ Monitoring Host      │
+│                      │
+│ tshark               │
+│     │                │
+│ Inform decoder       │
+│     │                │
+│ Telemetry archive    │
+└──────────┬───────────┘
+           │
+           │ Historical telemetry
+           ▼
+┌──────────────────────┐
+│ Analysis (planned)   │
+│                      │
+│ DOCSIS event DB      │
+│ RF statistics       │
+│ Visualization        │
+└──────────────────────┘
+```
+
+The monitoring host performs all packet processing, decryption, storage and analysis.
+
+Complete decoded Inform archives are the authoritative historical data source. Derived databases, metrics and reports should be rebuildable from these archives.
+
+## Requirements
+
+### Monitoring host
+
+- macOS or Linux
+- Python 3
+- OpenSSH client
+- Wireshark command-line utility (`tshark`)
+- Python `cryptography` package
+- Sufficient local storage for telemetry archives
+
+Development and initial validation have been performed on macOS using Python 3.15.3 and TShark 5.0.0.
+
+### UniFi environment
+
+- Ubiquiti UCI cable modem
+- Compatible UniFi gateway
+- SSH access to the gateway
+- Native `tcpdump` utility on the gateway
+- UCI-specific Inform authentication key
+
+The initial implementation has been validated against a UniFi Cloud Gateway Ultra.
+
+Compatibility with other gateway models and firmware versions has not yet been established.
+
+## Installation
+
+Clone the repository:
+
+```bash
+git clone git@github.com:allenmiller/uci-monitor.git
+cd uci-monitor
+```
+
+Create and activate a Python virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Install Python dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Verify that the required external utilities are available:
+
+```bash
+command -v ssh
+command -v tshark
+```
+
+### Authentication key
+
+The collector requires the device-specific UCI Inform authentication key.
+
+Store the key as a 32-character hexadecimal string in:
+
+```text
+secrets/uci_authkey
+```
+
+Protect the key directory and file:
+
+```bash
+chmod 700 secrets
+chmod 600 secrets/uci_authkey
+```
+
+Never commit the authentication key to version control.
+
+See the project documentation for additional information about authentication key retrieval.
+
+## Usage
+
+### Offline packet capture decoding
+
+Decode a previously collected PCAP file:
+
+```bash
+python decode_inform.py captures/uci-inform.pcap
+```
+
+Decoded Inform documents are written to the `decoded/` directory.
+
+### Continuous telemetry collection
+
+Run the live collector:
+
+```bash
+python collect_inform.py \
+    --gateway GATEWAY_HOSTNAME \
+    --interface CAPTURE_INTERFACE \
+    --mac UCI_MANAGEMENT_MAC
+```
+
+Replace the gateway hostname, capture interface and modem management MAC address with the appropriate values for your environment.
+
+The collector runs continuously until interrupted.
+
+For a limited collection test:
+
+```bash
+python collect_inform.py --count 5
+```
+
+To display all available collector options:
+
+```bash
+python collect_inform.py --help
+```
+
+### Telemetry archives
+
+By default, decoded telemetry is stored in:
+
+```text
+data/telemetry/
+```
+
+Archives are organized by UTC capture date:
+
+```text
+inform-2026-12-15.jsonl
+inform-2026-12-16.jsonl
+```
+
+Each line contains a complete JSON record with three primary components:
+
+| Component | Contents |
+|---|---|
+| `capture` | Packet capture timestamp, frame number and TCP stream |
+| `header` | Decoded Inform protocol header |
+| `document` | Complete decoded Inform telemetry |
+
+The collector appends to existing daily archives and synchronizes records to disk by default.
+
+Automatic archive compression and retention management are planned but not yet implemented.
+
+Only one collector should write to a given archive directory.
+
+## Available telemetry
+
+The decoded Inform documents contain approximately 70 top-level fields, including:
+
+| Field | Description |
+|---|---|
+| `ev_log_docsis` | DOCSIS event log |
+| `ev_log_unifi` | UniFi event log |
+| `ds_table` | Downstream SC-QAM statistics |
+| `us_table` | Upstream SC-QAM statistics |
+| `ofdm_table` | Downstream OFDM statistics |
+| `ofdma_table` | Upstream OFDMA statistics |
+| `ci_state_table` | Cable interface state |
+| `sys_stats` | System statistics |
+| `uptime` | Modem uptime |
+
+Complete telemetry is retained rather than limiting collection to a predefined set of metrics.
+
+## Repository structure
+
+```text
+uci-monitor/
+├── README.md
+├── requirements.txt
+├── decode_inform.py
+├── collect_inform.py
+├── uci_monitor/
+│   ├── __init__.py
+│   ├── decoder.py
+│   ├── capture.py
+│   └── storage.py
+├── tests/
+│   ├── test_decoder.py
+│   ├── test_capture.py
+│   └── test_storage.py
+└── docs/
+    ├── project-status.md
+    └── telemetry-notes.md
+```
+
+Local working directories excluded from version control include:
+
+```text
+.venv/
+secrets/
+captures/
+decoded/
+data/
+```
+
+## Development
+
+Activate the virtual environment:
+
+```bash
+source .venv/bin/activate
+```
+
+Run the complete automated test suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Development principles:
+
+- Prioritize reliability and data integrity.
+- Preserve complete original telemetry.
+- Keep capture, decoding, storage and analysis logically separated.
+- Make incremental, independently testable changes.
+- Use synthetic telemetry for automated tests.
+- Maintain compatibility with macOS and Linux.
+- Avoid unnecessary dependencies.
+- Avoid modifying the UniFi gateway.
+
+## Documentation
+
+- [Project status](docs/project-status.md) — implementation status, validated milestones, architectural decisions and development roadmap.
+- [Telemetry notes](docs/telemetry-notes.md) — protocol investigation, DOCSIS event behavior and RF telemetry observations.
+
+## Security and privacy
+
+Decoded Inform messages may contain sensitive device identifiers, network information and authentication-related tokens.
+
+Authentication keys, packet captures, decoded telemetry and historical archives must not be committed to version control.
+
+Git exclusions are not a substitute for appropriate filesystem permissions and access controls.
+
+The collector requires privileged SSH access to the UniFi gateway. Protect SSH credentials and restrict access to the monitoring host.
+
+## Related projects
+
+The following projects provided useful references during the Inform protocol investigation:
+
+- [uci-inform-exporter](https://gitlab.com/robry84/uci-inform-exporter)
+- [NetworkOptimizer](https://github.com/Ozark-Connect/NetworkOptimizer)
+
+## Disclaimer
+
+This is an independent project and is not affiliated with or endorsed by Ubiquiti.
+
+The UniFi Inform protocol and telemetry formats may change with firmware or controller updates.
+
+The project is under active development and is not yet intended for unattended production use.
