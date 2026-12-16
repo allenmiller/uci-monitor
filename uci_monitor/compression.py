@@ -1,7 +1,7 @@
 """Prepare, publish and recover verified gzip copies under the UTC date lock.
 
-prepare_compression and compress_archive acquire locks. Callers using lower-level helpers
-on archive files must hold that same lock for the entire operation.
+prepare_compression and compress_archive acquire locks. preview_archive is
+advisory and unlocked. Other helpers require the caller to hold the date lock.
 """
 
 import gzip
@@ -13,7 +13,7 @@ import stat
 import tempfile
 import zlib
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -158,6 +158,8 @@ class IneligibleDate(InvalidArchive):
 class RemovalError(OSError):
     """The JSONL source may already have been unlinked."""
 
+    operation = "original removal"
+
 
 @dataclass(frozen=True)
 class CompressionResult:
@@ -165,25 +167,62 @@ class CompressionResult:
 
     action: str
     original_retained: bool
+    # Measurements are supplemental to the original action/retention identity.
+    original_bytes: int = field(default=0, compare=False)
+    gzip_bytes: int = field(default=0, compare=False)
 
 
 @contextmanager
-def _eligible_archive(directory, day, grace_hours, now):
+def _locked_archive(directory, day):
     directory = Path(directory)
     validate_private_directory(directory)
     with archive_lock(directory, day, blocking=False):
-        if not math.isfinite(grace_hours) or grace_hours < 0:
-            raise ValueError("grace_hours must be finite and nonnegative")
-        reference = datetime.now(timezone.utc) if now is None else now
-        if reference.utcoffset() is None:
-            raise ValueError("now must be timezone-aware")
-        utc = reference.astimezone(timezone.utc)
-        if day >= utc.date():
-            raise IneligibleDate("Expected a completed UTC day")
-        end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
-        if (utc - end).total_seconds() < grace_hours * 3600:
-            raise IneligibleDate("UTC archive day or grace period has not ended")
         yield directory / f"inform-{day.isoformat()}.jsonl"
+
+
+def _check_eligibility(day, grace_hours, now, *, missing=False):
+    if not math.isfinite(grace_hours) or grace_hours < 0:
+        raise ValueError("grace_hours must be finite and nonnegative")
+    reference = datetime.now(timezone.utc) if now is None else now
+    if reference.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    if missing:
+        return
+    utc = reference.astimezone(timezone.utc)
+    if day >= utc.date():
+        raise IneligibleDate("Expected a completed UTC day")
+    end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+    if (utc - end).total_seconds() < grace_hours * 3600:
+        raise IneligibleDate("UTC archive day or grace period has not ended")
+
+
+def _inspect_date(path, day, grace_hours, now):
+    """Read metadata only. The caller must hold the lock for authoritative use."""
+    info, temporary = publication_state(path)
+    source = stat_if_present(path)
+    if source is not None and (not stat.S_ISREG(source.st_mode) or source.st_nlink != 1):
+        raise InvalidArchive("Expected a singly linked regular archive")
+    if info is not None:
+        late = stat_if_present(path.with_suffix(".late.jsonl"))
+        if late is not None and (not stat.S_ISREG(late.st_mode) or late.st_nlink != 1):
+            raise InvalidArchive("Unsafe supplemental archive")
+    _check_eligibility(day, grace_hours, now, missing=source is None and info is None)
+    if source is not None and not source.st_size:
+        raise InvalidArchive("Empty archive")
+    return source, info, temporary
+
+
+def preview_archive(directory, day, *, grace_hours=24, now=None):
+    """Return an advisory action without opening payloads or acquiring locks."""
+    if type(day) is not date:
+        raise TypeError("day must be a datetime.date")
+    directory = Path(directory)
+    validate_private_directory(directory)
+    path = directory / f"inform-{day.isoformat()}.jsonl"
+    source, info, _ = _inspect_date(path, day, grace_hours, now)
+    if source is None:
+        return "missing" if info is None else "already_compressed"
+    return "would_publish" if info is None else "would_recover"
 
 
 @contextmanager
@@ -206,7 +245,8 @@ def _prepare_locked(path, level):
 @contextmanager
 def prepare_compression(directory, day: date, *, level=6, grace_hours=24, now=None):
     """Yield a temporary copy under the date lock without publishing it."""
-    with _eligible_archive(directory, day, grace_hours, now) as path:
+    with _locked_archive(directory, day) as path:
+        _check_eligibility(day, grace_hours, now)
         publication_state(path)
         with _prepare_locked(path, level) as prepared:
             yield prepared
@@ -291,14 +331,14 @@ def compress_archive(directory, day: date, *, keep_original=True, level=6,
     """
     if type(keep_original) is not bool:
         raise TypeError("keep_original must be a boolean")
-    removal_possible = False
+    removal_stage = None
     try:
-        with _eligible_archive(directory, day, grace_hours, now) as path:
+        with _locked_archive(directory, day) as path:
             final = path.with_suffix(".jsonl.gz")
-            info, temporary = publication_state(path)
-            if stat_if_present(path) is None:
+            source, info, temporary = _inspect_date(path, day, grace_hours, now)
+            if source is None:
                 action = "missing" if info is None else "already_compressed"
-                return CompressionResult(action, False)
+                return CompressionResult(action, False, gzip_bytes=info.st_size if info else 0)
 
             if info is None:
                 with _prepare_locked(path, level) as prepared:
@@ -315,18 +355,17 @@ def compress_archive(directory, day: date, *, keep_original=True, level=6,
             _check_gzip(final, info)
             _check_source(path, original)
             if not keep_original:
-                removal_possible = True
-                try:
-                    path.unlink()
-                except OSError:
-                    # An uncertain unlink result must not promise the source survived.
-                    removal_possible = stat_if_present(path) is None
-                    raise
+                removal_stage = "original unlink"
+                path.unlink()
+                removal_stage = "archive directory synchronization"
                 sync_directory(path.parent)
-            return CompressionResult(action, keep_original)
+                removal_stage = "post-removal lock cleanup"
+            return CompressionResult(action, keep_original, original.st_size, info.st_size)
     except OSError as exc:
-        if removal_possible:
-            raise RemovalError(
+        if removal_stage:
+            error = RemovalError(
                 "Original may already be unlinked, removal durability or cleanup uncertain"
-            ) from exc
+            )
+            error.operation = removal_stage
+            raise error from exc
         raise

@@ -34,6 +34,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Restrictive archive file permissions.
 - Exclusive writer ownership per archive directory and locks for open UTC dates.
 - Verified gzip preparation, atomic publication and recovery under a daily lock.
+- Standalone compressor with UTC date discovery and a read-only preview.
 - Automated unit and regression testing.
 
 ### Planned capabilities
@@ -246,6 +247,33 @@ An archiving collector claims the directory before starting capture. A competing
 
 Older collectors do not honor these advisory locks. Never start a second collector against a directory used by an older process.
 
+### Standalone archive compressor
+
+Use only isolated synthetic fixtures until a coordinated collector upgrade and controlled live validation are authorized. The examples assume an existing private directory named `synthetic-archives` owned by the caller with mode `0700`. The command never creates the directory or repairs its permissions.
+
+```bash
+.venv/bin/python compress_archives.py --help
+.venv/bin/python compress_archives.py --archive-dir ./synthetic-archives --dry-run
+.venv/bin/python compress_archives.py --archive-dir ./synthetic-archives --date 2020-01-01 --verbose
+.venv/bin/python compress_archives.py --archive-dir ./synthetic-archives --date 2020-01-01 --remove-original
+```
+
+| Option | Behavior |
+|---|---|
+| `--archive-dir PATH` | Required. No default location |
+| `--date YYYY-MM-DD` | Select one UTC date. Otherwise process discovered dates oldest first |
+| `--dry-run` | Advisory metadata preview without locks, changes or content verification |
+| `--remove-original` | Explicitly remove verified base JSONL after successful publication or recovery. Default keeps it |
+| `--grace-hours HOURS` | Finite nonnegative hours after the day ends, default 24. Current and future dates remain excluded |
+| `--level LEVEL` | Gzip level 0–9 for new copies, default 6 |
+| `--verbose` | Show settings, completed operation sizes and sanitized causes for uncertain removals |
+
+Discovery considers exact daily JSONL, gzip and supplemental names. Preview cannot establish lock availability, valid record boundaries, gzip integrity or equality. A real operation rechecks the date under the writer's lock. Gzip-only entries are reported without verifying their contents. Keep supplemental files and recovery binaries for independent replay and inspection.
+
+The summary measures logical bytes for completed operations. `new_gzip` counts newly published copies and `existing_gzip` counts pre-existing gzip files. `net_change` is new gzip bytes minus confirmed original bytes removed. A positive value means growth. Retained originals produce no removal credit. Failed or uncertain operations are excluded, so the total may differ from the actual change on disk.
+
+Exit codes are 0 for success and ordinary skips, 1 for conflicts, operational errors or an explicitly requested missing date, 2 for invalid arguments and 130 for interruption. Ordinary date errors allow later dates to proceed. If removal is uncertain, the batch stops. Inspect the affected files before retrying. See [batch processing](docs/project-status.md#batch-processing) for details.
+
 ## Available telemetry
 
 The decoded Inform documents contain approximately 70 top-level fields, including:
@@ -273,6 +301,7 @@ uci-monitor/
 ├── requirements.txt
 ├── decode_inform.py
 ├── collect_inform.py
+├── compress_archives.py
 ├── uci_monitor/
 │   ├── __init__.py
 │   ├── decoder.py
@@ -285,6 +314,7 @@ uci-monitor/
 │   ├── test_decoder.py
 │   ├── test_capture.py
 │   ├── test_compression.py
+│   ├── test_compressor_cli.py
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_publication.py

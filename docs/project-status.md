@@ -89,6 +89,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Preserve late records in append-only supplemental files and select UTC dates with exact epoch precision.
 
+- [x] Add chronological archive discovery, an advisory preview and the standalone compressor CLI.
+
 ### Pending
 
 - [ ] Coordinate collector upgrade and controlled publication validation before live use.
@@ -116,6 +118,7 @@ uci-monitor/
 ├── AGENTS.md
 ├── README.md
 ├── collect_inform.py
+├── compress_archives.py
 ├── decode_inform.py
 ├── requirements.txt
 ├── uci_monitor/
@@ -134,6 +137,7 @@ uci-monitor/
 │   ├── test_decoder.py
 │   ├── test_capture.py
 │   ├── test_compression.py
+│   ├── test_compressor_cli.py
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_publication.py
@@ -374,6 +378,7 @@ Validated live tests:
 | Verified compression tests | 28 passed |
 | Publication and recovery tests | 31 passed |
 | Supplemental archive and timestamp tests | 20 passed |
+| Compressor CLI and discovery tests | 23 passed |
 
 Run tests from the repository root:
 
@@ -381,7 +386,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 164-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
+The 187-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
 
 ## 13. Persistent telemetry archive
 
@@ -418,7 +423,7 @@ The writer logs the selected supplemental path on opening. The same directory ow
 
 The date comes from the original capture timestamp. Decimal epoch strings are floored to whole seconds before UTC conversion, including negative values. ISO strings with offsets convert to UTC, and naive ISO strings are interpreted as UTC. The writer stores the supplied timestamp unchanged. Existing float inputs cannot regain precision already lost before storage. A clock regression can reopen an earlier date without changing the policy.
 
-Future readers should group exact filenames by UTC day. Read the base JSONL when unpublished. For a published date use the verified gzip once, checking any retained JSONL for agreement before treating it as a duplicate. Flag conflicts or missing gzip counterparts for inspection. Include the supplemental JSONL once in addition to the base. Exclude scratch files, locks and recovery binaries. Arrival order may differ from capture order. Neither compression nor interrupted-publication recovery includes supplemental bytes in a digest or removes them. There is no supplemental compression, merging, numbering, discovery or replay implementation.
+Future readers should group exact filenames by UTC day. Read the base JSONL when unpublished. For a published date use the verified gzip once, checking any retained JSONL for agreement before treating it as a duplicate. Flag conflicts or missing gzip counterparts for inspection. Include the supplemental JSONL once in addition to the base. Exclude scratch files, locks and recovery binaries. Arrival order may differ from capture order. Neither compression nor interrupted-publication recovery includes supplemental bytes in a digest or removes them. The compressor discovers supplemental names for consistency checks. Supplemental compression, merging, numbering and historical replay remain pending.
 
 ### Recovery and durability
 
@@ -476,7 +481,17 @@ The lock spans inspection through the final directory sync. Busy dates raise `Lo
 3. For an existing pair, open both files read-only and compare the full decompressed SHA-256 and byte count with the original. Recheck descriptors and names before and after syncing the gzip and directory. If exactly two links exist, require a same-directory scratch name matching `.inform-[a-z0-9_]{8}.gz.tmp` on the same inode. Remove only that verified extra name, sync the directory and verify again. Unknown links are an error. Unrelated scratch files and recovery binaries are left alone.
 4. Revalidate both names. When removal is requested, unlink only the original and sync the directory. An error before unlink leaves the source in place under the cooperating-writer assumption. A failed first directory sync or scratch unlink may leave a two-link gzip. A later failure may leave an ordinary pair. Retry the same date to verify those states. `RemovalError` means the source may already be gone and durability or cleanup is uncertain. Inspect before retrying. A gzip-only retry does not certify a previous directory sync.
 
-The filesystem must support hard links, read-only file sync and directory sync. There is no overwrite fallback. The lock protects cooperating processes, with trusted parents and a private local directory. Name checks do not defend against arbitrary hostile directory mutation. A crash can leave sensitive scratch files for manual inspection. Archive discovery, scheduling, the compressor CLI and expiration remain pending.
+The filesystem must support hard links, read-only file sync and directory sync. There is no overwrite fallback. The lock protects cooperating processes, with trusted parents and a private local directory. Name checks do not defend against arbitrary hostile directory mutation. A crash can leave sensitive scratch files for manual inspection. Scheduling and expiration remain pending.
+
+### Batch processing
+
+The [compressor CLI](../README.md#standalone-archive-compressor) requires an explicit private directory. Without `--date`, it groups exact `inform-YYYY-MM-DD.jsonl`, `inform-YYYY-MM-DD.jsonl.gz` and `inform-YYYY-MM-DD.late.jsonl` names by valid calendar date and sorts chronologically. It ignores scratch files, recovery binaries, lock files and noncanonical dates. Discovery collects names without following symlinks. A canonical symlink or unsafe file is a conflict on inspection. A supplied date bypasses enumeration.
+
+Discovery and `preview_archive()` are advisory. Dry-run checks names, metadata and eligibility without reading payloads, changing permissions, taking locks or creating any files. Its prospective counts are separate from completed actions. It cannot detect a busy date, establish content equality or predict successful publication. Ordinary filesystem access times can change.
+
+For real work the CLI delegates each date to `compress_archive()`, which revalidates state and measurements under the date lock. The result adds defaulted `original_bytes` and `gzip_bytes` fields excluded from equality comparisons for compatibility. Sizes refer to logical file lengths. Gzip-only dates contribute their existing compressed length and zero original bytes. Successfully recovered pairs contribute existing gzip bytes, never newly published bytes. The signed net change is newly published bytes minus confirmed JSONL removal bytes. It excludes block allocation, locks, temporary files, supplements and all failed operations, including uncertain removals. Dry-run reports no measured byte change.
+
+Busy, ineligible and vanished discovered dates are skips. A missing explicitly selected date is an error. Conflicts and ordinary filesystem failures are counted separately and the batch continues. `RemovalError` stops the batch immediately. The last unlink may already have succeeded. An interrupt stops scheduling further dates and returns 130. Inspect interrupted dates before retrying. Exit 0 covers ordinary completion, 1 covers operational errors and 2 covers argument errors. The running pre-upgrade collector remains incompatible with live use, including validation against its archive directory.
 
 ### Compression measurements and policy
 

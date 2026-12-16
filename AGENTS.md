@@ -49,7 +49,7 @@ Run the complete test suite using:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The current validated baseline is 164 passing tests (41 original, 11 locking, 12 integration, 21 durability, 28 compression, 31 publication and 20 supplemental tests).
+The current validated baseline is 187 passing tests (41 original, 11 locking, 12 integration, 21 durability, 28 compression, 31 publication, 20 supplemental and 23 compressor CLI tests).
 
 Do not initiate live capture or access the gateway without explicit authorization.
 
@@ -89,6 +89,8 @@ A live collector may already be running in a tmux session.
 Do not terminate, restart or interfere with an existing collector without explicit authorization.
 
 Do not run multiple collectors against the same archive directory.
+
+Use isolated synthetic directories for compressor CLI tests, including dry-run previews. Do not target live archives without explicit authorization and coordinated collector deployment.
 
 ## Current development priorities
 
