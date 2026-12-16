@@ -100,18 +100,22 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Add Phase 11 capture and accepted-record watchdogs and capture gap reporting.
 
+- [x] Complete A5.1 exploratory analysis and A5.1R reliability corrections.
+
 ### Pending
+
+- [ ] A5.2 — detailed DOCSIS event analysis (next exploratory phase).
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
-- [ ] Implement timestamp normalization.
+- [ ] Implement persistent event timestamp normalization.
 - [ ] Implement possible event log gap detection.
 - [ ] Implement TOML configuration.
 - [ ] Implement configurable retention policies.
 - [ ] Deploy Raspberry Pi systemd service.
-- [ ] Implement RF metrics processing.
+- [ ] Implement persistent RF metrics processing.
 - [ ] Implement historical aggregation and visualization.
 
 ## 4. Repository structure
@@ -127,6 +131,14 @@ uci-monitor/
 ├── compress_archives.py
 ├── decode_inform.py
 ├── requirements.txt
+├── requirements-analysis.txt
+├── analysis/
+│   ├── archive_reader.py
+│   ├── docsis_events.py
+│   ├── rf_statistics.py
+│   └── rf_transitions.py
+├── tests_analysis/
+│   └── test_analysis.py
 ├── uci_monitor/
 │   ├── __init__.py
 │   ├── decoder.py
@@ -136,6 +148,7 @@ uci-monitor/
 │   ├── locking.py
 │   └── storage.py
 ├── docs/
+│   ├── analysis.md
 │   ├── project-status.md
 │   └── telemetry-notes.md
 ├── tests/
@@ -399,6 +412,30 @@ Each timeout unwinds the capture context and uses Phase 10 supervision. The summ
 
 The live reader bounds pending input at 16 MiB per line and resynchronizes after the next LF. The summary counts oversized and invalid UTF-8 frames separately from record rejections. Live timestamp validation uses the storage UTC range before append in both modes. A local 40-digit decimal context preserves gap differences through 28 fractional places across the supported range. The storage format and recovery rules are unchanged.
 
+### A5.1 and A5.1R exploratory analysis
+
+The [offline analysis scripts](analysis.md) produce DOCSIS event, channel
+statistics and RF transition reports for a single uncompressed JSONL archive.
+The shared reader fixes one byte boundary per invocation. Capture extrema
+define the reporting period, while archive order defines first observation.
+The event report flags ambiguous local times. Frequency availability counts
+distinct snapshots and reports duplicate rows.
+
+Reference power uses equally weighted frequencies with valid power in every
+snapshot after taking the median of duplicate readings. It is unavailable
+when no frequency qualifies.
+
+**Implementation validation** passed all 30 synthetic analysis tests using
+Agg with Matplotlib UserWarning treated as an error. All 291 collector
+regression tests also passed. These checks used no live telemetry.
+
+**Exploratory findings** in sections 10 and 11 describe earlier observations.
+The December 16 windows, transition markers and four upstream frequencies
+are incident-specific inputs. The synthetic tests do not validate those
+observations, their causes or the accuracy of any outage inference.
+Persistent event storage, general archive replay and cross-file deduplication
+remain future work.
+
 ### Validation results
 
 | Test | Result |
@@ -596,7 +633,7 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 ## 15. Revised development roadmap
 
-Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
+Reliable permanent collection on the Raspberry Pi remains the deployment priority. Exploratory analysis proceeds independently. Historical archives allow later replay and correction of analytical algorithms.
 
 **Phase 11 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
 

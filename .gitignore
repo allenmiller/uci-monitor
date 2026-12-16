@@ -1,5 +1,6 @@
 .DS_Store
 .venv/
+/.venv-analysis/
 __pycache__/
 captures/
 *.pcap

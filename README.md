@@ -38,6 +38,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Verified gzip preparation, atomic publication and recovery under a daily lock.
 - Standalone compressor with UTC date discovery and a read-only preview.
 - Automated unit and regression testing.
+- Exploratory DOCSIS event reports, RF statistics and transition plots.
 
 ### Planned capabilities
 
@@ -79,10 +80,10 @@ The intended production environment is a Raspberry Pi running an unattended moni
            │ Historical telemetry
            ▼
 ┌──────────────────────┐
-│ Analysis (planned)   │
+│ Offline analysis     │
 │                      │
-│ DOCSIS event DB      │
-│ RF statistics       │
+│ DOCSIS event reports │
+│ RF statistics        │
 │ Visualization        │
 └──────────────────────┘
 ```
@@ -317,6 +318,22 @@ The summary measures logical bytes for completed operations. `new_gzip` counts n
 
 Exit codes are 0 for success and ordinary skips, 1 for conflicts, operational errors or an explicitly requested missing date, 2 for invalid arguments and 130 for interruption. Ordinary date errors allow later dates to proceed. If removal is uncertain, the batch stops. Inspect the affected files before retrying. See [batch processing](docs/project-status.md#batch-processing) for details.
 
+## Offline analysis
+
+The [analysis guide](docs/analysis.md) covers the three exploratory scripts,
+their assumptions, CSV and PNG outputs, and the separate synthetic test suite.
+A5.1 and A5.1R are complete. All 30 synthetic analysis tests and 291 collector
+tests passed. Each invocation reads a single uncompressed JSONL archive.
+The next exploratory phase is **A5.2 — detailed DOCSIS event analysis**.
+
+Install the pinned analysis dependencies in a dedicated environment.
+
+```bash
+python3 -m venv .venv-analysis
+.venv-analysis/bin/python -m pip install -r requirements-analysis.txt
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
+```
+
 ## Available telemetry
 
 The decoded Inform documents contain approximately 70 top-level fields, including:
@@ -342,6 +359,14 @@ uci-monitor/
 ├── AGENTS.md
 ├── README.md
 ├── requirements.txt
+├── requirements-analysis.txt
+├── analysis/
+│   ├── archive_reader.py
+│   ├── docsis_events.py
+│   ├── rf_statistics.py
+│   └── rf_transitions.py
+├── tests_analysis/
+│   └── test_analysis.py
 ├── decode_inform.py
 ├── collect_inform.py
 ├── compress_archives.py
@@ -368,6 +393,7 @@ uci-monitor/
 │   ├── test_supplemental.py
 │   └── test_writer_locking.py
 └── docs/
+    ├── analysis.md
     ├── project-status.md
     └── telemetry-notes.md
 ```
@@ -376,6 +402,7 @@ Local working directories excluded from version control include:
 
 ```text
 .venv/
+.venv-analysis/
 secrets/
 captures/
 decoded/
@@ -390,7 +417,7 @@ Activate the virtual environment:
 source .venv/bin/activate
 ```
 
-Run the complete automated test suite:
+Run the collector test suite:
 
 ```bash
 python -m unittest discover -s tests -v
