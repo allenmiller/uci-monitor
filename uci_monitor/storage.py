@@ -11,6 +11,7 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from pathlib import Path
+from uuid import UUID
 
 from .filesystem import (
     ensure_private_directory,
@@ -85,6 +86,26 @@ def _capture_date(timestamp):
     return datetime.fromtimestamp(whole, tz=timezone.utc).date()
 
 
+def _valid_session_metadata(capture):
+    """Historical records may lack any of the live collector fields."""
+    for name in ("collector_id", "session_id"):
+        if name in capture:
+            value = capture[name]
+            if not isinstance(value, str):
+                return False
+            try:
+                identifier = UUID(value)
+            except ValueError:
+                return False
+            if identifier.version != 4 or str(identifier) != value:
+                return False
+    if "session_sequence" in capture:
+        sequence = capture["session_sequence"]
+        if type(sequence) is not int or sequence < 1:
+            return False
+    return True
+
+
 def _valid_record(data):
     """Recognize the decoder envelope without imposing a telemetry schema."""
     try:
@@ -102,7 +123,8 @@ def _valid_record(data):
         _capture_date(capture["timestamp"])
         integers = (capture["frame"], capture["tcp_stream"], header["payload_length"])
         return (
-            all(type(value) is int and value >= 0 for value in integers)
+            _valid_session_metadata(capture)
+            and all(type(value) is int and value >= 0 for value in integers)
             and isinstance(header["mac"], str)
             and re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", header["mac"]) is not None
         )

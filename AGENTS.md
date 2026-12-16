@@ -49,7 +49,7 @@ Run the complete test suite using:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The current validated baseline is 187 passing tests (41 original, 11 locking, 12 integration, 21 durability, 28 compression, 31 publication, 20 supplemental and 23 compressor CLI tests).
+The current validated baseline is 200 passing tests (187 through Phase 7 and 13 Phase 9 session tests).
 
 Do not initiate live capture or access the gateway without explicit authorization.
 

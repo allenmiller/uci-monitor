@@ -6,9 +6,12 @@
 import argparse
 import sys
 import time
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from contextlib import ExitStack
+from uuid import uuid4
+
 from cryptography.exceptions import InvalidTag
 
 from uci_monitor.capture import CaptureError, live_capture
@@ -123,8 +126,79 @@ def print_record(record, sequence, interval):
     )
 
 
+@dataclass
+class CollectorState:
+    """Identity and totals for one invocation, across capture pipelines."""
+
+    collector_id: str = field(default_factory=lambda: str(uuid4()))
+    decoded: int = 0
+    failed: int = 0
+
+
+def run_capture_session(args, key, archive, collector):
+    """Run exactly one pipeline with a fresh identity and acceptance sequence."""
+    session_id = str(uuid4())
+    session_sequence = 0
+    previous_timestamp = None
+    print(f"Capture session ID: {session_id}", flush=True)
+
+    with live_capture(
+        gateway=args.gateway,
+        interface=args.interface,
+        mac=args.mac,
+        port=args.port,
+        user=args.user,
+    ) as lines:
+        for line in lines:
+            try:
+                record = decode_capture_line(line, key)
+                if record["header"]["mac"] != args.mac.lower():
+                    raise ValueError("Unexpected Inform MAC")
+
+                capture = record["capture"]
+                timestamp = float(capture["timestamp"])
+                interval = (
+                    timestamp - previous_timestamp
+                    if previous_timestamp is not None
+                    else None
+                )
+            except InvalidTag:
+                collector.failed += 1
+                print("ERROR: AES-GCM authentication failed", file=sys.stderr, flush=True)
+                continue
+            except Exception as exc:
+                collector.failed += 1
+                print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+                continue
+
+            live_capture_fields = {
+                **capture,
+                "collector_id": collector.collector_id,
+                "session_id": session_id,
+                "session_sequence": session_sequence + 1,
+            }
+            record = {**record, "capture": live_capture_fields}
+            if archive is not None:
+                archive.append(record)
+
+            # Acceptance precedes diagnostics. A failed append exits the session.
+            session_sequence += 1
+            collector.decoded += 1
+            previous_timestamp = timestamp
+            try:
+                print_record(record, collector.decoded, interval)
+            except Exception as exc:
+                collector.failed += 1
+                print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+
+            if args.count and collector.decoded >= args.count:
+                print("\nRequested message count reached.")
+                break
+
+
 def main():
     args = parse_args()
+    collector = CollectorState()
 
     try:
         key = load_key(args.key_file)
@@ -133,14 +207,12 @@ def main():
               file=sys.stderr)
         return 1
 
-    decoded = 0
-    failed = 0
-    previous_timestamp = None
     started = time.monotonic()
     exit_status = 0
     archive = None
 
     print("Starting UCI Inform collector", flush=True)
+    print(f"Collector ID: {collector.collector_id}", flush=True)
     print(f"Gateway:   {args.gateway}", flush=True)
     print(f"Interface: {args.interface}", flush=True)
     print(f"Modem MAC: {args.mac}", flush=True)
@@ -165,69 +237,7 @@ def main():
             else:
                 print("Archive:   Disabled", flush=True)
 
-            lines = stack.enter_context(
-                live_capture(
-                    gateway=args.gateway,
-                    interface=args.interface,
-                    mac=args.mac,
-                    port=args.port,
-                    user=args.user,
-                )
-            )
-
-            for line in lines:
-                try:
-                    record = decode_capture_line(line, key)
-
-                    if record["header"]["mac"] != args.mac.lower():
-                        raise ValueError("Unexpected Inform MAC")
-
-                    timestamp = float(
-                        record["capture"]["timestamp"]
-                    )
-
-                    interval = (
-                        timestamp - previous_timestamp
-                        if previous_timestamp is not None
-                        else None
-                    )
-
-                    if archive is not None:
-                        archive.append(record)
-
-                    print_record(
-                        record,
-                        decoded + 1,
-                        interval,
-                    )
-
-                    decoded += 1
-                    previous_timestamp = timestamp
-
-                except (StorageError, LockBusy):
-                    raise
-
-                except InvalidTag:
-                    failed += 1
-                    print(
-                        "ERROR: AES-GCM authentication failed",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-                    continue
-
-                except Exception as exc:
-                    failed += 1
-                    print(
-                        f"ERROR: {type(exc).__name__}: {exc}",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-                    continue
-
-                if args.count and decoded >= args.count:
-                    print("\nRequested message count reached.")
-                    break
+            run_capture_session(args, key, archive, collector)
 
     except KeyboardInterrupt:
         print("\nCollector interrupted.")
@@ -251,8 +261,8 @@ def main():
         elapsed = time.monotonic() - started
 
         print("\nCollector summary")
-        print(f"Successfully decoded: {decoded}")
-        print(f"Failed:               {failed}")
+        print(f"Successfully decoded: {collector.decoded}")
+        print(f"Failed:               {collector.failed}")
         print(f"Elapsed time:         {elapsed:.1f}s")
 
         if archive is not None:
@@ -265,7 +275,7 @@ def main():
                 f"{archive.bytes_written:,}"
             )        
 
-    return exit_status or int(failed > 0 or decoded == 0)
+    return exit_status or int(collector.failed > 0 or collector.decoded == 0)
 
 
 if __name__ == "__main__":

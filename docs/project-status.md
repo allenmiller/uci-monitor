@@ -94,10 +94,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Upgrade the collector on Solstice and validate archive preservation, live locking and the compressor dry-run.
 
+- [x] Implement Phase 9 live collector and capture session identification with synthetic validation.
+
 ### Pending
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
-- [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
@@ -144,6 +145,7 @@ uci-monitor/
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_publication.py
+│   ├── test_sessions.py
 │   ├── test_storage.py
 │   ├── test_supplemental.py
 │   └── test_writer_locking.py
@@ -365,7 +367,15 @@ The device epoch and local timestamp agreed with Pacific Standard Time in the or
 
 `collect_inform.py` validates the decoded management MAC, prints concise summaries and supports count-limited collection. It does not print complete telemetry. Default capture parameters match section 2 and can be overridden with `--gateway`, `--interface`, `--mac`, `--port`, `--user` and `--key-file`.
 
-Validated live tests:
+### Phase 9 capture session identification
+
+The collector generates one canonical UUIDv4 `capture.collector_id` per invocation. Each call to `run_capture_session()` starts a single pipeline with a fresh canonical UUIDv4 `capture.session_id` and a new `capture.session_sequence` starting at 1. Startup diagnostics report the IDs. The current collector invokes the pipeline once. Reconnection and watchdog behavior remain pending.
+
+The collector adds the fields after decoding and acceptance checks, before append. The sequence advances on successful append, or after the checks with `--no-archive`. Rejections consume no numbers. Storage errors remain fatal. Display failures cannot reuse an accepted number. UTC rollover and supplemental routing preserve both identities and sequence continuity.
+
+The decoder, offline output, modem document and Inform header remain unchanged. Existing records need no migration. Tail recovery validates each optional UUID and positive integer sequence when present and preserves malformed tails for inspection. See [live capture identity](telemetry-notes.md#live-capture-identity).
+
+### Validation results
 
 | Test | Result |
 |---|---|
@@ -382,6 +392,7 @@ Validated live tests:
 | Publication and recovery tests | 31 passed |
 | Supplemental archive and timestamp tests | 20 passed |
 | Compressor CLI and discovery tests | 23 passed |
+| Phase 9 capture identity and recovery tests | 13 passed |
 
 Run tests from the repository root:
 
@@ -389,7 +400,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 187-test suite includes writer and mocked collector integration tests. Section 14 records the separate live checks on Solstice.
+All 200 tests passed, including the 187 existing tests. Phase 9 used synthetic data and mocked pipelines. The running collector has not been upgraded to Phase 9. Section 14 records the separate Phase 8 live checks on Solstice.
 
 ## 13. Persistent telemetry archive
 
@@ -561,10 +572,10 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-**Phase 9 development may proceed independently** while the upgraded collector continues collecting telemetry and the remaining Phase 8 checks are pending.
+**Phase 9 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
-2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
+2. Implement automatic reconnection with bounded backoff in Phase 10 and stalled-stream detection in Phase 11. Use the new session identifiers for capture gap reporting. Distinguish transport failures from storage failures.
 3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.

@@ -223,9 +223,11 @@ Each line contains a complete JSON record with three primary components:
 
 | Component | Contents |
 |---|---|
-| `capture` | Packet capture timestamp, frame number and TCP stream |
+| `capture` | Packet timestamp, frame number, TCP stream and live collection identifiers |
 | `header` | Decoded Inform protocol header |
 | `document` | Complete decoded Inform telemetry |
+
+New live records include `capture.collector_id` for the collector invocation, `capture.session_id` for the capture pipeline and `capture.session_sequence` starting at 1 for accepted records within that pipeline. Both IDs are canonical UUIDv4 strings. The IDs stay fixed and numbering continues across UTC midnight. Older archives and offline decoding remain valid without these fields. See [capture identity](docs/telemetry-notes.md#live-capture-identity).
 
 The collector appends to existing daily archives and synchronizes records to disk by default.
 
@@ -318,6 +320,7 @@ uci-monitor/
 │   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_publication.py
+│   ├── test_sessions.py
 │   ├── test_storage.py
 │   ├── test_supplemental.py
 │   └── test_writer_locking.py

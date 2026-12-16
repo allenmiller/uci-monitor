@@ -43,3 +43,23 @@ The firmware may expose partially populated channel statistics due to asynchrono
 - Do not interpret transient zeroed records as counter resets.
 
 - Calculate counter rates using elapsed time between valid samples.
+
+## Live capture identity
+
+Phase 9 adds three fields to the live collector's `capture` object. The collector supplies them locally. The authenticated Inform header and modem document are unchanged.
+
+| Field | Meaning |
+|---|---|
+| `collector_id` | Canonical lowercase, hyphenated UUIDv4 generated once per collector invocation |
+| `session_id` | Separate canonical UUIDv4 generated once per SSH/tshark pipeline invocation |
+| `session_sequence` | Positive integer giving acceptance order within the session, starting at 1 |
+
+A collector restart creates both IDs anew. Another pipeline in the same invocation would keep the collector ID, change the session ID and start numbering at 1. UTC midnight, out-of-order dates and switching to supplemental files do not start sessions.
+
+Use `(session_id, session_sequence)` to distinguish accepted records within a session. Frame numbers and TCP stream numbers can repeat across sessions. Sequence order reflects collector acceptance order, which may differ from capture-time order. An unbroken sequence cannot establish uninterrupted modem reporting. Missing transmissions, failed authentication, decode errors and rejected records consume no sequence numbers.
+
+The writer receives the proposed sequence before append. It counts as accepted only after append succeeds. With `--no-archive`, decoding and the normal acceptance checks suffice. A later diagnostic failure cannot reuse the number. A storage failure ends collection and may leave bytes on disk even when append did not report success.
+
+Historical and offline records can omit the fields. Readers should leave unknown identity and order unspecified. No backfill is required. For an unterminated final record, recovery validates each supplied identifier and rejects nonpositive, boolean or noninteger sequence values. A malformed suffix is preserved in a private recovery file. Completed historical lines are not rewritten.
+
+All 13 synthetic Phase 9 tests passed as part of the 200-test suite, including simulated pipeline changes, UTC rollover, failure paths, mixed legacy and session records, and unchanged offline decoding. No live session validation was performed.
