@@ -25,6 +25,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Remote packet capture using the gateway's native `tcpdump`.
 - Continuous packet streaming over SSH.
 - Automatic capture reconnection with bounded exponential backoff.
+- Capture inactivity and accepted-record watchdogs, plus capture gap reporting.
 - HTTP extraction and TCP reassembly using `tshark`.
 - AES-GCM authentication and decryption of Inform messages.
 - Zlib payload decompression.
@@ -41,11 +42,10 @@ The intended production environment is a Raspberry Pi running an unattended moni
 ### Planned capabilities
 
 - Controlled validation of compression on the deployment host.
-- Stalled-stream watchdog.
 - TOML-based configuration.
 - Raspberry Pi and systemd deployment.
 - Persistent DOCSIS event extraction and deduplication.
-- Capture and event log gap detection.
+- Event log gap detection.
 - Historical RF channel statistics and error rate analysis.
 - Historical visualization and diagnostic reporting.
 
@@ -191,7 +191,7 @@ python collect_inform.py \
 
 Replace the gateway hostname, capture interface and modem management MAC address with the appropriate values for your environment.
 
-The collector reconnects automatically after unexpected capture EOF. The count limit applies to accepted records across the whole invocation. A connected but silent pipeline can remain stalled indefinitely. Inactivity detection is planned for Phase 11.
+The collector reconnects automatically after unexpected capture EOF. The count limit applies to accepted records across the whole invocation. A stalled pipeline can also trigger recovery through either watchdog.
 
 For a limited collection test:
 
@@ -205,11 +205,31 @@ To display all available collector options:
 python collect_inform.py --help
 ```
 
+### Capture watchdogs and observation gaps
+
+| Option | Default | Trigger |
+|---|---:|---|
+| `--capture-idle-timeout` | 120 s | No complete, nonblank capture line for the timeout |
+| `--accepted-record-timeout` | 300 s | No accepted record for the timeout |
+| `--gap-threshold` | 60 s | Adjacent accepted capture timestamps differ by more than this positive interval |
+
+Each option accepts finite nonnegative seconds, including fractions. Zero disables that feature independently. Watchdogs have a minimum positive clock unit of one nanosecond. The observed roughly 22-second Inform interval is firmware-specific and has no protocol guarantee. Thresholds never adapt automatically.
+
+Each pipeline starts fresh monotonic timers when pipe monitoring begins. Complete lines reset capture inactivity even if rejected. Acceptance resets the other timer after successful append, or after normal acceptance checks with archiving disabled. Blank lines, partial bytes and invalid UTF-8 reset neither. Monitoring pauses throughout decoding, archive lock waits, recovery, writes, synchronization and diagnostics. An indefinitely blocked filesystem operation cannot be detected.
+
+The live collector limits each tshark line to **16 MiB before the newline**, including the hex payload and field metadata. This leaves room for several MiB of binary Inform data. When the next byte would exceed the limit, the reader clears its buffer and discards through the next newline, even with both watchdogs disabled. It resumes at the next line in the same session. No prefix or suffix of the oversized line reaches the decoder. The summary counts oversized frames once on crossing the limit and counts newline-terminated invalid UTF-8 frames separately. Neither counts as a rejected Inform, resets a timer or changes exit status. The counters contain no frame contents.
+
+Live capture requires numeric epoch seconds in the UTC range from year 1 through year 9999. Malformed, nonfinite and out-of-range values are rejected before append in either archive mode. Valid timestamp strings are preserved.
+
+The reader checks deadlines during continuous input and waits up to 250 ms or the nearest deadline. At a tie, shutdown takes priority, then capture inactivity, then accepted-record inactivity, then ready input. Expiry uses the same cleanup, backoff, retry budget and exit policy as EOF. The summary counts watchdog failures separately from ordinary transport losses and rejected records. Cleanup and storage errors remain fatal.
+
+Gap diagnostics use original capture timestamps across sessions within this invocation. They report longer intervals within or between sessions, without inferring a cause or a missing message count. Equal timestamps and regressions remain tracked with positive gap reporting disabled. These observations do not affect exit status. See [timer and gap semantics](docs/telemetry-notes.md#phase-11-watchdogs-and-capture-gaps). Persistent lifecycle events and historical replay remain future work.
+
 ### Reconnection and shutdown
 
 | Option | Default | Meaning |
 |---|---:|---|
-| `--no-reconnect` | Off | Exit on the first transport loss |
+| `--no-reconnect` | Off | Exit on the first transport loss or watchdog timeout |
 | `--retry-initial-delay` | 5 s | First delay and delay after a healthy session |
 | `--retry-max-delay` | 60 s | Upper bound, at least the initial delay |
 | `--retry-reset-after` | 300 s | Minimum session duration to reset the delay, also requiring one accepted record |
@@ -342,6 +362,7 @@ uci-monitor/
 │   ├── test_locking.py
 │   ├── test_publication.py
 │   ├── test_reconnect.py
+│   ├── test_watchdog.py
 │   ├── test_sessions.py
 │   ├── test_storage.py
 │   ├── test_supplemental.py

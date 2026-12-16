@@ -5,7 +5,19 @@ import os
 import select
 import shlex
 import subprocess
+import time
 from contextlib import ExitStack, closing, contextmanager
+from dataclasses import dataclass
+
+
+# Bytes before LF, including tshark fields and the hex-encoded Inform.
+MAX_CAPTURE_LINE_BYTES = 16 * 1024 * 1024
+
+
+@dataclass
+class FramingStats:
+    oversized: int = 0
+    invalid_utf8: int = 0
 
 
 class CaptureError(RuntimeError):
@@ -14,6 +26,63 @@ class CaptureError(RuntimeError):
 
 class TransportError(CaptureError):
     """An established local pipeline lost its capture stream."""
+
+
+class WatchdogError(TransportError):
+    """A session exceeded a monitored-time deadline."""
+
+    reason = "Watchdog timeout"
+
+    def __init__(self, elapsed):
+        self.elapsed = elapsed
+        super().__init__(f"{self.reason} after {elapsed:g}s of monitored time")
+
+
+class CaptureInactivityError(WatchdogError):
+    reason = "Capture inactivity"
+
+
+class AcceptedRecordTimeout(WatchdogError):
+    reason = "Accepted-record timeout"
+
+
+class CaptureWatchdog:
+    """Accumulate only monotonic time spent reading and framing capture output."""
+
+    def __init__(self, idle_timeout, accepted_timeout):
+        self.idle_timeout = idle_timeout
+        self.accepted_timeout = accepted_timeout
+        self.idle_ns = self.unaccepted_ns = 0
+        self.resume()
+
+    def resume(self):
+        # Start a new monitored span without forgiving prior inactivity.
+        self.last_ns = time.monotonic_ns()
+
+    def check(self):
+        """Charge the last span and bound the next select by both deadlines."""
+        now = time.monotonic_ns()
+        delta = now - self.last_ns
+        self.last_ns = now
+        self.idle_ns += delta
+        self.unaccepted_ns += delta
+        wait = 0.25
+        for timeout, elapsed_ns, error in (
+            (self.idle_timeout, self.idle_ns, CaptureInactivityError),
+            (self.accepted_timeout, self.unaccepted_ns, AcceptedRecordTimeout),
+        ):
+            if timeout:
+                elapsed = elapsed_ns / 1_000_000_000
+                if elapsed >= timeout:
+                    raise error(elapsed)
+                wait = min(wait, timeout - elapsed)
+        return wait
+
+    def line_received(self):
+        self.idle_ns = 0
+
+    def accepted(self):
+        self.unaccepted_ns = 0
 
 
 def build_ssh_command(
@@ -105,25 +174,61 @@ def stop_process(process, timeout=5):
         raise failure
 
 
-def _interruptible_lines(stream, stop_requested):
+def _interruptible_lines(stream, stop_requested, watchdog=None, framing=None):
     """Check for shutdown even when tshark is idle or midway through a line."""
     fd = stream.fileno()
     pending = bytearray()
+    discarding = False
+    if framing is None:
+        framing = FramingStats()
+    if watchdog:
+        watchdog.resume()
     while not stop_requested():
-        ready, _, _ = select.select([fd], [], [], 0.25)
-        if not ready or stop_requested():
+        wait = watchdog.check() if watchdog else 0.25
+        ready, _, _ = select.select([fd], [], [], wait)
+        if stop_requested():
+            return
+        if watchdog:
+            watchdog.check()
+        if not ready:
             continue
         chunk = os.read(fd, 65536)
         if not chunk:
             # Only a newline completes a frame, even for valid UTF-8.
             return
         parts = chunk.split(b"\n")
-        pending.extend(parts[0])
-        for part in parts[1:]:
+        for index, part in enumerate(parts):
             if stop_requested():
                 return
-            yield pending.decode("utf-8") + "\n"
-            pending = bytearray(part)
+            if watchdog:
+                watchdog.check()
+            if not discarding:
+                if len(pending) + len(part) > MAX_CAPTURE_LINE_BYTES:
+                    framing.oversized += 1
+                    pending.clear()
+                    discarding = True
+                else:
+                    pending.extend(part)
+            if index == len(parts) - 1:
+                # The last fragment has no LF. Retain only bounded state.
+                continue
+            if discarding:
+                discarding = False
+                continue
+            try:
+                line = pending.decode("utf-8")
+            except UnicodeDecodeError:
+                framing.invalid_utf8 += 1
+                continue
+            finally:
+                pending.clear()
+            if line.strip():
+                if watchdog:
+                    watchdog.line_received()
+                yield line + "\n"
+                # The caller has finished decoding, archiving and reporting.
+                if watchdog:
+                    watchdog.resume()
 
 
 @contextmanager
@@ -134,6 +239,8 @@ def live_capture(
     port=8080,
     user="root",
     stop_requested=None,
+    watchdog=None,
+    framing=None,
 ):
     """Yield an iterator over live tshark capture lines.
 
@@ -141,6 +248,9 @@ def live_capture(
     Unexpected EOF raises TransportError. Local startup and cleanup errors
     propagate to the caller and must not trigger reconnection.
     """
+
+    if (watchdog or framing is not None) and stop_requested is None:
+        stop_requested = lambda: False
 
     with ExitStack() as cleanup:
         if stop_requested and stop_requested():
@@ -178,12 +288,15 @@ def live_capture(
             cleanup.callback(stop_process, tshark_process)
 
         def capture_lines():
-            lines = tshark_process.stdout
             if stop_requested is not None:
-                lines = _interruptible_lines(lines, stop_requested)
-            for line in lines:
-                if line.strip():
-                    yield line
+                yield from _interruptible_lines(
+                    tshark_process.stdout, stop_requested, watchdog, framing
+                )
+            else:
+                # Retain the original text iterator for callers without polling.
+                for line in tshark_process.stdout:
+                    if line.endswith("\n") and line.strip():
+                        yield line
 
             if stop_requested and stop_requested():
                 return

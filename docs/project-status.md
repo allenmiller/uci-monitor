@@ -98,6 +98,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Implement Phase 10 transport reconnection, bounded backoff and orderly shutdown with synthetic tests.
 
+- [x] Add Phase 11 capture and accepted-record watchdogs and capture gap reporting.
+
 ### Pending
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
@@ -105,9 +107,7 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
 - [ ] Implement timestamp normalization.
-- [ ] Implement capture gap detection.
 - [ ] Implement possible event log gap detection.
-- [ ] Implement the Phase 11 capture inactivity watchdog.
 - [ ] Implement TOML configuration.
 - [ ] Implement configurable retention policies.
 - [ ] Deploy Raspberry Pi systemd service.
@@ -148,6 +148,7 @@ uci-monitor/
 │   ├── test_locking.py
 │   ├── test_publication.py
 │   ├── test_reconnect.py
+│   ├── test_watchdog.py
 │   ├── test_sessions.py
 │   ├── test_storage.py
 │   ├── test_supplemental.py
@@ -386,9 +387,17 @@ The session duration covers the pipeline invocation through context exit. Monoto
 
 Process callbacks stop and reap both children and close pipe descriptors before the supervisor can start a replacement. Each child gets bounded waits of five seconds after terminate and five after kill, including the fallback after a signaling error. A failed cleanup prevents retry. The archive instance and collector-wide lock survive backoff. `close_active_archive()` closes the daily file and releases its lock without changing totals. Subsequent appends re-evaluate publication state. Final shutdown releases directory ownership.
 
-SIGINT and SIGTERM handlers only record shutdown intent. The collector checks it at startup, between records and in short waits during capture and backoff. Pipe reads preserve partial lines across reads and check shutdown even without a complete line. No idle duration is interpreted as a fault. A live but stalled pipeline can persist until operator shutdown. Phase 11 will address inactivity detection. Previous handlers are restored after cleanup. The live writer uses nonblocking date lock attempts spaced 100 ms apart. Shutdown during contention cancels the pending record before file access and reports it without counting it. Collector ownership lasts through cleanup. Archive operations already in progress finish before shutdown. Other storage callers retain blocking acquisition by default.
+SIGINT and SIGTERM handlers only record shutdown intent. The collector checks it at startup, between records and in short waits during capture and backoff. Pipe reads preserve partial lines across reads and check shutdown even without a complete line. Phase 11 adds deadline checks to this polling loop. Previous handlers are restored after cleanup. The live writer uses nonblocking date lock attempts spaced 100 ms apart. Shutdown during contention cancels the pending record before file access and reports it without counting it. Collector ownership lasts through cleanup. Archive operations already in progress finish before shutdown. Other storage callers retain blocking acquisition by default.
 
 UTC diagnostics and the final summary distinguish failed transports, scheduled delays, actual replacement attempts and per-record errors. Successful recovery alone leaves count-limited completion successful. Intentional shutdown before any records also succeeds unless there was a record or fatal failure. Retry exhaustion and disabled reconnection after an unexpected transport failure exit 1.
+
+### Phase 11 watchdogs and gap reporting
+
+The collector uses two cooperative, session-local monotonic timers. Default limits are 120 seconds without complete nonblank output and 300 seconds without acceptance. Both exclude processing time and can be disabled independently. The reader checks continuously readable input as well as idle waits. Shutdown takes priority over deadlines and does not interrupt durable writes. Indefinitely blocked filesystem operations remain outside watchdog coverage.
+
+Each timeout unwinds the capture context and uses Phase 10 supervision. The summary separates ordinary transport losses, each watchdog reason and record rejections. Gap warnings use decimal capture timestamps across sessions in one invocation. The default positive threshold is strictly over 60 seconds. Equal timestamps and regressions remain observable independently. No automatic tuning, causal inference, persistent lifecycle log or historical replay is included. See [options](../README.md#capture-watchdogs-and-observation-gaps) and [timing details](telemetry-notes.md#phase-11-watchdogs-and-capture-gaps).
+
+The live reader bounds pending input at 16 MiB per line and resynchronizes after the next LF. The summary counts oversized and invalid UTF-8 frames separately from record rejections. Live timestamp validation uses the storage UTC range before append in both modes. A local 40-digit decimal context preserves gap differences through 28 fractional places across the supported range. The storage format and recovery rules are unchanged.
 
 ### Validation results
 
@@ -409,6 +418,7 @@ UTC diagnostics and the final summary distinguish failed transports, scheduled d
 | Compressor CLI and discovery tests | 23 passed |
 | Phase 9 capture identity and recovery tests | 13 passed |
 | Phase 10 reconnection and shutdown tests | 45 passed |
+| Phase 11 watchdog and gap tests | 46 passed |
 
 Run tests from the repository root:
 
@@ -416,7 +426,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-All 245 tests passed, including the previous 200. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. The running Phase 8 collector has not been upgraded or used to validate Phase 9 or Phase 10. Section 14 records the separate Phase 8 live checks on Solstice.
+All 291 tests passed, including the previous 279. Twelve review regressions covered oversized input with watchdogs disabled, resynchronization, framing counters, shutdown, timestamp rejection in both modes, UTC boundaries and decimal precision. Phase 11 synthetic checks covered controlled monotonic deadlines, processing delays, retry and shutdown precedence, decimal gap boundaries, rollover, supplements and bounded cleanup of stalled local Python children. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. The running Phase 8 collector has not been upgraded or used to validate Phases 9 through 11. Section 14 records the separate Phase 8 live checks on Solstice.
 
 ## 13. Persistent telemetry archive
 
@@ -588,11 +598,11 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-**Phase 10 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
+**Phase 11 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
-2. Implement stalled-stream detection in Phase 11. Use the new session identifiers for capture gap reporting. Distinguish transport failures from storage failures.
-3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
+2. Validate Phases 9 through 11 during a separately authorized collector upgrade.
+3. Implement Phase 12 TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
 6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.

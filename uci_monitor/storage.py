@@ -68,6 +68,13 @@ def _finite_number(value):
     return number
 
 
+def validate_epoch_seconds(seconds):
+    """Require finite Decimal epoch seconds within the UTC datetime range."""
+    # Bound conversion to datetime years 1 through 9999 before allocating an int.
+    if not seconds.is_finite() or not -62135596800 <= seconds < 253402300800:
+        raise ValueError("Capture timestamp outside datetime range")
+
+
 def _capture_date(timestamp):
     """Assign the UTC day without rounding fractional epoch seconds."""
     if type(timestamp) not in (str, int, float):
@@ -84,9 +91,7 @@ def _capture_date(timestamp):
             instant = instant.replace(tzinfo=timezone.utc)
         return instant.astimezone(timezone.utc).date()
 
-    # Bound conversion to datetime years 1 through 9999 before allocating an int.
-    if not seconds.is_finite() or not -62135596800 <= seconds < 253402300800:
-        raise ValueError("Capture timestamp outside datetime range")
+    validate_epoch_seconds(seconds)
     whole = int(seconds.to_integral_value(rounding=ROUND_FLOOR))
     return datetime.fromtimestamp(whole, tz=timezone.utc).date()
 

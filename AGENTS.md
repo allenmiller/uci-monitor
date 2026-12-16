@@ -49,7 +49,7 @@ Run the complete test suite using:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The current validated baseline is 245 passing tests (200 through Phase 9 and 45 Phase 10 reconnection tests).
+The current validated baseline is 291 passing tests (245 through Phase 10 and 46 Phase 11 watchdog and gap tests).
 
 Do not initiate live capture or access the gateway without explicit authorization.
 

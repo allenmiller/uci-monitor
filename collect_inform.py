@@ -5,6 +5,7 @@
 
 import argparse
 import math
+import re
 import signal
 import sys
 import time
@@ -12,15 +13,39 @@ import zlib
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from pathlib import Path
 from uuid import uuid4
 
 from cryptography.exceptions import InvalidTag
 
-from uci_monitor.capture import CaptureError, TransportError, live_capture
+from uci_monitor.capture import (
+    AcceptedRecordTimeout, CaptureError, CaptureInactivityError,
+    CaptureWatchdog, FramingStats, TransportError, live_capture,
+)
 from uci_monitor.decoder import load_key, decode_capture_line
 from uci_monitor.locking import LockBusy
-from uci_monitor.storage import ArchiveWaitCancelled, StorageError, TelemetryArchive
+from uci_monitor.storage import (
+    ArchiveWaitCancelled, StorageError, TelemetryArchive, validate_epoch_seconds,
+)
+
+
+def nonnegative_seconds(value):
+    try:
+        seconds = Decimal(value)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError("expected decimal seconds") from None
+    if not seconds.is_finite() or seconds < 0:
+        raise argparse.ArgumentTypeError("expected finite nonnegative seconds")
+    return seconds
+
+
+def watchdog_seconds(value):
+    seconds = nonnegative_seconds(value)
+    if not math.isfinite(float(seconds)):
+        raise argparse.ArgumentTypeError("timeout exceeds clock range")
+    # Keep positive sub-nanosecond values distinct from disabled timers.
+    return max(float(seconds), 1e-9) if seconds else 0
 
 
 def parse_args():
@@ -107,6 +132,13 @@ def parse_args():
         help="Total replacement pipelines allowed (0 = unlimited)",
     )
 
+    parser.add_argument("--capture-idle-timeout", type=watchdog_seconds, default=120,
+                        help="Seconds without a complete nonblank line (120, 0 disables)")
+    parser.add_argument("--accepted-record-timeout", type=watchdog_seconds, default=300,
+                        help="Seconds without accepted telemetry (300, 0 disables)")
+    parser.add_argument("--gap-threshold", type=nonnegative_seconds, default=Decimal(60),
+                        help="Warn above this capture interval in seconds (60, 0 disables)")
+
     args = parser.parse_args()
     for name in ("retry_initial_delay", "retry_max_delay", "retry_reset_after"):
         value = getattr(args, name)
@@ -132,9 +164,15 @@ def print_record(record, sequence, interval):
     header = record["header"]
     document = record["document"]
 
-    timestamp = datetime.fromtimestamp(
-        float(capture["timestamp"]),
-        tz=timezone.utc,
+    # A float can round the final fractional second into year 10000.
+    seconds = Decimal(capture["timestamp"])
+    whole = int(seconds.to_integral_value(rounding=ROUND_FLOOR))
+    with localcontext() as context:
+        context.prec = 40
+        context.rounding = ROUND_FLOOR
+        micros = int((seconds - whole) * 1_000_000)
+    timestamp = datetime.fromtimestamp(whole, tz=timezone.utc).replace(
+        microsecond=micros
     ).isoformat(timespec="milliseconds")
 
     event_count = len(
@@ -169,12 +207,51 @@ class CollectorState:
     failed: int = 0
     sessions: int = 0
     transport_failures: int = 0
+    framing: FramingStats = field(default_factory=FramingStats)
+    idle_failures: int = 0
+    accepted_timeouts: int = 0
+    intra_gaps: int = 0
+    inter_gaps: int = 0
+    longest_gap: Decimal = Decimal(0)
+    regressions: int = 0
+    equal_timestamps: int = 0
+    previous_capture: tuple = None
     backoff_seconds: float = 0.0
     shutdown_signal: int = 0
 
     @property
     def retries(self):
         return max(0, self.sessions - 1)
+
+    def observe_capture(self, timestamp, session_id, threshold):
+        """Compare adjacent accepted observations in invocation order."""
+        previous = self.previous_capture
+        self.previous_capture = timestamp, session_id
+        if previous is None:
+            return
+        prior, prior_session = previous
+        # Allow 12 integer digits plus 28 fractional places over
+        # the entire supported UTC range, independent of caller precision.
+        with localcontext() as context:
+            context.prec = 40
+            interval = timestamp - prior
+        if interval == 0:
+            self.equal_timestamps += 1
+            return
+        if interval < 0:
+            self.regressions += 1
+            event = "Capture timestamp regression"
+        elif threshold and interval > threshold:
+            self.longest_gap = max(self.longest_gap, interval)
+            if prior_session == session_id:
+                self.intra_gaps += 1
+                event = "Intra-session capture gap"
+            else:
+                self.inter_gaps += 1
+                event = "Inter-session capture gap"
+        else:
+            return
+        lifecycle(f"{event} {interval}s previous_session={prior_session} session_id={session_id}")
 
     def request_shutdown(self, signum, frame):
         # Do not unwind subprocess startup, archive writes or cleanup.
@@ -199,6 +276,11 @@ def run_capture_session(args, key, archive, collector):
     collector.sessions += 1
     lifecycle(f"Starting capture session {collector.sessions}, session_id={session_id}")
 
+    watchdog = CaptureWatchdog(
+        getattr(args, "capture_idle_timeout", 120),
+        getattr(args, "accepted_record_timeout", 300),
+    )
+    gap_threshold = getattr(args, "gap_threshold", Decimal(60))
     with live_capture(
         gateway=args.gateway,
         interface=args.interface,
@@ -206,6 +288,8 @@ def run_capture_session(args, key, archive, collector):
         port=args.port,
         user=args.user,
         stop_requested=collector.stopping,
+        watchdog=watchdog,
+        framing=collector.framing,
     ) as lines:
         for line in lines:
             if collector.stopping():
@@ -216,7 +300,14 @@ def run_capture_session(args, key, archive, collector):
                     raise ValueError("Unexpected Inform MAC")
 
                 capture = record["capture"]
-                timestamp = float(capture["timestamp"])
+                raw = capture["timestamp"]
+                if not isinstance(raw, str) or not re.fullmatch(
+                    r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", raw
+                ):
+                    raise ValueError("Invalid capture timestamp")
+                observed = Decimal(raw)
+                validate_epoch_seconds(observed)
+                timestamp = float(observed)
                 interval = (
                     timestamp - previous_timestamp
                     if previous_timestamp is not None
@@ -226,7 +317,7 @@ def run_capture_session(args, key, archive, collector):
                 collector.failed += 1
                 print("ERROR: AES-GCM authentication failed", file=sys.stderr, flush=True)
                 continue
-            except (ValueError, zlib.error, KeyError, OverflowError) as exc:
+            except (InvalidOperation, ValueError, zlib.error, KeyError, OverflowError) as exc:
                 collector.failed += 1
                 print(f"ERROR: {type(exc).__name__}", file=sys.stderr, flush=True)
                 continue
@@ -248,6 +339,8 @@ def run_capture_session(args, key, archive, collector):
             # Acceptance precedes diagnostics. A failed append exits the session.
             session_sequence += 1
             collector.decoded += 1
+            watchdog.accepted()
+            collector.observe_capture(observed, session_id, gap_threshold)
             previous_timestamp = timestamp
             if session_sequence == 1 and collector.retries:
                 lifecycle(f"First accepted record after reconnection, session_id={session_id}")
@@ -287,8 +380,15 @@ def supervise_capture(args, key, archive, collector):
             return
         except TransportError as exc:
             elapsed = time.monotonic() - started
-            collector.transport_failures += 1
-            lifecycle(f"Session {collector.sessions} transport failure: {exc}")
+            if collector.stopping():
+                return
+            if isinstance(exc, CaptureInactivityError):
+                collector.idle_failures += 1
+            elif isinstance(exc, AcceptedRecordTimeout):
+                collector.accepted_timeouts += 1
+            else:
+                collector.transport_failures += 1
+            lifecycle(f"Session {collector.sessions} ended: {exc}")
 
         if collector.stopping():
             return
@@ -330,6 +430,13 @@ def main():
     archive = None
 
     lifecycle(f"Starting UCI Inform collector, collector_id={collector.collector_id}")
+    for label, seconds in (
+        ("Capture idle watchdog", args.capture_idle_timeout),
+        ("Accepted-record watchdog", args.accepted_record_timeout),
+        ("Capture gap threshold", args.gap_threshold),
+    ):
+        setting = f"{seconds}s" if seconds else "disabled"
+        lifecycle(f"{label} {setting}")
 
     try:
         with ExitStack() as stack:
@@ -385,6 +492,16 @@ def main():
         print("\nCollector summary")
         print(f"Capture sessions attempted: {collector.sessions}")
         print(f"Retryable transport failures: {collector.transport_failures}")
+        print(f"Oversized capture frames: {collector.framing.oversized}")
+        print(f"Invalid UTF-8 frames: {collector.framing.invalid_utf8}")
+        print(f"Watchdog failures: {collector.idle_failures + collector.accepted_timeouts}")
+        print(f"Capture inactivity failures: {collector.idle_failures}")
+        print(f"Accepted-record timeouts: {collector.accepted_timeouts}")
+        print(f"Intra-session capture gaps: {collector.intra_gaps}")
+        print(f"Inter-session capture gaps: {collector.inter_gaps}")
+        print(f"Longest detected capture gap: {collector.longest_gap}s")
+        print(f"Capture timestamp regressions: {collector.regressions}")
+        print(f"Equal capture timestamps: {collector.equal_timestamps}")
         print(f"Reconnection attempts: {collector.retries}")
         print(f"Time in backoff: {collector.backoff_seconds:.3f}s")
         print(f"Successfully decoded: {collector.decoded}")
