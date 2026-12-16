@@ -191,8 +191,9 @@ class TestTelemetryArchive(unittest.TestCase):
         compressed.touch()
 
         with TelemetryArchive(self.directory) as archive:
-            with self.assertRaises(StorageError):
-                archive.append(make_record())
+            path = archive.append(make_record())
+            self.assertEqual(path.name, "inform-2026-12-16.late.jsonl")
+            self.assertEqual(compressed.read_bytes(), b"")
 
         self.assertFalse(
             (

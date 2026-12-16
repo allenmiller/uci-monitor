@@ -87,9 +87,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Publish verified gzip archives without overwrite and recover interrupted publications in synthetic tests.
 
+- [x] Preserve late records in append-only supplemental files and select UTC dates with exact epoch precision.
+
 ### Pending
 
-- [ ] Preserve late records before enabling live publication.
+- [ ] Coordinate collector upgrade and controlled publication validation before live use.
 - [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
@@ -136,6 +138,7 @@ uci-monitor/
 │   ├── test_locking.py
 │   ├── test_publication.py
 │   ├── test_storage.py
+│   ├── test_supplemental.py
 │   └── test_writer_locking.py
 ├── data/
 │   ├── archive-test/
@@ -370,6 +373,7 @@ Validated live tests:
 | Storage durability and safety tests | 21 passed |
 | Verified compression tests | 28 passed |
 | Publication and recovery tests | 31 passed |
+| Supplemental archive and timestamp tests | 20 passed |
 
 Run tests from the repository root:
 
@@ -377,7 +381,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 144-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
+The 164-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
 
 ## 13. Persistent telemetry archive
 
@@ -389,7 +393,7 @@ The 144-test suite includes writer and mocked collector integration tests. Live 
 - Flush each record and fsync by default; this reduces but does not eliminate crash-loss risk.
 - Archive directory mode 0700 and file mode 0600.
 - Exclusive directory ownership and daily locks for cooperating writers.
-- Refuse appending to a date with an existing compressed archive.
+- Append later arrivals for a published date to its uncompressed supplemental archive.
 - Storage errors should terminate collection rather than silently discard data.
 
 Collector storage options: `--archive-dir` (default `data/telemetry`), `--no-archive`, `--no-fsync`. Archiving is enabled by default.
@@ -403,6 +407,18 @@ Use `collector_lock(directory)` for exclusive nonblocking collector ownership an
 Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The running pre-upgrade collector does not participate. Keep compression disabled on live archives until coordinated deployment.
 
 `TelemetryArchive` claims the directory on context entry, before capture starts, or on first direct append. Direct callers must call `close()` in a finally block. The blocking date lock covers the compressed-file check, recovery and all writes. Rotation closes the file before releasing the date lock and retains directory ownership throughout. Shutdown releases directory ownership last. A busy directory stops startup with a distinct diagnostic. The collector bypasses both locks with `--no-archive`.
+
+### Supplemental archives
+
+On rotation the writer acquires the exclusive UTC date lock before inspecting names. With no final gzip or supplement it opens the usual JSONL. With a regular `inform-YYYY-MM-DD.jsonl.gz`, it appends only to `inform-YYYY-MM-DD.late.jsonl`, including when the original JSONL was retained. The writer never opens the published gzip or retained base for writing. It checks filesystem metadata without decompressing or certifying gzip contents.
+
+A recognized interrupted publication with exactly two matching gzip links permits supplemental writing. Both names stay intact for later recovery. Unknown links, unsafe file types and symlinks fail explicitly. If a supplement exists without its final gzip, the writer and compression entry points reject the date even if a base JSONL exists. Preserve the files for manual inspection. Do not recreate a base or discard the supplement.
+
+The writer logs the selected supplemental path on opening. The same directory ownership and date lock apply until file closure. The compressor skips a busy date through `LockBusy`. A reopened supplement gets the normal regular-file checks, mode `0600`, directory sync, checked writes, flush, fsync and non-destructive recovery. A damaged suffix uses `inform-YYYY-MM-DD.late.jsonl.recovery-<random>.bin`. The same `sync=False` limitations apply. `append()` and `current_path` identify the actual file. Counters include successful writes to either destination.
+
+The date comes from the original capture timestamp. Decimal epoch strings are floored to whole seconds before UTC conversion, including negative values. ISO strings with offsets convert to UTC, and naive ISO strings are interpreted as UTC. The writer stores the supplied timestamp unchanged. Existing float inputs cannot regain precision already lost before storage. A clock regression can reopen an earlier date without changing the policy.
+
+Future readers should group exact filenames by UTC day. Read the base JSONL when unpublished. For a published date use the verified gzip once, checking any retained JSONL for agreement before treating it as a duplicate. Flag conflicts or missing gzip counterparts for inspection. Include the supplemental JSONL once in addition to the base. Exclude scratch files, locks and recovery binaries. Arrival order may differ from capture order. Neither compression nor interrupted-publication recovery includes supplemental bytes in a digest or removes them. There is no supplemental compression, merging, numbering, discovery or replay implementation.
 
 ### Recovery and durability
 
@@ -440,11 +456,11 @@ Temporary files use exclusive creation with mode `0600` and names like `.inform-
 
 ### Atomic publication and recovery
 
-**Do not use on live archives.** The running collector predates locking. The current writer refuses further appends for a compressed date even if the JSONL remains. Late-record preservation and a coordinated upgrade must precede deployment.
+**Do not use on live archives.** The running collector predates locking. Supplemental routing has synthetic validation only. A coordinated collector upgrade and explicit authorization must precede deployment.
 
 `compress_archive(directory, day, *, keep_original=True, level=6, grace_hours=24, now=None)` handles one explicit UTC date. Both this operation and `prepare_compression` acquire the writer's nonblocking date lock independently. Each evaluates eligibility inside that lock. Supply an aware datetime for deterministic tests, otherwise the current UTC time is used. The grace period is a finite nonnegative number of hours after midnight ending the archive day. December 15 first qualifies at December 17 00:00 UTC by default. Zero permits yesterday, never today or a future day.
 
-The result has `action` and `original_retained` fields. The latter is true only when a source remains after publication or recovery. Set `keep_original=False` explicitly to request removal.
+The publication state table considers only the base and gzip. A supplement without a gzip raises `InvalidArchive`. The result has `action` and `original_retained` fields. The latter is true only when a source remains after publication or recovery. Set `keep_original=False` explicitly to request removal.
 
 | Files present | Action and behavior |
 |---|---|
@@ -460,7 +476,7 @@ The lock spans inspection through the final directory sync. Busy dates raise `Lo
 3. For an existing pair, open both files read-only and compare the full decompressed SHA-256 and byte count with the original. Recheck descriptors and names before and after syncing the gzip and directory. If exactly two links exist, require a same-directory scratch name matching `.inform-[a-z0-9_]{8}.gz.tmp` on the same inode. Remove only that verified extra name, sync the directory and verify again. Unknown links are an error. Unrelated scratch files and recovery binaries are left alone.
 4. Revalidate both names. When removal is requested, unlink only the original and sync the directory. An error before unlink leaves the source in place under the cooperating-writer assumption. A failed first directory sync or scratch unlink may leave a two-link gzip. A later failure may leave an ordinary pair. Retry the same date to verify those states. `RemovalError` means the source may already be gone and durability or cleanup is uncertain. Inspect before retrying. A gzip-only retry does not certify a previous directory sync.
 
-The filesystem must support hard links, read-only file sync and directory sync. There is no overwrite fallback. The lock protects cooperating processes, with trusted parents and a private local directory. Name checks do not defend against arbitrary hostile directory mutation. A crash can leave sensitive scratch files for manual inspection. No archive discovery, scheduling, CLI, expiration or late-record storage is implemented.
+The filesystem must support hard links, read-only file sync and directory sync. There is no overwrite fallback. The lock protects cooperating processes, with trusted parents and a private local directory. Name checks do not defend against arbitrary hostile directory mutation. A crash can leave sensitive scratch files for manual inspection. Archive discovery, scheduling, the compressor CLI and expiration remain pending.
 
 ### Compression measurements and policy
 
@@ -487,7 +503,7 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-1. Preserve late records in supplemental append-only archives and handle clock changes before controlled live validation. Never compress an active file.
+1. Plan controlled compression validation after a coordinated collector upgrade. Never compress an active file.
 2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
 3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.

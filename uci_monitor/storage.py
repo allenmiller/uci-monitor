@@ -9,9 +9,15 @@ import re
 import tempfile
 from contextlib import ExitStack
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from pathlib import Path
 
-from .filesystem import ensure_private_directory, open_archive_file, sync_directory
+from .filesystem import (
+    ensure_private_directory,
+    open_archive_file,
+    publication_state,
+    sync_directory,
+)
 from .locking import archive_lock, collector_lock
 
 
@@ -56,6 +62,29 @@ def _finite_number(value):
     return number
 
 
+def _capture_date(timestamp):
+    """Assign the UTC day without rounding fractional epoch seconds."""
+    if type(timestamp) not in (str, int, float):
+        raise ValueError("Invalid capture timestamp type")
+    try:
+        seconds = Decimal(timestamp)
+    except InvalidOperation:
+        # Synthetic ISO timestamps may carry a UTC offset. Never use host time.
+        try:
+            instant = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("Invalid capture timestamp") from None
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=timezone.utc)
+        return instant.astimezone(timezone.utc).date()
+
+    # Bound conversion to datetime years 1 through 9999 before allocating an int.
+    if not seconds.is_finite() or not -62135596800 <= seconds < 253402300800:
+        raise ValueError("Capture timestamp outside datetime range")
+    whole = int(seconds.to_integral_value(rounding=ROUND_FLOOR))
+    return datetime.fromtimestamp(whole, tz=timezone.utc).date()
+
+
 def _valid_record(data):
     """Recognize the decoder envelope without imposing a telemetry schema."""
     try:
@@ -70,10 +99,7 @@ def _valid_record(data):
         ):
             return False
         capture, header = record["capture"], record["header"]
-        timestamp = capture["timestamp"]
-        if type(timestamp) not in (str, float, int):
-            return False
-        datetime.fromtimestamp(_finite_number(timestamp), tz=timezone.utc)
+        _capture_date(capture["timestamp"])
         integers = (capture["frame"], capture["tcp_stream"], header["payload_length"])
         return (
             all(type(value) is int and value >= 0 for value in integers)
@@ -130,14 +156,7 @@ class TelemetryArchive:
     def record_date(record):
         """Return the UTC capture date of a record."""
 
-        timestamp = float(
-            record["capture"]["timestamp"]
-        )
-
-        return datetime.fromtimestamp(
-            timestamp,
-            tz=timezone.utc,
-        ).date()
+        return _capture_date(record["capture"]["timestamp"])
 
     def _flush(self, file):
         file.flush()
@@ -191,19 +210,17 @@ class TelemetryArchive:
         path = self.directory / f"inform-{date}.jsonl"
         with ExitStack() as pending:
             pending.enter_context(archive_lock(self.directory, date))
-            compressed = path.with_suffix(".jsonl.gz")
-            try:
-                compressed.lstat()
-            except FileNotFoundError:
-                pass
-            else:
-                raise StorageError(f"Archive is already compressed: {compressed}")
+            published, _ = publication_state(path)
+            if published is not None:
+                path = path.with_suffix(".late.jsonl")
 
             file = pending.enter_context(open_archive_file(path))
             if self.sync:
                 # Also retry a directory sync that failed during a previous open.
                 sync_directory(self.directory)
             self.recover_partial_record(file, path)
+            if published is not None:
+                logging.warning("Selected supplemental telemetry archive %s", path)
 
             # LIFO cleanup closes the file before releasing its date lock.
             self._daily = pending.pop_all()

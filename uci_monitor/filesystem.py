@@ -1,8 +1,10 @@
 """Local filesystem operations for private telemetry archives."""
 
 import os
+import re
 import stat
 from contextlib import contextmanager
+from pathlib import Path
 
 
 @contextmanager
@@ -60,3 +62,46 @@ def open_archive_file(path):
     except BaseException:
         os.close(fd)
         raise
+
+
+class InvalidArchive(ValueError):
+    """The source is unsafe, incomplete or ineligible."""
+
+
+def stat_if_present(path):
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+
+
+def _linked_temporary(final, info):
+    """Resolve only the second name of this specific published inode."""
+    if not stat.S_ISREG(info.st_mode):
+        raise InvalidArchive("Expected a regular gzip file")
+    if info.st_nlink == 1:
+        return None
+    if info.st_nlink == 2:
+        with os.scandir(final.parent) as entries:
+            for entry in entries:
+                if not re.fullmatch(r"\.inform-[a-z0-9_]{8}\.gz\.tmp", entry.name):
+                    continue
+                if os.path.samestat(info, entry.stat(follow_symlinks=False)):
+                    return Path(entry.path)
+    raise InvalidArchive("Unresolved gzip hard links")
+
+
+def publication_state(base):
+    """Inspect a locked date without reading gzip contents or changing any names.
+
+    Return the final gzip metadata and its recognized second link, if any.
+    Never infer a new base when a supplemental file has lost its gzip.
+    """
+    final = base.with_suffix(".jsonl.gz")
+    info = stat_if_present(final)
+    if info is None:
+        late = base.with_suffix(".late.jsonl")
+        if stat_if_present(late) is not None:
+            raise InvalidArchive(f"Supplemental archive without final gzip: {late}")
+        return None, None
+    return info, _linked_temporary(final, info)

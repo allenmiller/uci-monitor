@@ -8,7 +8,6 @@ import gzip
 import hashlib
 import math
 import os
-import re
 import shutil
 import stat
 import tempfile
@@ -18,15 +17,17 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .filesystem import sync_directory, validate_private_directory
+from .filesystem import (
+    InvalidArchive,
+    publication_state,
+    stat_if_present,
+    sync_directory,
+    validate_private_directory,
+)
 from .locking import archive_lock
 
 
 BUFFER_SIZE = 128 * 1024
-
-
-class InvalidArchive(ValueError):
-    """The source is unsafe, incomplete or ineligible."""
 
 
 class SourceChanged(InvalidArchive):
@@ -206,6 +207,7 @@ def _prepare_locked(path, level):
 def prepare_compression(directory, day: date, *, level=6, grace_hours=24, now=None):
     """Yield a temporary copy under the date lock without publishing it."""
     with _eligible_archive(directory, day, grace_hours, now) as path:
+        publication_state(path)
         with _prepare_locked(path, level) as prepared:
             yield prepared
 
@@ -229,22 +231,6 @@ def _after_link_change(path, previous, links):
             or current.st_uid != previous.st_uid or current.st_gid != previous.st_gid):
         raise VerificationError("Unexpected gzip changes during publication")
     return current
-
-
-def _linked_temporary(final, info):
-    """Resolve only the second name of this specific published inode."""
-    if not stat.S_ISREG(info.st_mode):
-        raise InvalidArchive("Expected a regular gzip file")
-    if info.st_nlink == 1:
-        return None
-    if info.st_nlink == 2:
-        with os.scandir(final.parent) as entries:
-            for entry in entries:
-                if not re.fullmatch(r"\.inform-[a-z0-9_]{8}\.gz\.tmp", entry.name):
-                    continue
-                if os.path.samestat(info, entry.stat(follow_symlinks=False)):
-                    return Path(entry.path)
-    raise InvalidArchive("Unresolved gzip hard links")
 
 
 def _remove_temporary(temporary, final, linked):
@@ -295,13 +281,6 @@ def _recover(path, final, info, temporary):
     return original, info
 
 
-def _stat_if_present(path):
-    try:
-        return path.lstat()
-    except FileNotFoundError:
-        return None
-
-
 def compress_archive(directory, day: date, *, keep_original=True, level=6,
                      grace_hours=24, now=None):
     """Publish or recover one date under one nonblocking exclusive writer lock.
@@ -316,9 +295,8 @@ def compress_archive(directory, day: date, *, keep_original=True, level=6,
     try:
         with _eligible_archive(directory, day, grace_hours, now) as path:
             final = path.with_suffix(".jsonl.gz")
-            info = _stat_if_present(final)
-            temporary = _linked_temporary(final, info) if info is not None else None
-            if _stat_if_present(path) is None:
+            info, temporary = publication_state(path)
+            if stat_if_present(path) is None:
                 action = "missing" if info is None else "already_compressed"
                 return CompressionResult(action, False)
 
@@ -342,7 +320,7 @@ def compress_archive(directory, day: date, *, keep_original=True, level=6,
                     path.unlink()
                 except OSError:
                     # An uncertain unlink result must not promise the source survived.
-                    removal_possible = _stat_if_present(path) is None
+                    removal_possible = stat_if_present(path) is None
                     raise
                 sync_directory(path.parent)
             return CompressionResult(action, keep_original)

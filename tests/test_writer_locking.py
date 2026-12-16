@@ -104,7 +104,7 @@ class TestWriterLocking(unittest.TestCase):
 
     def test_failed_open_releases_date_only(self):
         with TelemetryArchive(self.directory) as archive:
-            (self.directory / f"inform-{DAY}.jsonl.gz").touch()
+            (self.directory / f"inform-{DAY}.jsonl.gz").mkdir()
             with self.assertRaises(StorageError):
                 archive.append(make_record())
             with archive_lock(self.directory, DAY, blocking=False):

@@ -28,7 +28,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - AES-GCM authentication and decryption of Inform messages.
 - Zlib payload decompression.
 - Complete JSON telemetry preservation.
-- Daily UTC-based JSONL archives.
+- Daily UTC-based JSONL archives with one append-only supplement per compressed date.
 - Persistent storage across collector restarts.
 - Missing newline repair and private preservation of ambiguous archive tails.
 - Restrictive archive file permissions.
@@ -38,7 +38,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 
 ### Planned capabilities
 
-- Late-record preservation before live compression deployment.
+- Controlled validation of compression on the deployment host.
 - Automatic reconnection and capture watchdog.
 - TOML-based configuration.
 - Raspberry Pi and systemd deployment.
@@ -236,7 +236,11 @@ By default the writer flushes and synchronizes records, repairs and recovery cop
 
 The [compression library](docs/project-status.md#atomic-publication-and-recovery) publishes or recovers one explicit UTC date under the daily lock. It waits 24 hours after the end of the UTC day by default, never overwrites a final gzip and retains the original unless removal is explicitly requested. The collector does not run compression.
 
-**Synthetic testing only.** Do not publish against live archives until late-record preservation and a coordinated collector upgrade are in place. Even when JSONL is retained, the writer rejects further appends once the final gzip exists.
+When a final gzip exists, the writer sends later arrivals for that UTC date to `inform-YYYY-MM-DD.late.jsonl`. It leaves the gzip and any retained original untouched. The supplement remains uncompressed and is reused across restarts. A supplement without its gzip stops writing for that date. Preserve the files for inspection.
+
+For replay, read one base copy per date and then the supplement, if present. Prefer the verified gzip when the original was retained. See [supplemental archives](docs/project-status.md#supplemental-archives) for conflict handling and timestamp precision.
+
+**Synthetic testing only.** The running pre-upgrade collector does not participate in locking. Live publication still requires a coordinated upgrade and separate authorization.
 
 An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
 
@@ -285,6 +289,7 @@ uci-monitor/
 │   ├── test_locking.py
 │   ├── test_publication.py
 │   ├── test_storage.py
+│   ├── test_supplemental.py
 │   └── test_writer_locking.py
 └── docs/
     ├── project-status.md
