@@ -1,7 +1,8 @@
 # UCI Monitor — Project Status
 
-**Last updated:** December 15, 2026  
-**Status:** Continuous capture and persistent JSONL archiving validated; supervised collection active on Solstice; production deployment pending.
+**Validation date** — December 16, 2026 UTC
+
+**Phase 8 is partially complete.** Immediate operational validation passed on Solstice. The upgraded collector is running under supervision. Automatic UTC rollover and historical compression validation remain pending.
 
 ## 1. Project objectives
 
@@ -91,9 +92,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Add chronological archive discovery, an advisory preview and the standalone compressor CLI.
 
+- [x] Upgrade the collector on Solstice and validate archive preservation, live locking and the compressor dry-run.
+
 ### Pending
 
-- [ ] Coordinate collector upgrade and controlled publication validation before live use.
+- [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 - [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
@@ -386,7 +389,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 187-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
+The 187-test suite includes writer and mocked collector integration tests. Section 14 records the separate live checks on Solstice.
 
 ## 13. Persistent telemetry archive
 
@@ -409,7 +412,7 @@ Validation: 14 offline records restored exactly, 246,113 bytes; live collection 
 
 Use `collector_lock(directory)` for exclusive nonblocking collector ownership and `archive_lock(directory, day, blocking=True)` for an exclusive UTC date lock. Pass a `datetime.date` and set `blocking=False` to skip a busy date. Both context managers yield the lock path and close descriptors on exit. Nonblocking contention raises `LockBusy`. Filesystem failures propagate as `OSError`.
 
-Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The running pre-upgrade collector does not participate. Keep compression disabled on live archives until coordinated deployment.
+Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The upgraded collector on Solstice holds both locks. Section 14 records the independent contention checks.
 
 `TelemetryArchive` claims the directory on context entry, before capture starts, or on first direct append. Direct callers must call `close()` in a finally block. The blocking date lock covers the compressed-file check, recovery and all writes. Rotation closes the file before releasing the date lock and retains directory ownership throughout. Shutdown releases directory ownership last. A busy directory stops startup with a distinct diagnostic. The collector bypasses both locks with `--no-archive`.
 
@@ -461,7 +464,7 @@ Temporary files use exclusive creation with mode `0600` and names like `.inform-
 
 ### Atomic publication and recovery
 
-**Do not use on live archives.** The running collector predates locking. Supplemental routing has synthetic validation only. A coordinated collector upgrade and explicit authorization must precede deployment.
+**Live publication remains unvalidated.** The Solstice dry-run skipped the ineligible date. Supplemental routing has synthetic validation only. Live archive access requires explicit authorization.
 
 `compress_archive(directory, day, *, keep_original=True, level=6, grace_hours=24, now=None)` handles one explicit UTC date. Both this operation and `prepare_compression` acquire the writer's nonblocking date lock independently. Each evaluates eligibility inside that lock. Supply an aware datetime for deterministic tests, otherwise the current UTC time is used. The grace period is a finite nonnegative number of hours after midnight ending the archive day. December 15 first qualifies at December 17 00:00 UTC by default. Zero permits yesterday, never today or a future day.
 
@@ -491,7 +494,7 @@ Discovery and `preview_archive()` are advisory. Dry-run checks names, metadata a
 
 For real work the CLI delegates each date to `compress_archive()`, which revalidates state and measurements under the date lock. The result adds defaulted `original_bytes` and `gzip_bytes` fields excluded from equality comparisons for compatibility. Sizes refer to logical file lengths. Gzip-only dates contribute their existing compressed length and zero original bytes. Successfully recovered pairs contribute existing gzip bytes, never newly published bytes. The signed net change is newly published bytes minus confirmed JSONL removal bytes. It excludes block allocation, locks, temporary files, supplements and all failed operations, including uncertain removals. Dry-run reports no measured byte change.
 
-Busy, ineligible and vanished discovered dates are skips. A missing explicitly selected date is an error. Conflicts and ordinary filesystem failures are counted separately and the batch continues. `RemovalError` stops the batch immediately. The last unlink may already have succeeded. An interrupt stops scheduling further dates and returns 130. Inspect interrupted dates before retrying. Exit 0 covers ordinary completion, 1 covers operational errors and 2 covers argument errors. The running pre-upgrade collector remains incompatible with live use, including validation against its archive directory.
+Busy, ineligible and vanished discovered dates are skips. A missing explicitly selected date is an error. Conflicts and ordinary filesystem failures are counted separately and the batch continues. `RemovalError` stops the batch immediately. The last unlink may already have succeeded. An interrupt stops scheduling further dates and returns 130. Inspect interrupted dates before retrying. Exit 0 covers ordinary completion, 1 covers operational errors and 2 covers argument errors.
 
 ### Compression measurements and policy
 
@@ -508,9 +511,49 @@ Busy, ineligible and vanished discovered dates are skips. A missing explicitly s
 
 Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Publication and recovery have synthetic validation only.
 
-## 14. Operational status and precautions
+## 14. Phase 8 operational validation on Solstice
 
-As of December 15, 2026 (local time), the user reports that collection is running in a tmux session on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. The current collector has no automatic reconnection or stalled-stream watchdog; tmux alone does not protect against sleep or network failures.
+**Partially complete.** Immediate operational checks passed. Historical compression validation is pending.
+
+The implementation baseline was `ab52fea` (Implement standalone archive compression CLI and date discovery). All 187 automated tests passed on Solstice in 0.563 seconds.
+
+### Pre-upgrade collection
+
+The initial sample contained 351 valid JSON records and zero invalid records. Mean record size was 17,598.8 bytes and the median capture interval was 22.117 seconds.
+
+Two gaps longer than 60 seconds were consistent with earlier intentional collector restarts. TCP stream numbers reset while modem uptime continued to increase. During continuous collection there were no unexplained gaps longer than 60 seconds and no clock regressions.
+
+### Coordinated collector upgrade
+
+The original collector stopped gracefully. Local process and open-file checks after shutdown found no remaining capture processes or open archive descriptors.
+
+| Final pre-upgrade archive measurement | Value |
+|---|---|
+| Archive | `inform-2026-12-16.jsonl` |
+| Records | 371 |
+| Bytes | 6,529,202 |
+| SHA-256 | `13f9bdaf63fc66e11ada24b6cc659fa7cbd1ea048278872972a716aed3454ee4` |
+
+The upgraded collector resumed collection at **2026-12-16 05:04:41.504 UTC** and successfully appended new telemetry. An independent SHA-256 check of the first 6,529,202 bytes matched the pre-upgrade digest, confirming byte-for-byte preservation of the original prefix. The table describes that prefix only. The completed daily archive will include later appends.
+
+### Live concurrency and compressor dry-run
+
+- The archive directory had mode `0700`. The active archive and both advisory lock files had mode `0600`.
+- Open-file inspection confirmed that the collector held descriptors for the active archive, the collector-wide lock and the daily archive lock. Independent nonblocking attempts to acquire each lock raised `LockBusy`.
+- The compressor dry-run examined one date and correctly skipped it as ineligible. It reported zero publications, recoveries, conflicts or failures and no archive modifications. Exit status was `0`.
+
+### Remaining Phase 8 checks
+
+- [ ] Verify automatic daily rollover at UTC midnight.
+- [ ] Wait for the December 16 archive to become eligible at **2026-12-18 00:00 UTC** (December 17, 2026 at 4 PM PST), after the default 24-hour grace period.
+- [ ] Compress one eligible historical archive while retaining its original JSONL.
+- [ ] Confirm that collection continues uninterrupted during compression.
+- [ ] Independently compare the decompressed SHA-256, byte count and record count with the complete retained JSONL.
+- [ ] Remove the original only after successful verification and explicit authorization.
+
+### Operational precautions
+
+The upgraded collector continues collecting telemetry in tmux on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. The collector has no automatic reconnection or stalled-stream watchdog. Sleep or network failures can still interrupt collection.
 
 Do not access secrets, actual captures, decoded telemetry or live archive contents without explicit authorization. Do not modify the gateway or install software on it. Keep sensitive data outside Git; consider moving production data and credentials outside the development workspace. Git ignore rules are not access controls.
 
@@ -518,7 +561,9 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-1. Plan controlled compression validation after a coordinated collector upgrade. Never compress an active file.
+**Phase 9 development may proceed independently** while the upgraded collector continues collecting telemetry and the remaining Phase 8 checks are pending.
+
+1. Complete the historical compression checks in section 14. Never compress an active file.
 2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
 3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
