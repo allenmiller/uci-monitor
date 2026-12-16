@@ -104,7 +104,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 ### Pending
 
-- [ ] A5.2 — detailed DOCSIS event analysis (next exploratory phase).
+- [ ] A4.1 — per-channel codeword counter analysis (next exploratory priority).
+- [ ] A5.2 — detailed DOCSIS event analysis, including rolling-log saturation.
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
@@ -643,6 +644,21 @@ Reliable permanent collection on the Raspberry Pi remains the deployment priorit
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
 6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.
+
+### Exploratory analysis priorities after Incident 001
+
+[Incident 001, December 16, 2026](incidents/2026-12-16.md) documents a
+reported latency excursion coinciding with DOCSIS synchronization loss
+and 83,123 new uncorrectable codewords in one comparison across 19 downstream
+frequencies. The physical cause and relationship to latency remain undetermined.
+
+1. **A4.1 — codeword counter analysis.** Formalize adjacent per-frequency
+   deltas, counter validity, discontinuities and population coverage. Compare
+   other bursts with the incident using clearly stated windows.
+2. **A5.2 — detailed DOCSIS event analysis.** Investigate synchronization and
+   recovery events, rolling-log saturation and possible observation gaps.
+3. Correlate further incidents with independent latency measurements when
+   available. The monitoring service remains deferred as described in section 17.
 
 ## 16. Development handoff
 

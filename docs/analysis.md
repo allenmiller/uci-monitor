@@ -1,8 +1,8 @@
 # Offline DOCSIS and RF analysis
 
 A5.1 and A5.1R are complete. All 30 synthetic analysis tests and 291 collector
-regression tests passed. The next exploratory phase is **A5.2 — detailed
-DOCSIS event analysis**.
+regression tests passed. After [Incident 001](incidents/2026-12-16.md), **A4.1 — codeword
+counter analysis** takes priority over A5.2 — detailed DOCSIS event analysis.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.

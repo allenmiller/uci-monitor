@@ -324,7 +324,8 @@ The [analysis guide](docs/analysis.md) covers the three exploratory scripts,
 their assumptions, CSV and PNG outputs, and the separate synthetic test suite.
 A5.1 and A5.1R are complete. All 30 synthetic analysis tests and 291 collector
 tests passed. Each invocation reads a single uncompressed JSONL archive.
-The next exploratory phase is **A5.2 — detailed DOCSIS event analysis**.
+The next exploratory priority is **A4.1 — codeword counter analysis**,
+followed by A5.2 — detailed DOCSIS event analysis.
 
 Install the pinned analysis dependencies in a dedicated environment.
 
