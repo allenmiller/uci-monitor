@@ -660,3 +660,75 @@ At review time, local `main` and the local tracking reference `origin/main` both
 | `df1479f` | Document completed investigation and collector implementation roadmap |
 | `6a1443e` | Extract reusable Inform decoder and capture line parser |
 | `940036c` | Initial working UCI Inform decoder and telemetry investigation |
+
+## 17. Future Enhancements
+
+### Independent Internet latency and connectivity monitoring
+
+**Proposed:** December 16, 2026\
+**Status:** Deferred — exploratory feature
+
+#### Motivation
+
+During analysis of a latency incident on December 16, 2026, the UniFi Network dashboard reported a maximum latency of 62 ms, compared with a minimum of 14 ms, despite low WAN utilization and no reported packet loss.
+
+The dashboard's aggregated measurements did not identify which individual probe destinations experienced elevated latency. This limits our ability to distinguish cable-access network impairments from destination-specific or wider Internet problems.
+
+#### Objectives
+
+- Collect independent, high-resolution latency and packet-loss measurements.
+- Identify whether connectivity impairments affect individual destinations or multiple independent destinations simultaneously.
+- Correlate connectivity measurements with UCI DOCSIS events, RF characteristics, codeword errors and modem state.
+- Provide independently measured evidence when troubleshooting ISP performance.
+
+#### Proposed implementation
+
+Run a separate lightweight monitoring service on the Raspberry Pi hosting UCI Monitor. No additional software should be required on the UniFi gateway.
+
+Initial candidate ICMP probe destinations:
+
+| Destination              | Address          | Purpose                        |
+| ------------------------ | ---------------- | ------------------------------ |
+| Local gateway            | Configurable     | Local network reference        |
+| First responding ISP hop | To be determined | ISP access-network observation |
+| Cloudflare               | 1.1.1.1          | External reference             |
+| Google                   | 8.8.8.8          | Independent external reference |
+| Quad9                    | 9.9.9.9          | Additional external reference  |
+
+Probe destinations, intervals, timeouts and IP protocol versions should be configurable.
+
+An initial sampling interval of one second per destination is proposed.
+
+Each observation should preserve:
+
+- UTC timestamp.
+- Destination identifier and IP address.
+- Probe sequence number.
+- Round-trip time.
+- Probe outcome, including timeout or local execution error.
+
+Use a monotonic clock for interval scheduling and duration measurements.
+
+#### Storage and analysis
+
+- Preserve individual observations rather than only aggregated statistics.
+- Consider reusing the existing UCI Monitor archive, compression, retention and supervision design where appropriate.
+- Maintain independently recoverable connectivity and DOCSIS telemetry streams.
+- Support historical latency percentiles, jitter, packet loss and measurement coverage.
+- Detect correlated latency excursions across multiple destinations.
+- Produce synchronized connectivity and DOCSIS timelines.
+- Eventually support automatic identification of connectivity incidents for subsequent diagnostic analysis.
+
+#### Limitations
+
+ICMP response behavior can be affected by rate limiting, prioritization and destination-specific routing. Missing or delayed ICMP responses do not necessarily indicate degradation of forwarded traffic.
+
+Correlation between DOCSIS anomalies and latency excursions does not, by itself, establish causation.
+
+Additional TCP or DNS probes may be considered if ICMP monitoring proves insufficient.
+
+#### Implementation priority
+
+Defer implementation until the initial DOCSIS and RF analysis phases are complete and the primary UCI collector is operational on the Raspberry Pi.
+
+Keep the connectivity monitoring service independently deployable so that its operation does not compromise modem telemetry collection.
