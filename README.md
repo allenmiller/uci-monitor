@@ -99,7 +99,7 @@ Complete decoded Inform archives are the authoritative historical data source. D
 - Python `cryptography` package
 - Sufficient local storage for telemetry archives
 
-Development and initial validation have been performed on macOS using Python 3.15.3 and TShark 5.0.0.
+Development and initial validation have been performed on macOS using Python 3.15.3 and TShark 5.0.0. The minimum supported Python version remains pending Raspberry Pi validation.
 
 ### UniFi environment
 
@@ -161,7 +161,7 @@ chmod 600 secrets/uci_authkey
 
 Never commit the authentication key to version control.
 
-See the project documentation for additional information about authentication key retrieval.
+The [authentication key notes](docs/project-status.md#6-authentication-key) describe the key format and investigation findings. A complete retrieval procedure is not documented.
 
 ## Usage
 
@@ -188,7 +188,7 @@ python collect_inform.py \
 
 Replace the gateway hostname, capture interface and modem management MAC address with the appropriate values for your environment.
 
-The collector runs continuously until interrupted.
+The collector stops on interruption, reaching the requested message count, capture failure (including unexpected EOF), or storage failure. It does not reconnect automatically or detect a stalled stream.
 
 For a limited collection test:
 
@@ -229,7 +229,7 @@ The collector appends to existing daily archives and synchronizes records to dis
 
 Automatic archive compression and retention management are planned but not yet implemented.
 
-Only one collector should write to a given archive directory.
+Only one collector should write to a given archive directory. The standalone locking module is available for development. The collector and archive writer do not yet acquire locks.
 
 ## Available telemetry
 
@@ -253,6 +253,7 @@ Complete telemetry is retained rather than limiting collection to a predefined s
 
 ```text
 uci-monitor/
+├── AGENTS.md
 ├── README.md
 ├── requirements.txt
 ├── decode_inform.py
@@ -261,10 +262,12 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── decoder.py
 │   ├── capture.py
+│   ├── locking.py
 │   └── storage.py
 ├── tests/
 │   ├── test_decoder.py
 │   ├── test_capture.py
+│   ├── test_locking.py
 │   └── test_storage.py
 └── docs/
     ├── project-status.md

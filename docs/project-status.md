@@ -77,11 +77,12 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [x] Pass all 41 automated tests (standalone modules).
 - [x] Start supervised collection in tmux on Solstice.
 
+- [x] Implement standalone advisory locks and 11 synthetic locking tests.
+
 ### Pending
 
-- [ ] Confirm storage and collector integration commits and pushes.
 - [ ] Implement safe daily archive compression and interrupted-compression recovery.
-- [ ] Implement single-instance locking and writer/compressor coordination.
+- [ ] Integrate the collector and daily locks into the writer and future compressor.
 - [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
@@ -103,6 +104,8 @@ Current implemented files and local working data:
 ```text
 uci-monitor/
 ├── .gitignore
+├── AGENTS.md
+├── README.md
 ├── collect_inform.py
 ├── decode_inform.py
 ├── requirements.txt
@@ -110,6 +113,7 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── decoder.py
 │   ├── capture.py
+│   ├── locking.py
 │   └── storage.py
 ├── docs/
 │   ├── project-status.md
@@ -118,6 +122,7 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── test_decoder.py
 │   ├── test_capture.py
+│   ├── test_locking.py
 │   └── test_storage.py
 ├── data/
 │   ├── archive-test/
@@ -347,6 +352,7 @@ Validated live tests:
 | Automated decoder tests | 18 passed |
 | Automated capture tests | 13 passed |
 | Automated storage tests | 10 passed |
+| Automated locking tests | 11 passed |
 
 Run tests from the repository root:
 
@@ -354,7 +360,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 41-test baseline covers the standalone modules, not every collector integration or failure path.
+The 52-test suite covers the standalone modules, not every collector integration or failure path.
 
 ## 13. Persistent telemetry archive
 
@@ -372,6 +378,12 @@ The 41-test baseline covers the standalone modules, not every collector integrat
 Collector storage options: `--archive-dir` (default `data/telemetry`), `--no-archive`, `--no-fsync`. Archiving is enabled by default.
 
 Validation: 14 offline records restored exactly, 246,113 bytes; live collection archived five records (87,802 bytes), followed by three more after restart. All eight records were valid JSON with 70 document fields and strictly increasing capture timestamps. File and directory permissions were verified. TCP stream numbers restarted at zero, so frame and stream numbers are not globally unique identifiers.
+
+### Standalone locking API
+
+Use `collector_lock(directory)` for exclusive nonblocking collector ownership and `archive_lock(directory, day, blocking=True)` for an exclusive UTC date lock. Pass a `datetime.date` and set `blocking=False` to skip a busy date. Both context managers yield the lock path and close descriptors on exit. Nonblocking contention raises `LockBusy`. Filesystem failures propagate as `OSError`.
+
+Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The current collector and archive writer do not participate. Keep compression disabled on live archives until coordinated deployment.
 
 ### Compression measurements and policy
 
@@ -407,16 +419,17 @@ Prioritize reliable permanent collection on the Raspberry Pi before building ana
 
 ## 16. Development handoff
 
-Transition to Codex-assisted development in VS Code is planned. Create repository-level `AGENTS.md` with testing, security and operational constraints; maintain README for installation and usage. Start with a read-only review of tracked source, tests, documentation and Git history. Do not initiate live capture or access the gateway during automated development without authorization. Use synthetic fixtures for tests and review diffs before committing.
+The initial Codex review is complete. Follow `AGENTS.md` for testing, security and operational constraints. Use synthetic fixtures and review diffs before committing.
 
-Confirmed Git history (pushed to GitHub):
+At review time, local `main` and the local tracking reference `origin/main` both pointed to `b12bd53`. GitHub was not queried.
 
 | Commit | Description |
 |---|---|
+| `b12bd53` | Update project documentation files |
+| `961522a` | Integrate persistent telemetry archiving into live collector |
+| `9b5b7dd` | Implement persistent daily JSONL telemetry archives |
 | `44d241d` | Implement and test continuous live Inform collector |
 | `fbc9756` | Add automated Inform decoder unit tests |
 | `df1479f` | Document completed investigation and collector implementation roadmap |
 | `6a1443e` | Extract reusable Inform decoder and capture line parser |
 | `940036c` | Initial working UCI Inform decoder and telemetry investigation |
-
-Storage and integration were implemented and validated after this confirmed Git baseline; their commit hashes and push status have not been supplied. Inspect `git status` and `git log` before making changes. The next implementation task is safe compression, with writer coordination and synthetic tests before touching live archives.
