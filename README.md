@@ -32,13 +32,13 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Persistent storage across collector restarts.
 - Recovery of incomplete trailing archive records.
 - Restrictive archive file permissions.
+- Exclusive writer ownership per archive directory and locks for open UTC dates.
 - Automated unit and regression testing.
 
 ### Planned capabilities
 
 - Verified, crash-safe archive compression.
 - Automatic reconnection and capture watchdog.
-- Single-instance locking.
 - TOML-based configuration.
 - Raspberry Pi and systemd deployment.
 - Persistent DOCSIS event extraction and deduplication.
@@ -229,7 +229,9 @@ The collector appends to existing daily archives and synchronizes records to dis
 
 Automatic archive compression and retention management are planned but not yet implemented.
 
-Only one collector should write to a given archive directory. The standalone locking module is available for development. The collector and archive writer do not yet acquire locks.
+An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
+
+Older collectors do not honor these advisory locks. Never start a second collector against a directory used by an older process.
 
 ## Available telemetry
 
@@ -268,7 +270,8 @@ uci-monitor/
 │   ├── test_decoder.py
 │   ├── test_capture.py
 │   ├── test_locking.py
-│   └── test_storage.py
+│   ├── test_storage.py
+│   └── test_writer_locking.py
 └── docs/
     ├── project-status.md
     └── telemetry-notes.md

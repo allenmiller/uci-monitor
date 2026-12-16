@@ -13,6 +13,7 @@ from cryptography.exceptions import InvalidTag
 
 from uci_monitor.capture import CaptureError, live_capture
 from uci_monitor.decoder import load_key, decode_capture_line
+from uci_monitor.locking import LockBusy
 from uci_monitor.storage import StorageError, TelemetryArchive
 
 
@@ -203,7 +204,7 @@ def main():
                     decoded += 1
                     previous_timestamp = timestamp
 
-                except StorageError:
+                except (StorageError, LockBusy):
                     raise
 
                 except InvalidTag:
@@ -230,6 +231,10 @@ def main():
 
     except KeyboardInterrupt:
         print("\nCollector interrupted.")
+
+    except LockBusy as exc:
+        print(f"\nArchive already in use: {exc}", file=sys.stderr)
+        exit_status = 1
 
     except StorageError as exc:
         print(

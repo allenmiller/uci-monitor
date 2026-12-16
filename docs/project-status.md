@@ -79,10 +79,12 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Implement standalone advisory locks and 11 synthetic locking tests.
 
+- [x] Integrate collector and daily locks into the writer with 12 synthetic integration tests.
+
 ### Pending
 
 - [ ] Implement safe daily archive compression and interrupted-compression recovery.
-- [ ] Integrate the collector and daily locks into the writer and future compressor.
+- [ ] Integrate daily locks into the future compressor.
 - [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
@@ -123,7 +125,8 @@ uci-monitor/
 │   ├── test_decoder.py
 │   ├── test_capture.py
 │   ├── test_locking.py
-│   └── test_storage.py
+│   ├── test_storage.py
+│   └── test_writer_locking.py
 ├── data/
 │   ├── archive-test/
 │   └── telemetry/
@@ -353,6 +356,7 @@ Validated live tests:
 | Automated capture tests | 13 passed |
 | Automated storage tests | 10 passed |
 | Automated locking tests | 11 passed |
+| Writer and collector integration tests | 12 passed |
 
 Run tests from the repository root:
 
@@ -360,7 +364,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 52-test suite covers the standalone modules, not every collector integration or failure path.
+The 64-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
 
 ## 13. Persistent telemetry archive
 
@@ -371,7 +375,7 @@ The 52-test suite covers the standalone modules, not every collector integration
 - Append across restarts; recover incomplete trailing lines on reopening.
 - Flush each record and fsync by default; this reduces but does not eliminate crash-loss risk.
 - Archive directory mode 0700 and file mode 0600.
-- Single writer assumed; no enforced lock yet.
+- Exclusive directory ownership and daily locks for cooperating writers.
 - Refuse appending to a date with an existing compressed archive.
 - Storage errors should terminate collection rather than silently discard data.
 
@@ -379,11 +383,13 @@ Collector storage options: `--archive-dir` (default `data/telemetry`), `--no-arc
 
 Validation: 14 offline records restored exactly, 246,113 bytes; live collection archived five records (87,802 bytes), followed by three more after restart. All eight records were valid JSON with 70 document fields and strictly increasing capture timestamps. File and directory permissions were verified. TCP stream numbers restarted at zero, so frame and stream numbers are not globally unique identifiers.
 
-### Standalone locking API
+### Writer locking
 
 Use `collector_lock(directory)` for exclusive nonblocking collector ownership and `archive_lock(directory, day, blocking=True)` for an exclusive UTC date lock. Pass a `datetime.date` and set `blocking=False` to skip a busy date. Both context managers yield the lock path and close descriptors on exit. Nonblocking contention raises `LockBusy`. Filesystem failures propagate as `OSError`.
 
-Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The current collector and archive writer do not participate. Keep compression disabled on live archives until coordinated deployment.
+Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The running pre-upgrade collector does not participate. Keep compression disabled on live archives until coordinated deployment.
+
+`TelemetryArchive` claims the directory on context entry, before capture starts, or on first direct append. Direct callers must call `close()` in a finally block. The blocking date lock covers the compressed-file check, recovery and all writes. Rotation closes the file before releasing the date lock and retains directory ownership throughout. Shutdown releases directory ownership last. A busy directory stops startup with a distinct diagnostic. The collector bypasses both locks with `--no-archive`.
 
 ### Compression measurements and policy
 
@@ -410,9 +416,9 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-1. Implement safe daily gzip compression (`uci_monitor/compression.py`, proposed `compress_archives.py`) and synthetic tests. Coordinate with the writer before operating on live data; implement locking or equivalent safe coordination first. Write a private temporary gzip file, verify decompressed content against the original using SHA-256, synchronize the replacement, publish atomically without clobbering unrelated files, synchronize the directory, then remove the original and synchronize the directory again. Handle interrupted operations and coexistence of original and gzip by verifying both before deleting anything. Define a policy for late records and clock changes. Never compress an active file.
+1. Implement safe daily gzip compression (`uci_monitor/compression.py`, proposed `compress_archives.py`) and synthetic tests. Acquire the same date lock as the writer before inspecting or modifying a candidate. Write a private temporary gzip file, verify decompressed content against the original using SHA-256, synchronize the replacement, publish atomically without clobbering unrelated files, synchronize the directory, then remove the original and synchronize the directory again. Handle interrupted operations and coexistence of original and gzip by verifying both before deleting anything. Define a policy for late records and clock changes. Never compress an active file.
 2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
-3. Implement TOML configuration, single-instance enforcement (if not already completed for compression), and optional retention policies. Default to no automatic deletion.
+3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
 6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.

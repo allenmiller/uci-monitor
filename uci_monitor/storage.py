@@ -3,8 +3,11 @@
 
 import json
 import os
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .locking import archive_lock, collector_lock
 
 
 class StorageError(RuntimeError):
@@ -17,7 +20,8 @@ class TelemetryArchive:
     Archive dates are derived from packet capture timestamps
     in UTC.
 
-    This implementation assumes a single archive writer.
+    Entering the context (or the first direct append) claims the directory
+    until close(). A busy directory raises LockBusy before any capture.
     """
 
     def __init__(self, directory, sync=True):
@@ -31,12 +35,26 @@ class TelemetryArchive:
         self.records_written = 0
         self.bytes_written = 0
 
-        self.directory.mkdir(
-            parents=True,
-            exist_ok=True,
-            mode=0o700,
-        )
-        self.directory.chmod(0o700)
+        self._owner = None
+        self._daily = ExitStack()
+
+    def _claim_directory(self):
+        if self._owner is not None:
+            return
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            fd = os.open(self.directory, flags)
+            try:
+                os.fchmod(fd, 0o700)
+            finally:
+                os.close(fd)
+            with ExitStack() as pending:
+                pending.enter_context(collector_lock(self.directory))
+                pending.callback(self._close_daily)
+                self._owner = pending.pop_all()
+        except OSError as exc:
+            raise StorageError(f"Cannot initialize {self.directory}: {exc}") from exc
 
     @property
     def current_path(self):
@@ -101,10 +119,30 @@ class TelemetryArchive:
     def _open_archive(self, date):
         """Open the archive corresponding to a UTC date."""
 
-        self.close()
-
+        self._close_daily()
         path = self.directory / f"inform-{date}.jsonl"
+        with ExitStack() as pending:
+            pending.enter_context(archive_lock(self.directory, date))
+            file = pending.enter_context(self._open_file(path))
+            removed = self.recover_partial_record(file)
+            if removed:
+                import logging
 
+                logging.warning(
+                    "Removed %d incomplete trailing bytes from %s", removed, path
+                )
+                file.flush()
+                if self.sync:
+                    os.fsync(file.fileno())
+
+            # LIFO cleanup closes the file before releasing its date lock.
+            self._daily = pending.pop_all()
+            self._file = file
+            self._date = date
+            self._path = path
+
+    @staticmethod
+    def _open_file(path):
         compressed_path = path.with_suffix(".jsonl.gz")
 
         if compressed_path.exists():
@@ -129,31 +167,7 @@ class TelemetryArchive:
             os.close(fd)
             raise
 
-        try:
-            removed = self.recover_partial_record(file)
-
-            if removed:
-                import logging
-
-                logging.warning(
-                    "Removed %d incomplete trailing bytes "
-                    "from %s",
-                    removed,
-                    path,
-                )
-
-                file.flush()
-
-                if self.sync:
-                    os.fsync(file.fileno())
-
-        except BaseException:
-            file.close()
-            raise
-
-        self._file = file
-        self._date = date
-        self._path = path
+        return file
 
     def append(self, record):
         """Append one complete decoded Inform record."""
@@ -170,6 +184,7 @@ class TelemetryArchive:
                 ) + "\n"
             ).encode("utf-8")
 
+            self._claim_directory()
             if self._file is None or date != self._date:
                 self._open_archive(date)
 
@@ -196,19 +211,25 @@ class TelemetryArchive:
                 f"Unable to archive Inform record: {exc}"
             ) from exc
 
-    def close(self):
-        """Close the current archive."""
-
-        file = self._file
-
+    def _close_daily(self):
         self._file = None
         self._date = None
         self._path = None
+        self._daily.close()
 
-        if file is not None:
-            file.close()
+    def close(self):
+        """Release the daily archive, then directory ownership."""
+        if self._owner is None:
+            return
+        try:
+            self._owner.close()
+        except OSError as exc:
+            raise StorageError(f"Cannot close archive: {exc}") from exc
+        finally:
+            self._owner = None
 
     def __enter__(self):
+        self._claim_directory()
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
