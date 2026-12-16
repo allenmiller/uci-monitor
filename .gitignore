@@ -6,3 +6,6 @@ captures/
 .env
 secrets/
 decoded/
+
+# Persistent telemetry and databases
+/data/
