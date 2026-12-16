@@ -2,16 +2,86 @@
 """Persistent storage of decoded UniFi Inform telemetry."""
 
 import json
+import logging
+import math
 import os
+import re
+import tempfile
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .filesystem import ensure_private_directory, open_archive_file, sync_directory
 from .locking import archive_lock, collector_lock
 
 
 class StorageError(RuntimeError):
     """A telemetry storage operation failed."""
+
+
+def _write_checked(file, data):
+    if file.write(data) != len(data):
+        raise StorageError("Incomplete telemetry archive write")
+
+
+def _tail_start(file, size):
+    file.seek(size - 1)
+    if file.read(1) == b"\n":
+        return size
+    position = size
+    while position:
+        start = max(0, position - 65536)
+        file.seek(start)
+        block = file.read(position - start)
+        if len(block) != position - start:
+            raise StorageError("Short read locating archive tail")
+        index = block.rfind(b"\n")
+        if index >= 0:
+            return start + index + 1
+        position = start
+    return 0
+
+
+def _unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON key")
+    return obj
+
+
+def _finite_number(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Non-finite number")
+    return number
+
+
+def _valid_record(data):
+    """Recognize the decoder envelope without imposing a telemetry schema."""
+    try:
+        record = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_finite_number,
+            parse_float=_finite_number,
+        )
+        if not isinstance(record, dict) or not all(
+            isinstance(record.get(key), dict) for key in ("capture", "header", "document")
+        ):
+            return False
+        capture, header = record["capture"], record["header"]
+        timestamp = capture["timestamp"]
+        if type(timestamp) not in (str, float, int):
+            return False
+        datetime.fromtimestamp(_finite_number(timestamp), tz=timezone.utc)
+        integers = (capture["frame"], capture["tcp_stream"], header["payload_length"])
+        return (
+            all(type(value) is int and value >= 0 for value in integers)
+            and isinstance(header["mac"], str)
+            and re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", header["mac"]) is not None
+        )
+    except (KeyError, ValueError, OverflowError, RecursionError, OSError):
+        return False
 
 
 class TelemetryArchive:
@@ -22,6 +92,7 @@ class TelemetryArchive:
 
     Entering the context (or the first direct append) claims the directory
     until close(). A busy directory raises LockBusy before any capture.
+    sync=False still flushes writes but skips all file and directory fsyncs.
     """
 
     def __init__(self, directory, sync=True):
@@ -42,13 +113,7 @@ class TelemetryArchive:
         if self._owner is not None:
             return
         try:
-            self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-            flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-            fd = os.open(self.directory, flags)
-            try:
-                os.fchmod(fd, 0o700)
-            finally:
-                os.close(fd)
+            ensure_private_directory(self.directory)
             with ExitStack() as pending:
                 pending.enter_context(collector_lock(self.directory))
                 pending.callback(self._close_daily)
@@ -74,100 +139,77 @@ class TelemetryArchive:
             tz=timezone.utc,
         ).date()
 
-    @staticmethod
-    def recover_partial_record(file):
-        """Remove an incomplete trailing JSONL record.
+    def _flush(self, file):
+        file.flush()
+        if self.sync:
+            os.fsync(file.fileno())
 
-        Complete records always end with a newline.
-        Only the incomplete final line is removed.
-        """
+    def _preserve_tail(self, path, tail):
+        # Keep failed attempts for inspection. Never reuse a recovery filename.
+        prefix = f"{path.name}.recovery-"
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=self.directory, prefix=prefix, suffix=".bin",
+            delete=False, buffering=0,
+        ) as saved:
+            _write_checked(saved, tail)
+            self._flush(saved)
+        if self.sync:
+            sync_directory(self.directory)
+        return saved.name
 
+    def recover_partial_record(self, file, path):
+        """Repair only an unterminated tail while holding its date lock."""
+        size = file.seek(0, os.SEEK_END)
+        if not size:
+            return
+        start = _tail_start(file, size)
+        if start == size:
+            return
+
+        length = size - start
+        file.seek(start)
+        tail = file.read(length)
+        if len(tail) != length:
+            raise StorageError("Short read during recovery")
+        if _valid_record(tail):
+            file.seek(0, os.SEEK_END)
+            _write_checked(file, b"\n")
+            self._flush(file)
+            logging.warning("Restored missing newline in %s", path)
+            return
+
+        saved = self._preserve_tail(path, tail)
+        logging.warning("Preserved %d trailing bytes in %s", length, saved)
+        file.truncate(start)
         file.seek(0, os.SEEK_END)
-        size = file.tell()
-
-        if size == 0:
-            return 0
-
-        file.seek(-1, os.SEEK_END)
-
-        if file.read(1) == b"\n":
-            return 0
-
-        position = size
-
-        while position > 0:
-            start = max(0, position - 4096)
-
-            file.seek(start)
-            block = file.read(position - start)
-
-            index = block.rfind(b"\n")
-
-            if index >= 0:
-                boundary = start + index + 1
-                file.truncate(boundary)
-                file.seek(0, os.SEEK_END)
-                return size - boundary
-
-            position = start
-
-        file.truncate(0)
-        file.seek(0)
-
-        return size
+        self._flush(file)
+        logging.warning("Truncated %s to %d bytes after preservation", path, start)
 
     def _open_archive(self, date):
         """Open the archive corresponding to a UTC date."""
-
         self._close_daily()
         path = self.directory / f"inform-{date}.jsonl"
         with ExitStack() as pending:
             pending.enter_context(archive_lock(self.directory, date))
-            file = pending.enter_context(self._open_file(path))
-            removed = self.recover_partial_record(file)
-            if removed:
-                import logging
+            compressed = path.with_suffix(".jsonl.gz")
+            try:
+                compressed.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                raise StorageError(f"Archive is already compressed: {compressed}")
 
-                logging.warning(
-                    "Removed %d incomplete trailing bytes from %s", removed, path
-                )
-                file.flush()
-                if self.sync:
-                    os.fsync(file.fileno())
+            file = pending.enter_context(open_archive_file(path))
+            if self.sync:
+                # Also retry a directory sync that failed during a previous open.
+                sync_directory(self.directory)
+            self.recover_partial_record(file, path)
 
             # LIFO cleanup closes the file before releasing its date lock.
             self._daily = pending.pop_all()
             self._file = file
             self._date = date
             self._path = path
-
-    @staticmethod
-    def _open_file(path):
-        compressed_path = path.with_suffix(".jsonl.gz")
-
-        if compressed_path.exists():
-            raise StorageError(
-                f"Archive is already compressed: "
-                f"{compressed_path}"
-            )
-
-        flags = (
-            os.O_RDWR
-            | os.O_CREAT
-            | os.O_APPEND
-            | os.O_NOFOLLOW
-        )
-
-        fd = os.open(path, flags, 0o600)
-
-        try:
-            os.fchmod(fd, 0o600)
-            file = os.fdopen(fd, "a+b")
-        except BaseException:
-            os.close(fd)
-            raise
-
-        return file
 
     def append(self, record):
         """Append one complete decoded Inform record."""
@@ -188,24 +230,20 @@ class TelemetryArchive:
             if self._file is None or date != self._date:
                 self._open_archive(date)
 
-            written = self._file.write(encoded)
-
-            if written != len(encoded):
-                raise StorageError(
-                    "Incomplete telemetry archive write"
-                )
-
-            self._file.flush()
-
-            if self.sync:
-                os.fsync(self._file.fileno())
+            try:
+                _write_checked(self._file, encoded)
+                self._flush(self._file)
+            except BaseException:
+                # A retry must inspect any partially written tail under lock.
+                self._close_daily()
+                raise
 
             self.records_written += 1
-            self.bytes_written += written
+            self.bytes_written += len(encoded)
 
             return self._path
 
-        except (OSError, ValueError, KeyError, TypeError,
+        except (OSError, ValueError, KeyError, TypeError, MemoryError,
                 OverflowError) as exc:
             raise StorageError(
                 f"Unable to archive Inform record: {exc}"

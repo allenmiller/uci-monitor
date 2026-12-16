@@ -177,8 +177,12 @@ class TestTelemetryArchive(unittest.TestCase):
             [first, second],
         )
 
+        saved, = self.directory.glob("*.recovery-*.bin")
+        self.assertEqual(saved.read_bytes(), b'{"capture":{"frame":')
+        self.assertEqual(stat.S_IMODE(saved.stat().st_mode), 0o600)
+
     def test_compressed_archive_protection(self):
-        self.directory.mkdir()
+        self.directory.mkdir(mode=0o700)
 
         compressed = (
             self.directory / "inform-2026-12-16.jsonl.gz"

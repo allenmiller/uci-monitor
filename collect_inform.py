@@ -77,7 +77,7 @@ def parse_args():
     parser.add_argument(
         "--no-fsync",
         action="store_true",
-        help="Disable filesystem synchronization after each record",
+        help="Skip file and directory fsync, including recovery (writes still flush)",
     )
 
     args = parser.parse_args()

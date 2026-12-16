@@ -56,7 +56,6 @@ def _exclusive_lock(directory, name, *, blocking):
         stack.callback(os.close, fd)
 
         _check_file(os.fstat(fd), path)
-        os.fchmod(fd, 0o600)
         operation = fcntl.LOCK_EX
         if not blocking:
             operation |= fcntl.LOCK_NB
@@ -66,4 +65,5 @@ def _exclusive_lock(directory, name, *, blocking):
             if not blocking and exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
                 raise LockBusy(f"Lock already held: {path}") from exc
             raise
+        os.fchmod(fd, 0o600)
         yield path

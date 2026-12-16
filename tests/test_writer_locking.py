@@ -114,7 +114,7 @@ class TestWriterLocking(unittest.TestCase):
         self.assert_available()
 
     def test_recovery_runs_under_lock_and_failure_unwinds(self):
-        def fail_recovery(file):
+        def fail_recovery(file, path):
             with self.assertRaises(LockBusy), archive_lock(
                 self.directory, DAY, blocking=False
             ):
@@ -157,7 +157,7 @@ class TestWriterLocking(unittest.TestCase):
             self.assertIn("Archive already in use", error)
 
     def test_invalid_lock_path_is_storage_failure_before_capture(self):
-        self.directory.mkdir()
+        self.directory.mkdir(mode=0o700)
         (self.directory / ".collector.lock").mkdir()
         status, error = self.run_cli(lambda **kw: self.fail("Capture started"))
         self.assertEqual(status, 1)
@@ -176,7 +176,7 @@ class TestWriterLocking(unittest.TestCase):
         self.assert_available()
 
     def test_storage_failure_releases_both_locks(self):
-        with patch("uci_monitor.storage.os.fsync", side_effect=OSError("disk full")):
+        with patch("uci_monitor.storage.os.fsync", side_effect=[None, OSError("disk full")]):
             status, error = self.run_cli(lambda **kw: nullcontext(["synthetic"]))
         self.assertEqual(status, 1)
         self.assertIn("Storage failed", error)

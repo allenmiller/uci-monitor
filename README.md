@@ -30,7 +30,7 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Complete JSON telemetry preservation.
 - Daily UTC-based JSONL archives.
 - Persistent storage across collector restarts.
-- Recovery of incomplete trailing archive records.
+- Missing newline repair and private preservation of ambiguous archive tails.
 - Restrictive archive file permissions.
 - Exclusive writer ownership per archive directory and locks for open UTC dates.
 - Automated unit and regression testing.
@@ -227,6 +227,12 @@ Each line contains a complete JSON record with three primary components:
 
 The collector appends to existing daily archives and synchronizes records to disk by default.
 
+Use a private local archive directory owned by the effective user with mode `0700`. The writer creates missing archive directories and rejects unsafe existing directories without changing their permissions. Daily files must be singly linked regular files. Keep parent directories trusted.
+
+On reopening a daily archive, the writer restores a missing newline on a complete telemetry record. It saves an ambiguous tail byte for byte in a private `inform-YYYY-MM-DD.jsonl.recovery-<random>.bin` file before truncating the archive. Treat these files as sensitive telemetry and retain them for manual review. An interrupted attempt can leave an incomplete or duplicate copy.
+
+By default the writer flushes and synchronizes records, repairs and recovery copies, and synchronizes the directory on daily open and after recovery file creation. `--no-fsync` still flushes writes but skips all of these synchronization calls. A power loss can then lose both a tail and its recovery copy. See [recovery and durability](docs/project-status.md#recovery-and-durability).
+
 Automatic archive compression and retention management are planned but not yet implemented.
 
 An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
@@ -264,11 +270,13 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── decoder.py
 │   ├── capture.py
+│   ├── filesystem.py
 │   ├── locking.py
 │   └── storage.py
 ├── tests/
 │   ├── test_decoder.py
 │   ├── test_capture.py
+│   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_storage.py
 │   └── test_writer_locking.py

@@ -81,6 +81,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Integrate collector and daily locks into the writer with 12 synthetic integration tests.
 
+- [x] Add non-destructive tail recovery, filesystem safety checks and directory synchronization.
+
 ### Pending
 
 - [ ] Implement safe daily archive compression and interrupted-compression recovery.
@@ -115,6 +117,7 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── decoder.py
 │   ├── capture.py
+│   ├── filesystem.py
 │   ├── locking.py
 │   └── storage.py
 ├── docs/
@@ -124,6 +127,7 @@ uci-monitor/
 │   ├── __init__.py
 │   ├── test_decoder.py
 │   ├── test_capture.py
+│   ├── test_durability.py
 │   ├── test_locking.py
 │   ├── test_storage.py
 │   └── test_writer_locking.py
@@ -357,6 +361,7 @@ Validated live tests:
 | Automated storage tests | 10 passed |
 | Automated locking tests | 11 passed |
 | Writer and collector integration tests | 12 passed |
+| Storage durability and safety tests | 21 passed |
 
 Run tests from the repository root:
 
@@ -364,7 +369,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 64-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
+The 85-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
 
 ## 13. Persistent telemetry archive
 
@@ -390,6 +395,20 @@ Use `collector_lock(directory)` for exclusive nonblocking collector ownership an
 Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The running pre-upgrade collector does not participate. Keep compression disabled on live archives until coordinated deployment.
 
 `TelemetryArchive` claims the directory on context entry, before capture starts, or on first direct append. Direct callers must call `close()` in a finally block. The blocking date lock covers the compressed-file check, recovery and all writes. Rotation closes the file before releasing the date lock and retains directory ownership throughout. Shutdown releases directory ownership last. A busy directory stops startup with a distinct diagnostic. The collector bypasses both locks with `--no-archive`.
+
+### Recovery and durability
+
+The private local archive directory must belong to the effective user and have mode `0700`. The writer creates a missing directory with that requested mode. It rejects an unsafe existing directory without changing it. Trusted parents and cooperating processes remain necessary. The writer checks daily files before opening and again by descriptor, requires singly linked regular files and uses no-follow and nonblocking open flags. It sets daily files to `0600`. Lock file permissions are adjusted only after acquisition.
+
+Recovery examines the unterminated suffix on each daily open under the date lock. Empty files and newline-terminated records are left alone. This does not validate earlier lines or authenticate archived content.
+
+1. For a UTF-8 JSON object with object-valued `capture`, `header` and `document`, check a usable capture timestamp, nonnegative integer frame, TCP stream and payload length, and a colon-delimited MAC. Reject duplicate keys and nonfinite numbers. Leave document fields unrestricted. Restore a missing newline without reserializing valid bytes.
+2. Otherwise, save the exact suffix in a new mode-`0600` file named `inform-YYYY-MM-DD.jsonl.recovery-<random>.bin` alongside the archive. Exclusive creation prevents overwrite. Flush and fsync the copy, close it, then fsync the directory. Only then truncate at the last newline, or to zero when there is no complete line. Flush and fsync the repaired archive before appending. Warnings include paths and byte counts without telemetry contents.
+3. Creation, write, close or sync failure during preservation stops storage with the original bytes intact. After successful preservation a truncate or archive sync failure can leave either archive state on restart. Keep all recovery files for manual review. Interrupted operations can leave partial or duplicate copies. No recovery file is automatically replayed or deleted.
+
+With synchronization enabled, `uci_monitor.filesystem.sync_directory()` calls `os.fsync` on the archive directory on each daily open, including creation and retries, and after recovery file publication. Each successful append flushes and fsyncs before counters advance. A short write closes the daily file so a retry rechecks the tail. Failed syncs propagate as storage failures. Bytes may already have reached disk even when an operation reports failure. Check for duplicates before manual replay.
+
+`sync=False` (`--no-fsync`) retains locking, safety checks, preservation, checked writes and flushing, but skips file and directory fsync throughout. Power loss can then persist truncation before the recovery copy. Even with synchronization, guarantees depend on the OS, filesystem and storage hardware. Newly created ancestor directory entries are not separately synchronized. Parsing loads the entire unterminated suffix into memory. Raspberry Pi power-loss validation remains pending.
 
 ### Compression measurements and policy
 
