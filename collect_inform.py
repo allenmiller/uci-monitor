@@ -8,11 +8,12 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-
+from contextlib import ExitStack
 from cryptography.exceptions import InvalidTag
 
 from uci_monitor.capture import CaptureError, live_capture
 from uci_monitor.decoder import load_key, decode_capture_line
+from uci_monitor.storage import StorageError, TelemetryArchive
 
 
 def parse_args():
@@ -57,6 +58,25 @@ def parse_args():
         type=int,
         default=0,
         help="Stop after N decoded messages (0 = unlimited)",
+    )
+
+    parser.add_argument(
+        "--archive-dir",
+        type=Path,
+        default=Path("data/telemetry"),
+        help="Directory for persistent telemetry archives",
+    )
+
+    parser.add_argument(
+        "--no-archive",
+        action="store_true",
+        help="Decode messages without persistent storage",
+    )
+
+    parser.add_argument(
+        "--no-fsync",
+        action="store_true",
+        help="Disable filesystem synchronization after each record",
     )
 
     args = parser.parse_args()
@@ -117,6 +137,7 @@ def main():
     previous_timestamp = None
     started = time.monotonic()
     exit_status = 0
+    archive = None
 
     print("Starting UCI Inform collector", flush=True)
     print(f"Gateway:   {args.gateway}", flush=True)
@@ -126,13 +147,32 @@ def main():
     print(flush=True)
 
     try:
-        with live_capture(
-            gateway=args.gateway,
-            interface=args.interface,
-            mac=args.mac,
-            port=args.port,
-            user=args.user,
-        ) as lines:
+        with ExitStack() as stack:
+
+            if not args.no_archive:
+                archive = stack.enter_context(
+                    TelemetryArchive(
+                        args.archive_dir,
+                        sync=not args.no_fsync,
+                    )
+                )
+
+                print(
+                    f"Archive:   {archive.directory.resolve()}",
+                    flush=True,
+                )
+            else:
+                print("Archive:   Disabled", flush=True)
+
+            lines = stack.enter_context(
+                live_capture(
+                    gateway=args.gateway,
+                    interface=args.interface,
+                    mac=args.mac,
+                    port=args.port,
+                    user=args.user,
+                )
+            )
 
             for line in lines:
                 try:
@@ -151,6 +191,9 @@ def main():
                         else None
                     )
 
+                    if archive is not None:
+                        archive.append(record)
+
                     print_record(
                         record,
                         decoded + 1,
@@ -159,6 +202,9 @@ def main():
 
                     decoded += 1
                     previous_timestamp = timestamp
+
+                except StorageError:
+                    raise
 
                 except InvalidTag:
                     failed += 1
@@ -185,6 +231,13 @@ def main():
     except KeyboardInterrupt:
         print("\nCollector interrupted.")
 
+    except StorageError as exc:
+        print(
+            f"\nStorage failed: {exc}",
+            file=sys.stderr,
+        )
+        exit_status = 1
+
     except (CaptureError, OSError) as exc:
         print(f"\nCapture failed: {exc}", file=sys.stderr)
         exit_status = 1
@@ -196,6 +249,16 @@ def main():
         print(f"Successfully decoded: {decoded}")
         print(f"Failed:               {failed}")
         print(f"Elapsed time:         {elapsed:.1f}s")
+
+        if archive is not None:
+            print(
+                f"Records archived:     "
+                f"{archive.records_written:,}"
+            )
+            print(
+                f"Bytes archived:       "
+                f"{archive.bytes_written:,}"
+            )        
 
     return exit_status or int(failed > 0 or decoded == 0)
 
