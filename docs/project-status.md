@@ -102,9 +102,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete A5.1 exploratory analysis and A5.1R reliability corrections.
 
+- [x] Implement A4.1 downstream SC-QAM counter comparisons with synthetic tests.
+
 ### Pending
 
-- [ ] A4.1 — per-channel codeword counter analysis (next exploratory priority).
+- [ ] Validate A4.1 against the frozen Incident 001 snapshot under separate authorization.
 - [ ] A5.2 — detailed DOCSIS event analysis, including rolling-log saturation.
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
@@ -135,11 +137,13 @@ uci-monitor/
 ├── requirements-analysis.txt
 ├── analysis/
 │   ├── archive_reader.py
+│   ├── codeword_errors.py
 │   ├── docsis_events.py
 │   ├── rf_statistics.py
 │   └── rf_transitions.py
 ├── tests_analysis/
-│   └── test_analysis.py
+│   ├── test_analysis.py
+│   └── test_codeword_errors.py
 ├── uci_monitor/
 │   ├── __init__.py
 │   ├── decoder.py
@@ -375,7 +379,7 @@ A multiset comparison (`collections.Counter`) was validated on the two snapshots
 
 See `docs/telemetry-notes.md` for detailed field observations. The original capture showed 26 active downstream SC-QAM channels, one downstream OFDM channel, four upstream SC-QAM channels and one upstream OFDMA channel. Treat a slot as active only when locked and its frequency is positive. Some zero-frequency slots misleadingly report `Locked`.
 
-Two snapshots showed temporary zero-frequency/zero-counter values in a contiguous suffix of downstream slots. This may reflect incomplete statistics retrieval, but the cause is unconfirmed. Preserve raw values, mark invalid samples, and use the last valid per-channel baseline and actual elapsed time for rate calculations. Handle reboot, channel reassignment and counter resets separately. Downstream SNR is reported with a negative sign; preserve raw values until interpretation is validated. Upstream `pwr_1_6` appears bandwidth-normalized; do not compare it directly with aggregate OFDMA power.
+Two snapshots showed temporary zero-frequency/zero-counter values in a contiguous suffix of downstream slots. This may reflect incomplete statistics retrieval, but the cause is unconfirmed. Preserve raw values, mark invalid samples, and compare only adjacent eligible observations over their actual elapsed interval. Never bridge an invalid snapshot. Handle reboot, channel reassignment and counter resets separately. Downstream SNR is reported with a negative sign; preserve raw values until interpretation is validated. Upstream `pwr_1_6` appears bandwidth-normalized; do not compare it directly with aggregate OFDMA power.
 
 The device epoch and local timestamp agreed with Pacific Standard Time in the original capture. DOCSIS event lines lack year and timezone. Future normalization should preserve raw timestamps, infer the year relative to device time, handle DST ambiguity and clock changes, and store UTC when resolvable. `bootid` was -1; use uptime and estimated boot epoch as additional evidence, not a guaranteed unique boot identifier.
 
@@ -436,6 +440,20 @@ are incident-specific inputs. The synthetic tests do not validate those
 observations, their causes or the accuracy of any outage inference.
 Persistent event storage, general archive replay and cross-file deduplication
 remain future work.
+
+### A4.1 downstream codeword counter analysis
+
+[The A4.1 tool](analysis.md#a41-downstream-codeword-counters) compares
+slot and frequency pairs in acquisition order. It rejects ambiguous channel
+identities, invalid counter or uptime samples, decreases and timing gaps.
+The six CSVs and three plots distinguish changing channel populations from
+complete fixed-reference comparisons. Window totals require both endpoints
+inside the window. Observed increments cannot identify exact error times.
+
+The 36 A4.1 tests bring the synthetic analysis suite to 66 passing tests with
+Agg and UserWarning treated as an error. All 291 collector tests passed.
+The preliminary incident calculations used different eligibility rules.
+Validating this implementation against the frozen evidence is a separate step.
 
 ### Validation results
 
@@ -652,9 +670,9 @@ reported latency excursion coinciding with DOCSIS synchronization loss
 and 83,123 new uncorrectable codewords in one comparison across 19 downstream
 frequencies. The physical cause and relationship to latency remain undetermined.
 
-1. **A4.1 — codeword counter analysis.** Formalize adjacent per-frequency
-   deltas, counter validity, discontinuities and population coverage. Compare
-   other bursts with the incident using clearly stated windows.
+1. **A4.1 — operational validation pending.** Check the fixed 19-frequency
+   population and window coverage against the frozen investigation. Explain
+   differences in eligibility before comparing other bursts.
 2. **A5.2 — detailed DOCSIS event analysis.** Investigate synchronization and
    recovery events, rolling-log saturation and possible observation gaps.
 3. Correlate further incidents with independent latency measurements when

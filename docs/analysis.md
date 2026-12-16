@@ -1,8 +1,8 @@
 # Offline DOCSIS and RF analysis
 
-A5.1 and A5.1R are complete. All 30 synthetic analysis tests and 291 collector
-regression tests passed. After [Incident 001](incidents/2026-12-16.md), **A4.1 — codeword
-counter analysis** takes priority over A5.2 — detailed DOCSIS event analysis.
+A5.1, A5.1R and A4.1 have passed synthetic validation with 66 analysis tests
+and 291 collector tests. Operational validation of A4.1 against the frozen
+[Incident 001](incidents/2026-12-16.md) evidence remains pending.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.
@@ -37,8 +37,9 @@ These examples use a synthetic input and separate directories for each report.
 ```
 
 Use a fresh output directory for every run. CSV and PNG filenames are fixed.
-Reruns overwrite matching files and do not remove old outputs for skipped
-reports. A failed run may leave partial output. Record the input identity,
+The first three scripts overwrite matching files and leave old outputs for
+skipped reports. The codeword tool requires a new or private empty directory.
+A failed run may leave partial output. Record the input identity,
 reported byte boundary, timezone and code revision alongside retained results.
 
 ## What each run observes
@@ -114,3 +115,108 @@ The event script's December 16, 2026 UTC windows cover 05:50–06:35,
 06:03:37, 06:15:05 and 11:35:36 UTC are also fixed incident annotations.
 They are not automatically detected transitions. Review these assumptions
 before applying the plots to other dates, channel plans or devices.
+
+## A4.1 downstream codeword counters
+
+Use a private output directory and keep the source file unchanged. For example,
+to compare three synthetic reference frequencies over a named UTC interval:
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python analysis/codeword_errors.py synthetic.jsonl \
+  --output-dir reports/run1/codewords --max-gap-seconds 60 --top 10 \
+  --reference-frequencies 387,393,399 \
+  --window Example,2026-01-01T00:00:00Z,2026-01-01T01:00:00Z
+```
+
+| Argument | Behavior |
+|---|---|
+| `archive` | One uncompressed JSONL file. Both passes read the same fixed byte prefix. |
+| `--output-dir` | Defaults to `data/analysis/codewords`. New directories request mode 0700. Existing directories must be empty with no group or other permission bits. The tool rejects unsafe permissions before writing reports and never changes them. |
+| `--max-gap-seconds` | Positive finite decimal seconds, default 60. Equality is accepted. |
+| `--reference-frequencies` | Comma-separated distinct positive MHz values. No substitutions for missing frequencies. |
+| `--top` | Positive integer, default 10. Ties retain acquisition order. |
+| `--window` | Repeatable unique name, start and end separated by commas. Use ISO dates and times with Z or numeric UTC offsets. Start must precede end. Windows can overlap. |
+
+The first pass finds the reporting population. Without an explicit reference,
+the candidate set is the intersection of locked positive frequencies in
+**every** complete snapshot. This describes observed activity before identity
+and counter validation. One empty snapshot makes this intersection empty.
+An explicit set remains fixed even when a frequency never appears. The
+selected population is printed and flagged in the channel summary.
+
+### Eligibility and rejection order
+
+The second pass numbers complete records from zero and compares only adjacent
+records in acquisition order. Identity is the pair of normalized numeric
+`ch_id` and MHz frequency in `document.ds_table`. A telemetry slot is not
+assumed to be the DOCSIS Channel ID in a CM-STATUS event. Slots must be
+nonnegative whole numbers. Frequencies must be finite and positive.
+
+1. Reject nonpositive elapsed time, then excessive gaps, then invalid or
+   decreasing uptime. Both uptime values must be finite and nonnegative.
+2. Check the previous endpoint before the current one. For absent active
+   frequencies, report an unlocked observation, a reassigned slot, a
+   zero or invalid frequency placeholder, or a missing channel as applicable.
+   For active rows, reject duplicate frequencies, ambiguous slot assignments,
+   invalid slots and invalid counters in that order. An unlocked row or a
+   zero or invalid frequency placeholder claiming the same normalized slot
+   invalidates the active observation, even at the same frequency. Row order
+   and invalid counters cannot hide a conflict. Duplicate active frequencies
+   retain priority over slot ambiguity.
+3. Reject a slot change for the same frequency. Reject a decrease in any
+   counter and list every decreasing field. All three deltas are withheld.
+
+The reader rejects malformed complete JSON records. Counter fields must be
+nonnegative JSON integers or unsigned ASCII digit strings. Booleans,
+fractional values, nonfinite values, missing fields and floating-point
+representations are invalid. Subtraction and totals use Python integers
+without a float conversion, assumed counter width, wrap correction or reset
+reconstruction. Keep the CSV columns as integers or strings when importing
+large values. A rejected interval never reconnects the next observation to an
+older baseline. A valid endpoint after a decrease may start a fresh pair.
+
+### Reading the reports
+
+| File | Contents |
+|---|---|
+| `channel_deltas.csv` | One row per adjacent pair and observed or configured frequency. Both snapshot IDs, UTC timestamps, slots, seconds, validity, reason, deltas, progress flags and ratios. |
+| `channel_summary.csv` | Reference membership, valid and rejected counts, received progress, totals, maximum increments and ratios by MHz. |
+| `interval_summary.csv` | Every pair, time or uptime rejection, reference status, valid channels and variable-population totals. Variable coverage divides valid channels by distinct positive frequencies seen anywhere in the file. |
+| `reference_summary.csv` | Every pair, valid reference count, fraction, status and complete-only increments and ratios. |
+| `largest_bursts.csv` | Highest positive uncorrectable increments from complete reference pairs, with both endpoints and all three deltas. |
+| `window_summary.csv` | One row per requested window, or headers only. Both timestamps must be in [start, end). Includes coverage, status counts, complete-only totals, largest uncorrectable increment and ratios. |
+
+The denominator for each frequency is **all adjacent archive intervals**.
+For N snapshots, valid and rejected comparisons sum to N−1 (zero for an empty
+archive). An interval with the frequency absent at both endpoints counts as
+rejected and contributes no increments.
+
+Complete means every reference frequency has a valid comparison. Partial
+means some qualify. Unavailable means none qualify, including an empty
+reference set. In a window, `complete_fraction` is the share of complete
+intervals. Measurement coverage is the fraction of all expected channel
+comparisons that were valid, including partial intervals. A window with no
+complete comparisons has `aggregate_available=False` and blank totals.
+Blank measurements are unavailable. A measured zero is retained.
+
+Ratios divide observed correctable or uncorrectable increments by the
+`total_received` increment. Aggregates divide summed increments over the
+eligible comparisons, including asynchronous updates. Zero received progress
+is flagged. Positive errors without received progress are preserved and
+flagged separately. A zero denominator leaves the ratio blank. These are
+counter ratios with uncertain update timing and denominator semantics.
+They cannot quantify IP packet loss or establish an impairment's cause.
+
+The timeline (`01_codeword_timeline.png`) shows complete reference increments
+at the later UTC capture, using a symmetric log scale that includes zero.
+Each point covers the interval since the preceding observation. The exact
+time of the change is unknown. The frequency plot (`02_codeword_frequency.png`)
+shows totals for measured channels with potentially different coverage.
+The coverage plot (`03_measurement_coverage.png`) distinguishes all three
+reference states by valid channel count. Empty inputs retain CSV headers
+and plots with unavailable measurements identified.
+
+The next step is separate validation against frozen Incident 001 evidence.
+The stricter slot and validity checks may change which comparisons qualify.
+Multi-file replay, wrap inference and detailed DOCSIS event analysis remain
+outside this phase.

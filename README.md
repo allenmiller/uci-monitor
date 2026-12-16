@@ -320,12 +320,15 @@ Exit codes are 0 for success and ordinary skips, 1 for conflicts, operational er
 
 ## Offline analysis
 
-The [analysis guide](docs/analysis.md) covers the three exploratory scripts,
-their assumptions, CSV and PNG outputs, and the separate synthetic test suite.
-A5.1 and A5.1R are complete. All 30 synthetic analysis tests and 291 collector
-tests passed. Each invocation reads a single uncompressed JSONL archive.
-The next exploratory priority is **A4.1 — codeword counter analysis**,
-followed by A5.2 — detailed DOCSIS event analysis.
+The [analysis guide](docs/analysis.md) covers four exploratory scripts for
+single uncompressed JSONL archives. [A4.1](docs/analysis.md#a41-downstream-codeword-counters)
+compares downstream SC-QAM counters across adjacent snapshots, reports rejected
+comparisons and ranks bursts only when the fixed population is complete.
+Codeword increments cannot establish IP packet loss.
+
+All 66 synthetic analysis tests and 291 collector tests passed. Validation
+against frozen Incident 001 evidence remains pending. A5.2 will cover detailed
+DOCSIS event analysis.
 
 Install the pinned analysis dependencies in a dedicated environment.
 
@@ -363,11 +366,13 @@ uci-monitor/
 ├── requirements-analysis.txt
 ├── analysis/
 │   ├── archive_reader.py
+│   ├── codeword_errors.py
 │   ├── docsis_events.py
 │   ├── rf_statistics.py
 │   └── rf_transitions.py
 ├── tests_analysis/
-│   └── test_analysis.py
+│   ├── test_analysis.py
+│   └── test_codeword_errors.py
 ├── decode_inform.py
 ├── collect_inform.py
 ├── compress_archives.py
