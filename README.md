@@ -33,12 +33,12 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Missing newline repair and private preservation of ambiguous archive tails.
 - Restrictive archive file permissions.
 - Exclusive writer ownership per archive directory and locks for open UTC dates.
-- Verified temporary gzip copies under the daily archive lock.
+- Verified gzip preparation, atomic publication and recovery under a daily lock.
 - Automated unit and regression testing.
 
 ### Planned capabilities
 
-- Atomic gzip publication and interrupted-publication recovery.
+- Late-record preservation before live compression deployment.
 - Automatic reconnection and capture watchdog.
 - TOML-based configuration.
 - Raspberry Pi and systemd deployment.
@@ -234,7 +234,9 @@ On reopening a daily archive, the writer restores a missing newline on a complet
 
 By default the writer flushes and synchronizes records, repairs and recovery copies, and synchronizes the directory on daily open and after recovery file creation. `--no-fsync` still flushes writes but skips all of these synchronization calls. A power loss can then lose both a tail and its recovery copy. See [recovery and durability](docs/project-status.md#recovery-and-durability).
 
-The [compression library](docs/project-status.md#verified-temporary-gzip-copies) prepares a verified temporary gzip copy for one past UTC date. The copy exists only inside a locked context. The collector does not run compression. Publication, original removal, automatic scheduling and retention management remain pending.
+The [compression library](docs/project-status.md#atomic-publication-and-recovery) publishes or recovers one explicit UTC date under the daily lock. It waits 24 hours after the end of the UTC day by default, never overwrites a final gzip and retains the original unless removal is explicitly requested. The collector does not run compression.
+
+**Synthetic testing only.** Do not publish against live archives until late-record preservation and a coordinated collector upgrade are in place. Even when JSONL is retained, the writer rejects further appends once the final gzip exists.
 
 An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
 
@@ -281,6 +283,7 @@ uci-monitor/
 │   ├── test_compression.py
 │   ├── test_durability.py
 │   ├── test_locking.py
+│   ├── test_publication.py
 │   ├── test_storage.py
 │   └── test_writer_locking.py
 └── docs/

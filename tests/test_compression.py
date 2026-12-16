@@ -292,3 +292,28 @@ class TestCompression(unittest.TestCase):
             self.assertNotEqual(copy.temporary_path, final)
         self.assertEqual(final.read_bytes(), b"unrelated")
         self.assert_preserved()
+
+    def test_nonexistent_archive_directory(self):
+        missing = self.root / "missing"
+        with self.assertRaises(FileNotFoundError), comp.prepare_compression(missing, DAY):
+            self.fail("Missing directory accepted")
+        self.assertFalse(missing.exists())
+
+    def test_unsafe_archive_directory(self):
+        self.root.chmod(0o755)
+        before = list(self.root.iterdir())
+        with self.assertRaises(PermissionError), self.prepare():
+            self.fail("Unsafe mode accepted")
+        self.assertEqual(stat.S_IMODE(self.root.stat().st_mode), 0o755)
+        self.assertEqual(list(self.root.iterdir()), before)
+        self.assertEqual(self.path.read_bytes(), DATA)
+
+    def test_directory_symlink(self):
+        link = self.root / "link"
+        link.symlink_to(self.root, target_is_directory=True)
+        before = set(self.root.iterdir())
+        with self.assertRaises(OSError), comp.prepare_compression(link, DAY):
+            self.fail("Directory symlink accepted")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(set(self.root.iterdir()), before)
+        self.assertEqual(self.path.read_bytes(), DATA)

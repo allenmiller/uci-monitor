@@ -85,10 +85,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Prepare and independently verify temporary gzip copies under the writer's date lock.
 
+- [x] Publish verified gzip archives without overwrite and recover interrupted publications in synthetic tests.
+
 ### Pending
 
-- [ ] Publish verified gzip archives without overwriting existing files.
-- [ ] Implement interrupted-publication recovery and late-record preservation.
+- [ ] Preserve late records before enabling live publication.
 - [ ] Implement capture session identification.
 
 - [ ] Implement SQLite event database.
@@ -133,6 +134,7 @@ uci-monitor/
 │   ├── test_compression.py
 │   ├── test_durability.py
 │   ├── test_locking.py
+│   ├── test_publication.py
 │   ├── test_storage.py
 │   └── test_writer_locking.py
 ├── data/
@@ -366,7 +368,8 @@ Validated live tests:
 | Automated locking tests | 11 passed |
 | Writer and collector integration tests | 12 passed |
 | Storage durability and safety tests | 21 passed |
-| Verified compression tests | 25 passed |
+| Verified compression tests | 28 passed |
+| Publication and recovery tests | 31 passed |
 
 Run tests from the repository root:
 
@@ -374,7 +377,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The 110-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
+The 144-test suite includes writer and mocked collector integration tests. Live deployment validation is pending.
 
 ## 13. Persistent telemetry archive
 
@@ -417,13 +420,13 @@ With synchronization enabled, `uci_monitor.filesystem.sync_directory()` calls `o
 
 ### Verified temporary gzip copies
 
-`uci_monitor.compression.prepare_compression(directory, day, level=6)` is a context manager for one explicit UTC `datetime.date`. It requires an existing private archive directory. It takes the writer's exclusive date lock without waiting before inspecting the source. It rejects today and future dates. A past date and final newline are eligibility checks only. There is no grace period or line-by-line JSON validation.
+`uci_monitor.compression.prepare_compression(directory, day, level=6)` is a context manager for one explicit UTC `datetime.date`. It requires an existing private archive directory. It takes the writer's exclusive date lock without waiting before inspecting the source. It enforces the same grace period as publication. It does not validate individual JSON records.
 
 The source must be a nonempty, newline-terminated, singly linked regular file. The library opens it read-only with no-follow and nonblocking flags. It compares device, inode, size, nanosecond modification and status-change times, and link count on the open descriptor and directory entry. It rechecks after hashing, compression and verification. These checks assume trusted parents, a private local directory and cooperating writers. Normal reads may update access times.
 
 The library hashes the original, streams a second pass into gzip, then decompresses the finalized copy through EOF for an independent SHA-256 and uncompressed byte-count comparison. Each pass uses 128 KiB chunks. The second source pass trades additional disk reads for a baseline independent of the compression code. The gzip header omits the source filename and uses zero modification time. The writer finishes the gzip trailer before flushing and synchronizing the underlying temporary file.
 
-The yielded `PreparedArchive` exposes `source_path`, `temporary_path`, `source_identity`, `digest` and `check_source()`. A future publisher must operate inside this context, recheck identity and retain the lock through publication and any source removal. Lower-level `open_source`, `stream_digest`, `temporary_gzip` and `verify_gzip` do not acquire locks. Callers working on archives must hold the corresponding date lock throughout.
+The yielded `PreparedArchive` exposes `source_path`, `temporary_path`, `source_identity`, `temporary_identity`, `digest` and `check_source()`. Preparation alone never publishes. Use the high-level operation below separately, outside this context, to avoid taking the lock twice. Lower-level `open_source`, `stream_digest`, `temporary_gzip` and `verify_gzip` do not acquire locks. Callers working on archives must hold the corresponding date lock throughout.
 
 | Outcome | Caller action |
 |---|---|
@@ -433,7 +436,31 @@ The yielded `PreparedArchive` exposes `source_path`, `temporary_path`, `source_i
 | `VerificationError` | Reject the gzip copy |
 | `OSError` | Report the filesystem failure, including a missing source or failed sync |
 
-Temporary files use exclusive creation in the archive directory with private mode `0600` and names like `.inform-<random>.gz.tmp`. Normal and exceptional exits remove the temporary name only if it still identifies the created file. Cleanup errors propagate. A crash or failed cleanup may leave a private scratch file. Treat it as sensitive and unverified. Temporary directory entries are not synchronized for publication. No final name is created, no existing gzip is consumed and the original is never removed. There is no archive discovery, recovery of interrupted publication, CLI or automatic compression.
+Temporary files use exclusive creation with mode `0600` and names like `.inform-<random>.gz.tmp`. On exit the temporary context only removes its own singly linked scratch file. It leaves a second link to a published archive for recovery when interrupted. Cleanup errors propagate.
+
+### Atomic publication and recovery
+
+**Do not use on live archives.** The running collector predates locking. The current writer refuses further appends for a compressed date even if the JSONL remains. Late-record preservation and a coordinated upgrade must precede deployment.
+
+`compress_archive(directory, day, *, keep_original=True, level=6, grace_hours=24, now=None)` handles one explicit UTC date. Both this operation and `prepare_compression` acquire the writer's nonblocking date lock independently. Each evaluates eligibility inside that lock. Supply an aware datetime for deterministic tests, otherwise the current UTC time is used. The grace period is a finite nonnegative number of hours after midnight ending the archive day. December 15 first qualifies at December 17 00:00 UTC by default. Zero permits yesterday, never today or a future day.
+
+The result has `action` and `original_retained` fields. The latter is true only when a source remains after publication or recovery. Set `keep_original=False` explicitly to request removal.
+
+| Files present | Action and behavior |
+|---|---|
+| JSONL only | `published` after verification, atomic linking and synchronization |
+| Both | `recovered` after independent comparison and synchronization, without recompression |
+| Gzip only | `already_compressed` leaves the files untouched. This does not certify gzip integrity |
+| Neither | `missing` leaves archive names absent |
+
+The lock spans inspection through the final directory sync. Busy dates raise `LockBusy`, ineligible dates raise `IneligibleDate`, and invalid grace periods raise `ValueError`. Conflicts raise `VerificationError`, `SourceChanged` or `InvalidArchive`. Filesystem errors propagate as `OSError`, including `FileExistsError` if a destination appears during linking.
+
+1. Prepare and verify a private gzip. Recheck source and temporary fingerprints. Publish the final `inform-YYYY-MM-DD.jsonl.gz` atomically with `os.link`, which fails if that name exists. Synchronize the directory.
+2. Check both names refer to the same two-link inode. Remove the temporary name and synchronize the directory again. Check identity, size, mtime, ownership and mode across expected link-count and ctime transitions. Independently verify the published bytes again.
+3. For an existing pair, open both files read-only and compare the full decompressed SHA-256 and byte count with the original. Recheck descriptors and names before and after syncing the gzip and directory. If exactly two links exist, require a same-directory scratch name matching `.inform-[a-z0-9_]{8}.gz.tmp` on the same inode. Remove only that verified extra name, sync the directory and verify again. Unknown links are an error. Unrelated scratch files and recovery binaries are left alone.
+4. Revalidate both names. When removal is requested, unlink only the original and sync the directory. An error before unlink leaves the source in place under the cooperating-writer assumption. A failed first directory sync or scratch unlink may leave a two-link gzip. A later failure may leave an ordinary pair. Retry the same date to verify those states. `RemovalError` means the source may already be gone and durability or cleanup is uncertain. Inspect before retrying. A gzip-only retry does not certify a previous directory sync.
+
+The filesystem must support hard links, read-only file sync and directory sync. There is no overwrite fallback. The lock protects cooperating processes, with trusted parents and a private local directory. Name checks do not defend against arbitrary hostile directory mutation. A crash can leave sensitive scratch files for manual inspection. No archive discovery, scheduling, CLI, expiration or late-record storage is implemented.
 
 ### Compression measurements and policy
 
@@ -448,7 +475,7 @@ Temporary files use exclusive creation in the archive directory with private mod
 | Estimated compressed storage/day | 2.49 MB |
 | Estimated compressed storage/year | 0.91 GB |
 
-Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Only temporary compression and verification are implemented.
+Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Publication and recovery have synthetic validation only.
 
 ## 14. Operational status and precautions
 
@@ -460,7 +487,7 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Prioritize reliable permanent collection on the Raspberry Pi before building analytical components. Historical archives allow later replay and correction of analytical algorithms.
 
-1. Extend the locked preparation context to publish verified gzip files atomically without overwriting existing names. Synchronize the directory before removing the original and again afterward. Handle interrupted operations and coexistence of original and gzip by verifying both before deleting anything. Define a policy for late records and clock changes. Never compress an active file.
+1. Preserve late records in supplemental append-only archives and handle clock changes before controlled live validation. Never compress an active file.
 2. Implement automatic reconnection with bounded backoff, stalled-stream detection, capture gap reporting and capture session identification. Distinguish transport failures from storage failures.
 3. Implement TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.

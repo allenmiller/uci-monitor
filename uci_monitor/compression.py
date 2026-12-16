@@ -1,22 +1,24 @@
-"""Prepare verified temporary gzip copies under the writer's UTC date lock.
+"""Prepare, publish and recover verified gzip copies under the UTC date lock.
 
-Only prepare_compression acquires a lock. Callers using lower-level helpers
+prepare_compression and compress_archive acquire locks. Callers using lower-level helpers
 on archive files must hold that same lock for the entire operation.
 """
 
 import gzip
 import hashlib
+import math
 import os
+import re
 import shutil
 import stat
 import tempfile
 import zlib
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .filesystem import validate_private_directory
+from .filesystem import sync_directory, validate_private_directory
 from .locking import archive_lock
 
 
@@ -129,7 +131,7 @@ def temporary_gzip(source, directory, *, level=6):
             except FileNotFoundError:
                 pass
             else:
-                if os.path.samestat(identity, current):
+                if current.st_nlink == 1 and os.path.samestat(identity, current):
                     path.unlink()
 
 
@@ -141,35 +143,212 @@ class PreparedArchive:
     temporary_path: Path
     digest: Digest
     source_identity: os.stat_result
+    temporary_identity: os.stat_result
 
     def check_source(self):
         """Recheck the source pathname before a future publication step."""
         _check_source(self.source_path, self.source_identity)
 
 
-@contextmanager
-def prepare_compression(directory, day: date, *, level=6):
-    """Yield a verified copy while retaining the nonblocking exclusive date lock.
+class IneligibleDate(InvalidArchive):
+    """The UTC date has not completed its grace period."""
 
-    LockBusy means skip this date. The temporary name is removed on context
-    exit. No final archive is published and the source is never opened writable.
-    """
+
+class RemovalError(OSError):
+    """The JSONL source may already have been unlinked."""
+
+
+@dataclass(frozen=True)
+class CompressionResult:
+    """Action is published, recovered, already_compressed or missing."""
+
+    action: str
+    original_retained: bool
+
+
+@contextmanager
+def _eligible_archive(directory, day, grace_hours, now):
     directory = Path(directory)
     validate_private_directory(directory)
     with archive_lock(directory, day, blocking=False):
-        if day >= datetime.now(timezone.utc).date():
-            raise InvalidArchive("Expected a completed UTC day")
-        path = directory / f"inform-{day.isoformat()}.jsonl"
-        with open_source(path) as (source, original):
-            expected = stream_digest(source)
+        if not math.isfinite(grace_hours) or grace_hours < 0:
+            raise ValueError("grace_hours must be finite and nonnegative")
+        reference = datetime.now(timezone.utc) if now is None else now
+        if reference.utcoffset() is None:
+            raise ValueError("now must be timezone-aware")
+        utc = reference.astimezone(timezone.utc)
+        if day >= utc.date():
+            raise IneligibleDate("Expected a completed UTC day")
+        end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+        if (utc - end).total_seconds() < grace_hours * 3600:
+            raise IneligibleDate("UTC archive day or grace period has not ended")
+        yield directory / f"inform-{day.isoformat()}.jsonl"
+
+
+@contextmanager
+def _prepare_locked(path, level):
+    with open_source(path) as (source, original):
+        expected = stream_digest(source)
+        _check_source(path, original, source)
+        if expected.byte_count != original.st_size:
+            raise SourceChanged("Source size changed while hashing")
+        with temporary_gzip(source, path.parent, level=level) as raw:
             _check_source(path, original, source)
-            if expected.byte_count != original.st_size:
-                raise SourceChanged("Source size changed while hashing")
-            with temporary_gzip(source, directory, level=level) as raw:
-                _check_source(path, original, source)
-                verify_gzip(raw, expected)
-                _check_source(path, original, source)
-                temporary = Path(raw.name)
-                if not os.path.samestat(temporary.lstat(), os.fstat(raw.fileno())):
-                    raise VerificationError("Temporary path changed")
-                yield PreparedArchive(path, temporary, expected, original)
+            temporary = Path(raw.name)
+            identity = os.fstat(raw.fileno())
+            verify_gzip(raw, expected)
+            _check_source(path, original, source)
+            _check_gzip(temporary, identity, raw)
+            yield PreparedArchive(path, temporary, expected, original, identity)
+
+
+@contextmanager
+def prepare_compression(directory, day: date, *, level=6, grace_hours=24, now=None):
+    """Yield a temporary copy under the date lock without publishing it."""
+    with _eligible_archive(directory, day, grace_hours, now) as path:
+        with _prepare_locked(path, level) as prepared:
+            yield prepared
+
+
+def _check_gzip(path, expected, stream=None):
+    current = path.lstat()
+    fingerprint = _fingerprint(expected)
+    if _fingerprint(current) != fingerprint:
+        raise VerificationError("Gzip path or metadata changed")
+    if stream is not None and _fingerprint(os.fstat(stream.fileno())) != fingerprint:
+        raise VerificationError("Open gzip changed")
+
+
+def _after_link_change(path, previous, links):
+    # link/unlink change ctime and link count. All other fields must match.
+    current = path.lstat()
+    if (not os.path.samestat(current, previous) or current.st_nlink != links
+            or current.st_size != previous.st_size
+            or current.st_mtime_ns != previous.st_mtime_ns
+            or current.st_mode != previous.st_mode
+            or current.st_uid != previous.st_uid or current.st_gid != previous.st_gid):
+        raise VerificationError("Unexpected gzip changes during publication")
+    return current
+
+
+def _linked_temporary(final, info):
+    """Resolve only the second name of this specific published inode."""
+    if not stat.S_ISREG(info.st_mode):
+        raise InvalidArchive("Expected a regular gzip file")
+    if info.st_nlink == 1:
+        return None
+    if info.st_nlink == 2:
+        with os.scandir(final.parent) as entries:
+            for entry in entries:
+                if not re.fullmatch(r"\.inform-[a-z0-9_]{8}\.gz\.tmp", entry.name):
+                    continue
+                if os.path.samestat(info, entry.stat(follow_symlinks=False)):
+                    return Path(entry.path)
+    raise InvalidArchive("Unresolved gzip hard links")
+
+
+def _remove_temporary(temporary, final, linked):
+    _check_gzip(final, linked)
+    _check_gzip(temporary, linked)
+    temporary.unlink()
+    single = _after_link_change(final, linked, 1)
+    sync_directory(final.parent)
+    return single
+
+
+def _publish(prepared, final):
+    """Publish under the caller's uninterrupted exclusive date lock."""
+    prepared.check_source()
+    temporary = prepared.temporary_path
+    _check_gzip(temporary, prepared.temporary_identity)
+    os.link(temporary, final, follow_symlinks=False)
+    linked = _after_link_change(final, prepared.temporary_identity, 2)
+    sync_directory(final.parent)
+    return _remove_temporary(temporary, final, linked)
+
+
+@contextmanager
+def _read_gzip(final, info):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with open(final, "rb", opener=lambda name, _: os.open(name, flags)) as stream:
+        _check_gzip(final, info, stream)
+        yield stream
+
+
+def _recover(path, final, info, temporary):
+    """Verify existing files before changing any namespace entries."""
+    with open_source(path) as (source, original), _read_gzip(final, info) as stream:
+        digest = stream_digest(source)
+        if digest.byte_count != original.st_size:
+            raise SourceChanged("Source size changed while hashing")
+        verify_gzip(stream, digest)
+        _check_source(path, original, source)
+        _check_gzip(final, info, stream)
+        os.fsync(stream.fileno())
+        sync_directory(path.parent)
+        _check_source(path, original, source)
+        _check_gzip(final, info, stream)
+        if temporary is not None:
+            info = _remove_temporary(temporary, final, info)
+            _check_gzip(final, info, stream)
+            verify_gzip(stream, digest)
+    return original, info
+
+
+def _stat_if_present(path):
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+
+
+def compress_archive(directory, day: date, *, keep_original=True, level=6,
+                     grace_hours=24, now=None):
+    """Publish or recover one date under one nonblocking exclusive writer lock.
+
+    Pass keep_original=False to remove the verified source. LockBusy and
+    IneligibleDate permit skipping a date. RemovalError means the original
+    may have been unlinked but final durability or cleanup could not be confirmed.
+    """
+    if type(keep_original) is not bool:
+        raise TypeError("keep_original must be a boolean")
+    removal_possible = False
+    try:
+        with _eligible_archive(directory, day, grace_hours, now) as path:
+            final = path.with_suffix(".jsonl.gz")
+            info = _stat_if_present(final)
+            temporary = _linked_temporary(final, info) if info is not None else None
+            if _stat_if_present(path) is None:
+                action = "missing" if info is None else "already_compressed"
+                return CompressionResult(action, False)
+
+            if info is None:
+                with _prepare_locked(path, level) as prepared:
+                    info = _publish(prepared, final)
+                    original = prepared.source_identity
+                    # Verify the published inode after both ctime transitions.
+                    with _read_gzip(final, info) as stream:
+                        verify_gzip(stream, prepared.digest)
+                action = "published"
+            else:
+                original, info = _recover(path, final, info, temporary)
+                action = "recovered"
+
+            _check_gzip(final, info)
+            _check_source(path, original)
+            if not keep_original:
+                removal_possible = True
+                try:
+                    path.unlink()
+                except OSError:
+                    # An uncertain unlink result must not promise the source survived.
+                    removal_possible = _stat_if_present(path) is None
+                    raise
+                sync_directory(path.parent)
+            return CompressionResult(action, keep_original)
+    except OSError as exc:
+        if removal_possible:
+            raise RemovalError(
+                "Original may already be unlinked, removal durability or cleanup uncertain"
+            ) from exc
+        raise
