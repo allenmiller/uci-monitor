@@ -306,6 +306,87 @@ def extract_events(archive, zone):
     return df, stats
 
 
+STATUS_KEYS = ["cm_status_code", "cm_status_description", "docsis_channel_id", "profile_id"]
+
+
+def count_events(frame, keys, *, hourly=False):
+    """Count occurrences, retaining missing keys and overlapping flag counts."""
+    counts = {"observed_count": ("event_type", "size")}
+    if not hourly:
+        counts["within_capture_count"] = ("within_capture_period", "sum")
+        counts["initial_snapshot_count"] = ("initial_snapshot", "sum")
+    counts["ambiguous_local_time_count"] = ("ambiguous_local_time", "sum")
+    if frame.empty:
+        return pd.DataFrame(columns=[*keys, *counts])
+
+    result = frame.groupby(keys, dropna=False, sort=True).agg(**counts).reset_index()
+    if result.observed_count.sum() != len(frame):
+        raise ValueError("Event grouping lost occurrences")
+    return result
+
+
+def plot_status_timeline(current, start, end, output):
+    if current.empty:
+        print("Skipped CM-STATUS timeline: no in-period structured events")
+        return
+
+    # Separate codes and profiles vertically without shifting event times.
+    lanes = current.groupby(
+        ["docsis_channel_id", "cm_status_code", "profile_id"], dropna=False, sort=True
+    )
+    fig, ax = plt.subplots(figsize=(15, 3 + 0.43 * lanes.ngroups))
+    labels = []
+    seen = set()
+    for (channel, code, profile), group in lanes:
+        if code in (1, 2, 16, 20, 21):
+            kind, marker, color = "Failure / timeout", "v", "#bc4518"
+        elif code in (4, 5, 22, 23, 24):
+            kind, marker, color = "Recovery", "^", "#006995"
+        else:
+            kind, marker, color = "Other / unknown", "D", "#64548f"
+        channel_label = "Unknown" if pd.isna(channel) else str(channel)
+        label = f"{channel_label}   ·   code {code}"
+        if pd.notna(profile):
+            label += f"   ·   profile {profile}"
+        ax.scatter(
+            group.event_time, [len(labels)] * len(group), marker=marker,
+            color=color, s=26, alpha=0.75, linewidths=0,
+            label=kind if kind not in seen else None,
+        )
+        labels.append(label)
+        seen.add(kind)
+
+    ax.set_yticks(range(len(labels)), labels=labels)
+    ax.set_ylim(len(labels) - 0.5, -0.5)
+    ax.set_ylabel("DOCSIS channel ID")
+    set_time_limits(ax, start, end)
+    format_time_axis(ax)
+    ax.set_xlabel("Event time (UTC)   ·   Markers may overlap. See CSVs for counts.")
+    ax.set_title("Observed CM-STATUS events", loc="left", pad=16)
+    ax.legend(loc="lower right", bbox_to_anchor=(1, 1), ncol=3, frameon=False)
+    save_plot(fig, output, "cm_status_timeline.png")
+
+
+def write_event_statistics(events, start, end, output):
+    summary = count_events(events, ["event_type", "severity"])
+    summary.to_csv(output / "event_summary.csv", index=False)
+
+    numeric = events.cm_status_code.notna()
+    structured = events.loc[numeric]
+    legacy = events.event_type.str.startswith("CM-STATUS ") if len(events) else numeric
+    print(f"Structured CM-STATUS records: {len(structured):,}")
+    print(f"Legacy CM-STATUS without usable code: {(legacy & ~numeric).sum():,}")
+    status = count_events(structured, STATUS_KEYS)
+    status.to_csv(output / "cm_status_summary.csv", index=False)
+
+    current = structured.loc[structured.within_capture_period.eq(True)]
+    if not current.empty:
+        current = current.assign(hour_utc=current.event_time.dt.floor("h"))
+    hourly = count_events(current, ["hour_utc", *STATUS_KEYS], hourly=True)
+    hourly.to_csv(output / "cm_status_hourly.csv", index=False)
+    plot_status_timeline(current, start, end, output)
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -346,6 +427,7 @@ def main():
         output / "docsis_events.csv",
         index=False,
     )
+    write_event_statistics(events, start, end, output)
 
     if events.empty:
         print("No events parsed; check event format.")

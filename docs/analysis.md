@@ -3,7 +3,9 @@
 [A4.1 downstream codeword counters](#incident-001-operational-validation) and
 [A5.2.1 structured event parsing](#a521-structured-event-export) are complete
 and operationally validated against the frozen Incident 001 dataset.
-The next phase is **A5.2.2 — structured event statistics and channel-aware analysis**.
+**A5.2.2 — structured event statistics and channel-aware analysis** is
+complete and operationally validated. The next implementation phase is
+**A5.2.3 — DOCSIS event log refresh cadence, saturation and possible event loss**.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.
@@ -155,6 +157,61 @@ Summing profiles reproduces every [RF Finding 001](findings/2026-12-16-rf-regime
 code/channel count. No extra simultaneous copies of identical signatures
 increased these window counts. Other datasets can yield higher multiset
 counts than distinct-line counts.
+
+### A5.2.2 structured statistics and timeline
+
+The same event command produces four additional reports from the deduplicated
+occurrences in `docsis_events.csv`. Use a fresh output directory for each run.
+
+| Output | Population and grouping |
+|---|---|
+| `event_summary.csv` | All occurrences by legacy event type and severity |
+| `cm_status_summary.csv` | All occurrences with a numeric CM-STATUS code by code, description, DOCSIS channel ID and profile ID |
+| `cm_status_hourly.csv` | In-period structured occurrences by UTC event hour and the same four keys |
+| `cm_status_timeline.png` | In-period structured occurrences by event time, channel, code and profile when reported |
+
+Each occurrence contributes once to its group's `observed_count`. Both
+summaries count overlapping subsets in `within_capture_count`,
+`initial_snapshot_count` and `ambiguous_local_time_count`. Never sum these
+subsets to infer a total. Initial means present in the first snapshot.
+The hourly CSV also includes the ambiguous count. CSVs sort by their grouping
+keys, retain missing keys as blank cells distinct from zero, and include
+headers even when empty. Unknown numeric codes retain a blank description.
+The console reports the structured population and legacy CM-STATUS rows
+without usable codes. Those rows remain in the event summary only.
+
+Hourly and timeline inclusion uses reconstructed event time, including
+both capture endpoints. UTC hours begin on the hour. Missing combinations
+in the sparse hourly CSV mean no captured occurrences in that group and
+hour. They cannot establish channel health or complete event capture.
+
+Down triangles mark failures or timeouts, up triangles mark recoveries,
+and diamonds show other codes. Missing channels appear as Unknown.
+Simultaneous occurrences may overlap. Read counts from the CSVs.
+No plot is generated without eligible events. Markers do not pair events,
+measure outage durations or establish continuous channel state. DOCSIS
+channel IDs do not establish UCI slot or frequency mappings.
+
+#### Frozen Incident 001 verification
+
+All 85 analysis tests (Agg with UserWarning treated as an error) and 291
+collector tests passed. The structured event CSV matched A5.2.1 byte for
+byte. The preserved hourly CSV and both original charts also matched.
+
+| Population | Rows in grouped CSV | Observed | In capture | Initial | Ambiguous |
+|---|---:|---:|---:|---:|---:|
+| All events | 12 | 4,184 | 4,156 | 20 | 0 |
+| Structured CM-STATUS | 21 | 2,029 | 2,015 | 10 | 0 |
+| Hourly structured | 119 | 2,015 | 2,015 | — | 0 |
+
+All legacy CM-STATUS records had usable codes. The summary retained 1,354
+records without a profile ID. Each group's counts reconciled with the event
+CSV. The half-open transition windows above reproduced RF Finding 001,
+including the shift from channel 193 profile failures to code 2 on channel
+25 and code 5 on channel 23. These are observed counts over unequal windows.
+Visual review confirmed that the timeline distinguishes channels, codes
+and profiles and shows the transition documented in RF Finding 001.
+Actual event rates remain unknown.
 
 ## RF interpretation and incident assumptions
 
@@ -323,7 +380,7 @@ Use the individual channel comparisons for 801 MHz because the Incident 001
 reference population ends at 495 MHz. The report includes the private
 reproduction procedure and coverage denominators.
 
-The [A5.2.2 roadmap](project-status.md#exploratory-analysis-priorities-after-incident-001)
-extends structured parsing to statistics by code, channel and profile.
+The [A5.2.2 reports](#a522-structured-statistics-and-timeline) extend
+structured parsing to statistics by code, channel and profile.
 The finding's distinct log-line counts are specific to this investigation.
 Retain the existing multiset method for repeated identical events.

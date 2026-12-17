@@ -106,9 +106,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete A5.2.1 structured DOCSIS event parsing and operational validation against the frozen Incident 001 dataset.
 
+- [x] Complete A5.2.2 channel-aware DOCSIS event statistics, operational validation and timeline review.
+
 ### Pending
 
-- [ ] A5.2.2 — structured event statistics and channel-aware analysis (next phase).
+- [ ] A5.2.3 — DOCSIS event log refresh cadence, saturation and possible event loss (next implementation phase).
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
@@ -688,12 +690,18 @@ remains independently pending.
    - [A5.2.1 structured export](analysis.md#a521-structured-event-export)
      reproduced the RF Finding 001 window counts and preserved the original
      event columns and plots. All 78 analysis tests and 291 collector tests passed.
-   - **A5.2.2 — structured event statistics and channel-aware analysis** is next.
-     Group events by code, channel and profile. Keep unknown fields private in the source archive.
+   - [A5.2.2 structured statistics and timeline](analysis.md#a522-structured-statistics-and-timeline)
+     is complete and operationally validated. The two summaries reconcile to
+     4,184 events and 2,029 structured occurrences. The sparse hourly CSV
+     and channel timeline cover 2,015 in-period structured occurrences.
+     Missing profiles remain represented. The replay preserved the earlier
+     reports. All 85 analysis tests and 291 collector tests passed.
+     Observations cannot establish capture completeness, outage duration
+     or channel frequencies.
    - Analyze synchronization, failures and recoveries by channel and profile.
      Keep DOCSIS IDs separate from UCI slots.
-   - Measure event refresh cadence and investigate ring buffer saturation
-     and possible event loss. Retain timestamp reconstruction, ambiguity
+   - **A5.2.3 — DOCSIS event log refresh cadence, saturation and possible
+     event loss** is next. Retain timestamp reconstruction, ambiguity
      handling, first observation times and maximum-multiplicity multiset
      deduplication.
 2. Investigate RF state classification, regime-dependent counter behavior

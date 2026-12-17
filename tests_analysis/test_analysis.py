@@ -288,6 +288,100 @@ class StructuredEventTests(Fixture):
                          [self.columns])
 
 
+class EventStatisticsTests(Fixture):
+    def reports(self, zone=timezone.utc):
+        frame, _ = self.extract(zone)
+        self.output.mkdir()
+        with redirect_stdout(io.StringIO()) as log:
+            events.write_event_statistics(frame, self.archive.start, self.archive.end, self.output)
+        return log.getvalue()
+
+    def test_empty_headers(self):
+        self.append(record())
+        self.assertIn("Skipped CM-STATUS", self.run_script(events))
+        keys = "cm_status_code,cm_status_description,docsis_channel_id,profile_id"
+        counts = "observed_count,within_capture_count,initial_snapshot_count,ambiguous_local_time_count"
+        for name, header in [
+            ("event_summary", f"event_type,severity,{counts}"),
+            ("cm_status_summary", f"{keys},{counts}"),
+            ("cm_status_hourly", f"hour_utc,{keys},observed_count,ambiguous_local_time_count"),
+        ]:
+            self.assertEqual((self.output / (name + ".csv")).read_text().splitlines(), [header])
+
+    def test_severity_multiplicity_and_overlapping_counts(self):
+        line = "01-01 00:00:00 [Notice] T3 timeout"
+        self.append(record(log="\n".join([line, line, T3, "12-31 23:59:59 T3 timeout"])),
+                    record(BASE + 1, log="\n".join([line] * 3)))
+        self.assertIn("Skipped CM-STATUS", self.reports())
+        summary = self.csv("event_summary")
+        self.assertEqual(summary.event_type.tolist(), ["T3 timeout"] * 2)
+        self.assertEqual(summary.severity.fillna("-").tolist(), ["Notice", "-"])
+        self.assertEqual(summary.observed_count.tolist(), [3, 2])
+        self.assertEqual(summary.initial_snapshot_count.tolist(), [2, 2])
+        self.assertEqual(summary.within_capture_count.tolist(), [3, 1])
+        self.assertFalse((self.output / "cm_status_timeline.png").exists())
+
+    def test_nullable_keys_numeric_sort_and_single_timestamp(self):
+        base = "01-01 00:00:00 CM-STATUS Event Type Code: "
+        lines = [base + suffix for suffix in (
+            "999", "0; Chan ID: 0; OFDM/OFDMA Profile ID: 0", "0",
+            "16; Chan ID: 10", "16; Chan ID: 2; OFDM/OFDMA Profile ID: 3",
+            "16; Chan ID: 2; OFDM/OFDMA Profile ID: 1", "999",
+        )]
+        self.append(record(log="\n".join(lines)))
+        self.assertIn("Structured CM-STATUS records: 7", self.reports())
+        for name in ("cm_status_summary", "cm_status_hourly"):
+            df = pd.read_csv(self.output / (name + ".csv"), dtype=str, keep_default_na=False)
+            self.assertEqual(df.cm_status_code.tolist(), ["0", "0", "16", "16", "16", "999"])
+            self.assertEqual(df.docsis_channel_id.tolist(), ["0", "", "2", "2", "10", ""])
+            self.assertEqual(df.profile_id.tolist(), ["0", "", "1", "3", "", ""])
+            self.assertEqual(df.cm_status_description.iloc[-1], "")
+            self.assertEqual(df.observed_count.tolist(), ["1"] * 5 + ["2"])
+        self.assertTrue((self.output / "cm_status_timeline.png").stat().st_size)
+
+    def test_malformed_legacy_code_and_private_fields(self):
+        self.append(record(log="01-01 00:00:00 [secret] CM-STATUS Event Type Code: 2,000; "
+                               "Chan ID: 25; MAC=aa:bb:cc:dd:ee:ff"))
+        log = self.run_script(events)
+        self.assertIn("Legacy CM-STATUS without usable code: 1", log)
+        self.assertEqual(self.csv("event_summary").event_type.tolist(), ["CM-STATUS 2"])
+        self.assertTrue(self.csv("cm_status_summary").empty)
+        for text in [log] + [p.read_text() for p in self.output.glob("*.csv")]:
+            for private in ("aa:bb:cc:dd:ee:ff", "secret", "Event Type Code"):
+                self.assertNotIn(private, text)
+
+    def test_outside_period_only(self):
+        self.append(record(BASE + 1, log="01-01 00:00:00 CM-STATUS Event Type Code: 2"))
+        self.assertIn("Skipped CM-STATUS", self.reports())
+        self.assertEqual(self.csv("cm_status_summary").within_capture_count.tolist(), [0])
+        self.assertTrue(self.csv("cm_status_hourly").empty)
+
+    def test_sparse_timeline_and_hour_boundaries(self):
+        self.append(record(), record(BASE + 10800, log="\n".join(
+            f"01-01 {time} CM-STATUS Event Type Code: {code}; Chan ID: {channel}"
+            for time, code, channel in [("00:59:59", 2, 25), ("01:00:00", 5, 23),
+                                        ("03:00:00", 999, "N/A")])))
+        with patch.object(events, "save_plot", wraps=events.save_plot) as save:
+            self.reports()
+        axis = save.call_args.args[0].axes[0]
+        labels = [t.get_text() for t in axis.get_yticklabels()]
+        self.assertEqual(labels, ["23   ·   code 5", "25   ·   code 2", "Unknown   ·   code 999"])
+        self.assertEqual(len(axis.lines), 0)
+        self.assertEqual(len(axis.collections), 3)
+        hours = pd.to_datetime(self.csv("cm_status_hourly").hour_utc, utc=True)
+        self.assertEqual(hours.dt.hour.tolist(), [0, 1, 3])
+
+    def test_ambiguous_counts_reconcile(self):
+        line = "11-02 01:30:00 CM-STATUS Event Type Code: 16"
+        self.append(local_record("2025-11-02T08:00Z", ""),
+                    local_record("2025-11-02T08:40Z", line + "\n" + line))
+        self.reports(PACIFIC)
+        for name in ("event_summary", "cm_status_summary", "cm_status_hourly"):
+            df = self.csv(name)
+            self.assertEqual(df.observed_count.sum(), 2)
+            self.assertEqual(df.ambiguous_local_time_count.sum(), 2)
+
+
 class EventTests(Fixture):
     def test_fall_back_retained_and_repeated_event(self):
         line = "11-02 01:30:00 T3 timeout"
