@@ -807,6 +807,10 @@ Reliable permanent collection on the Raspberry Pi remains the deployment priorit
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
 6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.
 
+**Medium-priority workstream** — [Secure Storage and Management of Sensitive Project Data](#secure-storage-and-management-of-sensitive-project-data).
+Plan this independently of the numbered milestones. It does not gate Phase 12.2,
+operational validation, collector reliability work or Raspberry Pi deployment.
+
 ### Phase 12.1 standalone configuration
 
 The [loader and example](configuration.md) support seven tables and 16 settings.
@@ -881,6 +885,97 @@ At review time, local `main` and the local tracking reference `origin/main` both
 | `940036c` | Initial working UCI Inform decoder and telemetry investigation |
 
 ## 17. Future Enhancements
+
+### Secure Storage and Management of Sensitive Project Data
+
+**Proposed:** December 17, 2026\
+**Priority:** Medium\
+**Status:** Planned, pending architecture review and explicit implementation authorization
+
+#### Objectives
+
+Make site deployments reproducible and recoverable after loss of a workstation
+or collector. Preserve selected real-world regression cases without exposing
+their contents. Develop a convention for other projects that separates public
+code, production credentials, site configuration, fixtures and operational data.
+
+#### Data boundaries
+
+| Material | Proposed handling |
+|---|---|
+| Application code, fictional `uci-monitor.example.toml` and public fixtures | Track normally. Use synthetic or reviewed, sanitized fixtures for public development and CI. |
+| UCI authentication key and sensitive site settings | Evaluate tracking only approved encrypted copies. Keep runtime plaintext outside Git, including `secrets/uci_authkey` and the repository-root `uci-monitor.toml`. |
+| Private regression fixtures | Consider minimal encrypted Inform messages, decoded JSON or small representative PCAPs under separate access controls. Only an explicitly enabled, authorized extended suite may require them. |
+| Operational data | Keep raw captures, unselected decoded documents, telemetry, compressed archives, incident evidence and sensitive diagnostics outside Git. Preserve existing exclusions for `captures/`, `decoded/` and `data/`. |
+| Private encryption identities and recovery keys | Keep outside Git and separate from the material they protect. Maintain independent offline recovery access. |
+
+The [configuration reference](configuration.md) and [agent instructions](../AGENTS.md)
+currently keep sensitive material private and restrict access. Any future
+ciphertext exception needs explicit review, dedicated paths and documented
+handling rules. Do not relax plaintext exclusions or authorize access to
+existing private files through this plan. Keep both `tests/` and `tests_analysis/`
+usable without private data or keys. Give GitHub Actions no access to production
+secrets or private fixtures unless a separately reviewed requirement arises.
+
+#### Preferred approach and open decisions
+
+Evaluate SOPS with age alongside alternatives. Prefer whole-file encryption
+where practical. Before publishing any ciphertext, review which filenames,
+structure and metadata would remain visible. Decide whether each class is
+suitable for a public repository at all.
+
+Favor administrative decryption on Solstice followed by secure SSH provisioning
+to Lagrange. Preserve the separate key file and site configuration interfaces.
+Keep encryption dependencies out of the collector. The initial design should
+allow Lagrange to start from protected local files without an age private key,
+Solstice, GitHub or network access to a decryption service. Test restrictive
+ownership and permissions, atomic replacement, rollback and restart after
+interrupted provisioning, network loss and unplanned power loss without a UPS.
+
+Define independent recipient identities and least-privilege access for production
+and fixtures. Decide who holds offline recovery keys, how to recover without
+Solstice and how to test recovery independently. Treat every public Git revision
+as permanently available. Removing a recipient or re-encrypting a later revision
+cannot revoke access to old copies. A compromised private key may expose historical
+credentials and fixture contents. Plan to replace compromised identities, rotate
+affected credentials, review historical exposure and address any irreversible
+disclosure of fixture data.
+
+#### Proposed sequence and dependencies
+
+1. With separate authorization, inventory and classify ignored sensitive data.
+   Record categories and handling requirements without reproducing private values.
+2. Audit Git history for disclosure and review existing ignore rules and coverage.
+3. Compare encryption options, recipient boundaries and recovery procedures.
+   Review the proposed public ciphertext policy and update agent handling rules
+   before any exception takes effect.
+4. Prove encryption, independent offline recovery, rotation and compromise
+   procedures using synthetic credentials. Test detection of plaintext placed
+   at expected ciphertext paths.
+5. Prepare encrypted credentials and site configuration after approval. Hold
+   publication until the safeguards in step 6 pass.
+6. Evaluate Gitleaks or equivalent with UCI-specific rules, pre-commit checks,
+   GitHub secret scanning and push protection. Verify ciphertext format and
+   authorized recovery. Test that logs, command output, test results, diagnostics
+   and AI-generated verification reports disclose no sensitive values.
+7. Validate secure provisioning against the agreed Phase 12.2 file interfaces
+   and Lagrange service permissions. Verify unattended recovery.
+8. Review the need for each private fixture, its minimum contents, recipient
+   group and isolation from standard tests before enabling extended regressions.
+9. Coordinate encrypted off-site backup, retention and restore requirements
+   with Parallax. Evaluate Borg and rsync.net in that independently deliverable
+   workstream. Operational data stays outside Git regardless of backup selection.
+
+#### Acceptance criteria
+
+- [ ] Git contains no sensitive plaintext or private encryption keys. Bulk
+  operational data and incident evidence remain excluded.
+- [ ] An authorized operator independently restores credentials and configuration
+  using documented recovery procedures.
+- [ ] Collector functionality and unattended startup and recovery are preserved.
+- [ ] Public tests and CI run without private fixtures, credentials or decryption keys.
+- [ ] Maintainers can repeat documented checks for disclosure prevention,
+  provisioning, rotation and recovery without exposing sensitive values.
 
 ### Independent Internet latency and connectivity monitoring
 
