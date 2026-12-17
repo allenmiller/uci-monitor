@@ -1046,3 +1046,29 @@ Additional TCP or DNS probes may be considered if ICMP monitoring proves insuffi
 Defer implementation until the initial DOCSIS and RF analysis phases are complete and the primary UCI collector is operational on the Raspberry Pi.
 
 Keep the connectivity monitoring service independently deployable so that its operation does not compromise modem telemetry collection.
+
+Compare per-destination probe observations with [gateway CEF alerts](#ucg-and-unifi-cef-events-via-remote-syslog)
+to investigate which paths experienced elevated latency when UniFi generated an alert.
+
+### UCG and UniFi CEF events via remote syslog
+
+**Status:** Deferred — exploratory feature
+
+[Incident 001](incidents/2026-12-16.md#supplemental-gateway-evidence) illustrates
+how a timestamped gateway alert can narrow a dashboard observation window.
+Investigate whether Lagrange can receive UCG-Ultra and UniFi CEF events via
+remote syslog without affecting UCI collection.
+
+- Preserve source timestamps and receipt times separately. Normalize to UTC
+  and flag missing timestamps, uncertain clock alignment and delivery delays.
+- Classify events by code, category, severity and WAN context. Preserve unknown
+  event types and distinguish repeated alerts from duplicate deliveries.
+- Correlate alerts with UCI capture intervals, DOCSIS event times and codeword
+  counter changes. Account for sampling and log coverage before interpreting timing.
+- Review transport protection, private storage and redaction before collection.
+  Keep raw logs and sensitive identifiers out of Git and public reports.
+
+Gateway alerts describe UniFi's view of WAN health. The complementary
+[independent monitoring proposal](#independent-internet-latency-and-connectivity-monitoring)
+would supply per-destination timing and loss observations. Investigate alert
+thresholds, averaging and delivery semantics before comparing these sources.
