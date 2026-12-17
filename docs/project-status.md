@@ -104,9 +104,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete A4.1 downstream SC-QAM counter analysis and operational validation against the frozen Incident 001 dataset.
 
+- [x] Complete A5.2.1 structured DOCSIS event parsing and operational validation against the frozen Incident 001 dataset.
+
 ### Pending
 
-- [ ] A5.2 — detailed DOCSIS event analysis, the next exploratory analysis phase.
+- [ ] A5.2.2 — structured event statistics and channel-aware analysis (next phase).
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
@@ -682,10 +684,12 @@ uncorrectable increments. The physical cause and sustained user impact
 remain unresolved. [Historical archive compression validation](#remaining-phase-8-checks)
 remains independently pending.
 
-1. **A5.2 — detailed DOCSIS event analysis** is next.
-   - Extract structured CM-STATUS codes, DOCSIS channel IDs and OFDM/OFDMA
-     profile IDs. Preserve unknown codes and fields. Count by code, channel
-     and profile.
+1. **A5.2 — detailed DOCSIS event analysis** is in progress.
+   - [A5.2.1 structured export](analysis.md#a521-structured-event-export)
+     reproduced the RF Finding 001 window counts and preserved the original
+     event columns and plots. All 78 analysis tests and 291 collector tests passed.
+   - **A5.2.2 — structured event statistics and channel-aware analysis** is next.
+     Group events by code, channel and profile. Keep unknown fields private in the source archive.
    - Analyze synchronization, failures and recoveries by channel and profile.
      Keep DOCSIS IDs separate from UCI slots.
    - Measure event refresh cadence and investigate ring buffer saturation

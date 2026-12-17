@@ -156,6 +156,138 @@ class ArchiveTests(Fixture):
         self.assertEqual(df.first_seen.tolist(), [capture_timestamp(BASE + 22)])
 
 
+class StructuredEventTests(Fixture):
+    columns = (
+        "event_time,event_type,ambiguous_local_time,occurrence,first_seen,"
+        "initial_snapshot,observation_delay_seconds,within_capture_period,"
+        "severity,cm_status_code,docsis_channel_id,profile_id,cm_status_description"
+    )
+
+    def test_status_descriptions(self):
+        for code, label in [
+            (1, "MDD timeout"), (2, "QAM/FEC lock failure"), (4, "MDD recovery"),
+            (5, "QAM/FEC lock recovery"), (16, "Downstream OFDM profile failure"),
+            (20, "NCP profile failure"), (21, "PLC failure"),
+            (22, "NCP profile recovery"), (23, "PLC recovery"),
+            (24, "Downstream OFDM profile recovery"),
+        ]:
+            with self.subTest(code=code):
+                fields = events.parse_event_metadata(
+                    f": [Notice] CM-STATUS message sent. Event Type Code: {code}; "
+                    "Chan ID: 193; OFDM/OFDMA Profile ID: 3.;CM-MAC=aa:bb:cc:dd:ee:ff"
+                )
+                self.assertEqual(fields, dict(severity="Notice", cm_status_code=code,
+                    docsis_channel_id=193, profile_id=3, cm_status_description=label))
+
+    def test_unknown_code_and_explicit_zero(self):
+        for code in (0, 999):
+            fields = events.parse_event_metadata(
+                f" [Mystery] cm-status Event  Type Code : {code}, Chan\tID:0; "
+                "OFDM / OFDMA Profile ID : 0."
+            )
+            self.assertIsNone(fields["severity"])
+            self.assertIsNone(fields["cm_status_description"])
+            self.assertEqual(fields["cm_status_code"], code)
+            self.assertEqual(fields["docsis_channel_id"], 0)
+            self.assertEqual(fields["profile_id"], 0)
+
+    def test_invalid_tokens(self):
+        for value in ("", "N/A", "-1", "2abc", "1.5", "01:02:03:04:05:06",
+                      "0x12", "1e3", "9" * 100):
+            with self.subTest(value=value):
+                fields = events.parse_event_metadata(
+                    f"CM-STATUS Event Type Code:{value}; Chan ID:{value}; "
+                    f"OFDM/OFDMA Profile ID:{value}"
+                )
+                self.assertTrue(all(v is None for v in fields.values()))
+
+    def test_numeric_prefixes_are_not_complete_fields(self):
+        fields = events.parse_event_metadata(
+            "CM-STATUS Event Type Code: 2,000; Chan ID: 25 garbage; "
+            "OFDM/OFDMA Profile ID: 3. extra"
+        )
+        self.assertTrue(all(v is None for v in fields.values()))
+
+    def test_unknown_severity_with_valid_status_and_separators(self):
+        fields = events.parse_event_metadata(
+            ": [Unrecognized] CM-STATUS message sent. Event Type Code: 2 , "
+            "Chan ID : 25 ; OFDM/OFDMA Profile ID: 0 .;other=private"
+        )
+        self.assertEqual(fields, dict(severity=None, cm_status_code=2,
+            docsis_channel_id=25, profile_id=0, cm_status_description="QAM/FEC lock failure"))
+
+    def test_non_status_fields_and_mentions(self):
+        for text in ("T3 timeout", "SYNC failure mentioning CM-STATUS",
+                     "not-CM-STATUS", "CM-STATUS-like"):
+            message = f"[Warning] {text}; Event Type Code: 2; Chan ID: 25; OFDM/OFDMA Profile ID: 3"
+            with self.subTest(text=text):
+                fields = events.parse_event_metadata(message)
+                self.assertEqual(fields.pop("severity"), "Warning")
+                self.assertTrue(all(v is None for v in fields.values()))
+
+    def test_conflicts_only_null_the_disputed_field(self):
+        base = "CM-STATUS Event Type Code: 2; Chan ID: 25; OFDM/OFDMA Profile ID: 3; "
+        for repeat, expected in [
+            ("Event Type Code: 5", (None, 25, 3)),
+            ("Chan ID: 24", (2, None, 3)),
+            ("OFDM/OFDMA Profile ID: 0", (2, 25, None)),
+            ("Chan ID: N/A", (2, None, 3)),
+            ("Chan ID: 025, Event Type Code: 2; OFDM/OFDMA Profile ID: 3.", (2, 25, 3)),
+        ]:
+            with self.subTest(repeat=repeat):
+                fields = events.parse_event_metadata(base + repeat)
+                self.assertEqual(tuple(fields[k] for k in events.NUMERIC_FIELDS), expected)
+                self.assertEqual(fields["cm_status_description"] is None, expected[0] is None)
+
+    def test_legacy_classification_survives_stricter_parsing(self):
+        self.append(record(log="01-01 00:00:00 CM-STATUS Event Type Code: 2,000; Chan ID: 25 garbage;"))
+        df, _ = self.extract()
+        self.assertEqual(df.event_type.tolist(), ["CM-STATUS 2"])
+        self.assertTrue(df.iloc[:, 9:].isna().all().all())
+
+    def test_non_status_messages(self):
+        self.append(record(log="\n".join(
+            "01-01 00:00:00 [Critical] " + msg
+            for msg in ("T3 timeout", "SYNC failure", "unknown event")
+        )))
+        df, _ = self.extract()
+        self.assertEqual(df.event_type.tolist(), ["T3 timeout", "Synchronization", "Other"])
+        self.assertEqual(df.severity.tolist(), ["Critical"] * 3)
+        self.assertTrue(df.iloc[:, 9:].isna().all().all())
+
+    def test_identity_and_multiplicity(self):
+        prefix = "01-01 00:00:00 CM-STATUS Event Type Code: 16; "
+        lines = [prefix + f"Chan ID: {c}; OFDM/OFDMA Profile ID: {p}; {tail}"
+                 for c, p, tail in [(1, 2, "a"), (2, 2, "a"), (1, 3, "a"), (1, 2, "b")]]
+        for n, copies in enumerate((1, 2, 1, 2)):
+            self.append(record(BASE+n, log="\n".join(lines[:1]*copies + lines[1:])))
+        df, _ = self.extract()
+        self.assertEqual(df.occurrence.tolist(), [1, 1, 1, 1, 2])
+        self.assertEqual(df.docsis_channel_id.tolist(), [1, 2, 1, 1, 1])
+        self.assertEqual(df.profile_id.tolist(), [2, 2, 3, 2, 2])
+        self.assertEqual(df.first_seen.iloc[-1], pd.Timestamp(BASE+1, unit="s", tz="UTC"))
+
+    def test_private_export_and_nullable_integers(self):
+        self.append(record(log=(
+            "01-01 00:00:00 : [Notice] CM-STATUS Event Type Code: 999; "
+            "Chan ID: 9007199254740993; OFDM/OFDMA Profile ID: 0. MAC=aa:bb:cc:dd:ee:ff\n"
+            "01-01 00:00:00 [Sensitive] raw-secret"
+        )))
+        output = self.run_script(events)
+        csv = (self.output / "docsis_events.csv").read_text()
+        self.assertEqual(csv.splitlines()[0], self.columns)
+        self.assertIn(",Notice,999,9007199254740993,0,", csv)
+        self.assertTrue(csv.splitlines()[-1].endswith(",,,,,"))
+        for secret in ("aa:bb:cc:dd:ee:ff", "raw-secret", "Sensitive", "Event Type Code"):
+            self.assertNotIn(secret, csv + output)
+
+    def test_empty_export(self):
+        self.append(record())
+        self.run_script(events)
+        self.assertEqual((self.output / "docsis_events.csv").read_text().splitlines(),
+                         [self.columns])
+
+
 class EventTests(Fixture):
     def test_fall_back_retained_and_repeated_event(self):
         line = "11-02 01:30:00 T3 timeout"

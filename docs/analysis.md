@@ -1,9 +1,9 @@
 # Offline DOCSIS and RF analysis
 
-A5.1, A5.1R and A4.1 have passed synthetic validation with 66 analysis tests
-and 291 collector tests. A4.1 is complete following [operational validation](#incident-001-operational-validation)
-against the frozen Incident 001 dataset. The next analysis phase is
-**A5.2 — detailed DOCSIS event analysis**.
+[A4.1 downstream codeword counters](#incident-001-operational-validation) and
+[A5.2.1 structured event parsing](#a521-structured-event-export) are complete
+and operationally validated against the frozen Incident 001 dataset.
+The next phase is **A5.2.2 — structured event statistics and channel-aware analysis**.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.
@@ -87,6 +87,74 @@ in the second fold if the two never appear together. Reuse can therefore
 undercount distinct events. Missing snapshots, long-lived logs, incorrect
 device clocks or a wrong timezone can also make year and UTC inference
 uncertain. These reports do not establish lossless event capture.
+
+### A5.2.1 structured event export
+
+`docsis_events.csv` keeps its original eight columns and appends the following
+nullable fields in order. A run with no parsed events writes the header alone.
+
+| Column | Source |
+|---|---|
+| `severity` | Leading bracketed syslog severity, optionally preceded by a colon |
+| `cm_status_code` | CM-STATUS Event Type Code |
+| `docsis_channel_id` | Explicit Chan ID |
+| `profile_id` | Explicit OFDM/OFDMA Profile ID |
+| `cm_status_description` | Recognized code meaning below |
+
+Only messages beginning with the CM-STATUS marker after an optional colon
+and bracketed label qualify for numeric metadata. An unknown severity leaves
+severity blank without blocking a valid message. Mentions elsewhere do not
+qualify. Other events retain severity and legacy classification.
+
+The parser accepts the observed `CM-STATUS message sent.` prefix and the
+short `CM-STATUS` form. Semicolons separate fields. A comma also separates
+fields when followed by a recognized numeric label and colon. A period
+before a separate \`MAC=\` or \`CM-MAC=\` suffix also ends a field. After trimming
+whitespace and allowing one terminal period, the entire value must contain
+1–19 decimal digits in the nonnegative signed 64-bit range, including zero.
+Values such as `2,000` and `25 garbage` are invalid. Missing, N/A, malformed
+or conflicting values leave that field blank. Repeated values must all be
+valid and numerically equal. An absent or ambiguous code also leaves its
+description blank. Unknown numeric codes retain their value without a description.
+Only standard syslog severity names and common abbreviations are exported.
+Unknown bracket contents, raw messages, MAC addresses and arbitrary fields
+are excluded. Parsing follows the exact-message multiplicity check and
+does not change legacy classification, even for malformed numeric prefixes.
+Explicit DOCSIS IDs cannot be mapped to UCI table slots or RF frequencies
+from this evidence.
+
+| Code | Description | Code | Description |
+|---:|---|---:|---|
+| 1 | MDD timeout | 20 | NCP profile failure |
+| 2 | QAM/FEC lock failure | 21 | PLC failure |
+| 4 | MDD recovery | 22 | NCP profile recovery |
+| 5 | QAM/FEC lock recovery | 23 | PLC recovery |
+| 16 | Downstream OFDM profile failure | 24 | Downstream OFDM profile recovery |
+
+References include [CableLabs MULPI CM-SP-MULPIv3.1-I21-201020](https://account.cablelabs.com/server/alfresco/3a751ba9-593c-464a-bc91-3675e1824e30)
+and [Cisco DOCSIS 3.1 Downstream Resiliency](https://www.cisco.com/c/en/us/td/docs/cable/remote-phy-devices/configuration/guide/b_rpd_full_book_10_x/d31_ds_resiliency.pdf#page=2).
+
+All 78 analysis tests (plotting UserWarning treated as an error) and 291
+collector tests passed. The frozen Incident 001 replay preserved all eight original fields in order
+for 4,184 rows. The hourly CSV and both charts matched byte-for-byte.
+Counts below use half-open UTC event-time windows on December 16, 2026.
+A dash denotes an absent numeric profile.
+
+| Code | Channel | Profile | 11:20–11:35 | 11:35–11:45 | 11:45–11:55 |
+|---:|---:|---:|---:|---:|---:|
+| 16 | 193 | 1 | 2 | 0 | 0 |
+| 16 | 193 | 2 | 4 | 0 | 0 |
+| 16 | 193 | 3 | 14 | 5 | 0 |
+| 21 | 193 | — | 5 | 2 | 0 |
+| 23 | 193 | — | 1 | 0 | 0 |
+| 24 | 193 | 1 | 2 | 1 | 0 |
+| 2 | 25 | — | 0 | 4 | 9 |
+| 5 | 23 | — | 1 | 8 | 11 |
+
+Summing profiles reproduces every [RF Finding 001](findings/2026-12-16-rf-regimes.md)
+code/channel count. No extra simultaneous copies of identical signatures
+increased these window counts. Other datasets can yield higher multiset
+counts than distinct-line counts.
 
 ## RF interpretation and incident assumptions
 
@@ -255,6 +323,7 @@ Use the individual channel comparisons for 801 MHz because the Incident 001
 reference population ends at 495 MHz. The report includes the private
 reproduction procedure and coverage denominators.
 
-A5.2 will address [detailed DOCSIS event analysis](project-status.md#exploratory-analysis-priorities-after-incident-001).
+The [A5.2.2 roadmap](project-status.md#exploratory-analysis-priorities-after-incident-001)
+extends structured parsing to statistics by code, channel and profile.
 The finding's distinct log-line counts are specific to this investigation.
 Retain the existing multiset method for repeated identical events.

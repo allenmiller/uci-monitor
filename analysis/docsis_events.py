@@ -29,6 +29,69 @@ STATUS_RE = re.compile(
     re.IGNORECASE,
 )
 
+# CableLabs MULPI I21 and Cisco Downstream Resiliency (links in docs/analysis.md).
+CM_STATUS_DESCRIPTIONS = {
+    1: "MDD timeout",
+    2: "QAM/FEC lock failure",
+    4: "MDD recovery",
+    5: "QAM/FEC lock recovery",
+    16: "Downstream OFDM profile failure",
+    20: "NCP profile failure",
+    21: "PLC failure",
+    22: "NCP profile recovery",
+    23: "PLC recovery",
+    24: "Downstream OFDM profile recovery",
+}
+
+SEVERITY_RE = re.compile(
+    r"^\s*:?\s*\[\s*(emergency|emerg|alert|critical|crit|error|err|warning|warn|"
+    r"notice|informational|info|debug)\s*\]", re.I | re.ASCII
+)
+NUMERIC_FIELDS = {
+    "cm_status_code": r"Event\s+Type\s+Code",
+    "docsis_channel_id": r"Chan\s+ID",
+    "profile_id": r"OFDM\s*/\s*OFDMA\s+Profile\s+ID",
+}
+CM_STATUS_HEADER = re.compile(
+    r"^\s*:?\s*(?:\[[^\]\r\n]*\]\s*)?CM-STATUS(?=[\s:.;,]|$)"
+    r"(?:\s+message\s+sent\b)?\s*[:.,;]?", re.I | re.ASCII
+)
+# A comma separates fields only before another known label, never inside 2,000.
+FIELD_SEPARATOR = re.compile(
+    rf";|,(?=\s*(?:{'|'.join(NUMERIC_FIELDS.values())})\s*:)"
+    r"|\.(?=\s+(?:CM-)?MAC\s*=)", re.I | re.ASCII
+)
+
+
+def _status_numbers(body):
+    values = {name: set() for name in NUMERIC_FIELDS}
+    for field in FIELD_SEPARATOR.split(body):
+        label, separator, raw = field.partition(":")
+        if not separator:
+            continue
+        for name, pattern in NUMERIC_FIELDS.items():
+            if re.fullmatch(pattern, label.strip(), re.I | re.ASCII):
+                match = re.fullmatch(r"([0-9]{1,19})\s*\.?", raw.strip())
+                value = int(match[1]) if match else None
+                values[name].add(value if value is not None and value < 2**63 else None)
+                break
+    # A malformed repeat also makes the field ambiguous.
+    return {name: next(iter(seen)) if len(seen) == 1 else None
+            for name, seen in values.items()}
+
+
+def parse_event_metadata(message):
+    """Return only recognized severity, explicit numeric fields and known meanings."""
+    severity = SEVERITY_RE.match(message)
+    result = {"severity": severity[1] if severity else None}
+    header = CM_STATUS_HEADER.match(message)
+    result.update(
+        _status_numbers(message[header.end():]) if header else dict.fromkeys(NUMERIC_FIELDS)
+    )
+    result["cm_status_description"] = CM_STATUS_DESCRIPTIONS.get(result["cm_status_code"])
+    return result
+
+
 TRANSITIONS = [
     "2026-12-16T06:03:37Z",
     "2026-12-16T06:15:05Z",
@@ -185,11 +248,13 @@ def extract_events(archive, zone):
                 continue
 
             timestamp, message, ambiguous = key
+            metadata = parse_event_metadata(message)
 
             for occurrence in range(
                 old_count + 1, count + 1
             ):
                 events.append({
+                    **metadata,
                     "event_time": timestamp,
                     "event_type": classify_event(message),
                     "ambiguous_local_time": ambiguous,
@@ -214,6 +279,11 @@ def extract_events(archive, zone):
     ]
 
     df = pd.DataFrame(events, columns=columns)
+    # Construct nullable integers directly to avoid a float conversion on missing data.
+    df["severity"] = [row["severity"] for row in events]
+    for name in NUMERIC_FIELDS:
+        df[name] = pd.array([row[name] for row in events], dtype="Int64")
+    df["cm_status_description"] = [row["cm_status_description"] for row in events]
 
     if not df.empty:
         df = df.sort_values(
@@ -272,14 +342,14 @@ def main():
 
     print(f"Deduplicated events: {len(events):,}")
 
-    if events.empty:
-        print("No events parsed; check event format.")
-        return
-
     events.to_csv(
         output / "docsis_events.csv",
         index=False,
     )
+
+    if events.empty:
+        print("No events parsed; check event format.")
+        return
 
     print("\n=== All observed events ===")
     print(events.event_type.value_counts().to_string())

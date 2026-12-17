@@ -328,9 +328,12 @@ Codeword increments cannot establish IP packet loss.
 
 **A4.1 is complete.** [Operational validation](docs/analysis.md#incident-001-operational-validation)
 on the frozen Incident 001 dataset reproduced all principal numerical findings
-for the 19-frequency reference population. All 66 synthetic analysis tests and
-291 collector tests passed. The next analysis phase is **A5.2 — detailed DOCSIS
-event analysis**.
+for the 19-frequency reference population.
+
+[A5.2.1 structured DOCSIS event parsing](docs/analysis.md#a521-structured-event-export)
+is complete and operationally validated against the same frozen dataset.
+All 78 analysis tests and 291 collector tests passed. Next is **A5.2.2 —
+structured event statistics and channel-aware analysis**.
 
 [RF Finding 001](docs/findings/2026-12-16-rf-regimes.md) documents a
 reproducible association between upstream power and downstream errors at
