@@ -194,6 +194,12 @@ Replace the gateway hostname, capture interface and modem management MAC address
 
 The collector reconnects automatically after unexpected capture EOF. The count limit applies to accepted records across the whole invocation. A stalled pipeline can also trigger recovery through either watchdog.
 
+**Phases 9–11 passed [isolated end-to-end CLI validation](docs/project-status.md#isolated-collector-cli-validation).**
+Nine cases in five scenario groups exercised 18 capture sessions and archived
+28 synthetic records. Local stand-ins supplied capture input. Real SSH
+recovery, gateway communication, tshark packet processing, live rollover
+on the current version and Raspberry Pi operation remain separate checks.
+
 For a limited collection test:
 
 ```bash

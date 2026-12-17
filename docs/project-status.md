@@ -100,6 +100,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Add Phase 11 capture and accepted-record watchdogs and capture gap reporting.
 
+- [x] Complete [isolated end-to-end collector CLI validation](#isolated-collector-cli-validation) for Phases 9–11.
+
 - [x] Complete A5.1 exploratory analysis and A5.1R reliability corrections.
 
 - [x] Complete A4.1 downstream SC-QAM counter analysis and operational validation against the frozen Incident 001 dataset.
@@ -495,7 +497,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-All 291 tests passed, including the previous 279. Twelve review regressions covered oversized input with watchdogs disabled, resynchronization, framing counters, shutdown, timestamp rejection in both modes, UTC boundaries and decimal precision. Phase 11 synthetic checks covered controlled monotonic deadlines, processing delays, retry and shutdown precedence, decimal gap boundaries, rollover, supplements and bounded cleanup of stalled local Python children. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. Section 14 records live validation of normal Phase 9 identity behavior. Automatic reconnection and watchdog intervention still require operational validation.
+All 291 tests passed, including the previous 279. Twelve review regressions covered oversized input with watchdogs disabled, resynchronization, framing counters, shutdown, timestamp rejection in both modes, UTC boundaries and decimal precision. Phase 11 synthetic checks covered controlled monotonic deadlines, processing delays, retry and shutdown precedence, decimal gap boundaries, rollover, supplements and bounded cleanup of stalled local Python children. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. Section 14 records live validation of normal Phase 9 identity behavior. Reconnection and watchdog intervention passed isolated CLI validation. Real transport recovery and live watchdog intervention remain unverified.
 
 ## 13. Persistent telemetry archive
 
@@ -699,12 +701,80 @@ Private evidence, field definitions and offline verification instructions
 are in `data/analysis/rollover.ctSR7OVi/`. The SHA-256 of `SHA256SUMS` is
 `31cf0ca2eae934d2975c169f64ffc6982ef38fc3dee997ec8bc21e3fa71978f5`.
 
+### Isolated collector CLI validation
+
+**Phases 9–11 complete in isolation.** On December 17, 2026, 17:44:59–17:45:09
+UTC, nine independent CLI cases across five scenario groups passed on
+Solstice at revision `b3ddace8c762a78e68aaa8202bfc358ea303071d`.
+The production CLI decoded encrypted synthetic Inform frames and used the
+normal archive writer with synchronization enabled. Only local stand-ins
+for SSH and tshark were on the subprocess search path.
+
+| Scenario and case | Sessions | Accepted | Elapsed (s) | Exit |
+|---|---:|---:|---:|---:|
+| Identity, first invocation across synthetic UTC midnight | 1 | 4 | 0.1054 | 0 |
+| Identity, second invocation on the same archives | 1 | 2 | 0.0583 | 0 |
+| Reconnection and bounded backoff | 6 | 6 | 4.8099 | 0 |
+| Watchdog, idle pipeline | 2 | 2 | 1.1117 | 0 |
+| Watchdog, continuous rejected input | 2 | 2 | 1.3996 | 1 |
+| Observation gap boundaries | 3 | 8 | 0.7417 | 0 |
+| Shutdown during active capture | 1 | 2 | 0.4466 | 0 |
+| Shutdown during stalled capture | 1 | 1 | 0.5916 | 0 |
+| Shutdown during reconnect backoff | 1 | 1 | 0.3490 | 0 |
+| **Total** | **18** | **28** | | |
+
+All nine collector IDs and 18 session IDs were distinct canonical UUIDv4
+values. The collector ID persisted across reconnects. Each productive
+session started at sequence 1. Both IDs and the sequence continued across
+synthetic midnight. The second invocation preserved the original archive
+bytes. All accepted records appeared once in order, with complete ending
+newlines. No fixture subprocesses or locks remained after exit. All 36
+children exited. During backoff the collector retained its lifetime lock
+and released the daily lock.
+
+**Backoff.** The five scheduled delays were 0.2, 0.4, 0.5, 0.5 and 0.2 seconds.
+Elapsed times from scheduling to the next session diagnostic were 0.2051,
+0.4051, 0.5045, 0.5052 and 0.2039 seconds. Reported backoff totaled 1.823
+seconds. A 1.35-second attempt without accepted records did not reset the
+delay. A session with two accepted records held for 1.35 seconds met the
+1.2-second health threshold and reset the delay after the 0.5-second cap.
+
+**Watchdogs.** Idle and accepted-record deadlines were 0.8 and 1.1 seconds
+respectively. Wall time runs from the first accepted record diagnostic to
+the failure diagnostic after cleanup. Both pipelines restarted successfully.
+
+| Input | Monitored (s) | Wall (s) | Retry wait (s) |
+|---|---:|---:|---:|
+| Silence | 0.801749 | 0.8055 | 0.2018 |
+| Malformed lines every 60 ms | 1.103910 | 1.1097 | 0.2033 |
+
+The 18 rejected lines explain the expected exit status 1. The gap case
+verified strict threshold comparison within and across sessions, equality
+and regression handling. See [timing semantics](telemetry-notes.md#phase-11-watchdogs-and-capture-gaps).
+
+**Shutdown.** Signal-to-exit times were 0.1827 seconds for active capture
+(SIGINT), 0.1870 seconds for stalled capture (SIGTERM) and 0.1052 seconds
+for SIGTERM during a scheduled four-second retry. No replacement started
+after shutdown. Accepted records survived all three exits.
+
+**Private evidence and replay.** The ignored directory
+`data/analysis/cli-e2e.BkAvqqZk/` preserves the harness, stand-ins, fixtures,
+arguments, process logs, archives and results. Use `verified/` and
+`verified.jsonl` for the accepted run. The directories named `trial/` and
+`final/` document earlier harness corrections. The SHA-256 of the 259-entry
+`SHA256SUMS` is `183cc849c645d55c111edf1f4326c3c9c3e5eb7617d9590e8ca5088a98ad941f`.
+Verify the manifest before reuse. For a future Linux or Raspberry Pi replay,
+copy `harness.py` and `stub.py` together into a fresh private directory under
+`data/analysis/` and follow the provenance and replay instructions in
+`report.md` with that new directory. Run only the harness, never the saved
+collector arguments directly.
+
 ### Session follow-up checks
 
 - [ ] Confirm ID and sequence continuity through UTC rollover on the current version. The validated midnight boundary predates identification.
-- [ ] Verify fresh IDs across two identifier-aware collector invocations.
-- [ ] Verify multiple capture sessions within one invocation.
-- [ ] Validate automatic reconnection and watchdog intervention separately.
+- [ ] Validate real gateway communication and SSH transport recovery under separate authorization.
+- [ ] Verify real tshark packet processing and watchdog recovery on a live pipeline.
+- [ ] Validate operation on Raspberry Pi, including a separate isolated harness replay.
 
 ### Remaining Phase 8 checks
 
@@ -724,7 +794,7 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Reliable permanent collection on the Raspberry Pi remains the deployment priority. Exploratory analysis proceeds independently. Historical archives allow later replay and correction of analytical algorithms.
 
-**Phase 11 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
+**Isolated end-to-end CLI validation of Phases 9–11 is complete.** Phase 8 historical compression validation remains independent and pending.
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
 2. Complete the [session follow-up checks](#session-follow-up-checks) under separate authorization.

@@ -62,7 +62,15 @@ The writer receives the proposed sequence before append. It counts as accepted o
 
 Historical and offline records can omit the fields. Readers should leave unknown identity and order unspecified. No backfill is required. For an unterminated final record, recovery validates each supplied identifier and rejects nonpositive, boolean or noninteger sequence values. A malformed suffix is preserved in a private recovery file. Completed historical lines are not rewritten.
 
-All 13 synthetic Phase 9 tests passed as part of the 200-test suite, including simulated pipeline changes, UTC rollover, failure paths, mixed legacy and session records, and unchanged offline decoding. The [December 17 Solstice check](project-status.md#december-17-rollover-and-session-validation) validated normal identity behavior across 219 accepted observations in one session. The previous invocation used legacy records. Identity changes across invocations, multiple sessions in one invocation and identity continuity at rollover remain unverified operationally.
+All 13 synthetic Phase 9 tests passed as part of the 200-test suite, including simulated pipeline changes, UTC rollover, failure paths, mixed legacy and session records, and unchanged offline decoding. The [December 17 Solstice check](project-status.md#december-17-rollover-and-session-validation) validated normal identity behavior across 219 accepted observations in one session. The previous invocation used legacy records.
+
+The [isolated CLI validation](project-status.md#isolated-collector-cli-validation)
+confirmed that the collector ID survived pipeline replacement. Each new
+pipeline received a fresh session ID, including attempts with no accepted
+records. Only productive sessions appear in the archive. One session's
+sequence continued from 1 through 4 across synthetic UTC midnight. A second
+invocation appended sequences 1 and 2 with two fresh IDs, preserving both
+existing archive prefixes. Live rollover with identifiers remains unverified.
 
 ## Phase 10 reconnection boundaries
 
@@ -76,6 +84,18 @@ The daily archive can be compressed during a disconnected period. Include supple
 
 
 ## Phase 11 watchdogs and capture gaps
+
+In the isolated CLI run, silence triggered capture inactivity. Continuous
+malformed lines kept that timer below its deadline while the accepted-record
+timer expired. Both cases reconnected. The latter exited 1 after recovery
+because 18 rejected records still counted toward final status.
+
+With a 10-second test threshold, 9.999999999 seconds and exact equality
+produced no warning. Equality also passed across a session boundary.
+The collector flagged 10.000000001 seconds within a session and 12.5 seconds
+between sessions. It separately counted equal timestamps and a one-second
+regression. These measurements describe synthetic observation intervals
+and cannot establish network availability.
 
 **Monitored time.** The pipe reader measures monotonic nanoseconds between checks. Each new pipeline starts both counters at zero when reading begins. The reader charges elapsed time before and after waiting and while framing continuous input, including blank or partial traffic. It checks for expiration at or beyond the configured duration before delivering a ready line. Shutdown wins a tie, followed by capture inactivity and then accepted-record inactivity.
 
