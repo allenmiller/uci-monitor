@@ -104,6 +104,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Implement and test the standalone [Phase 12.1 TOML loader](configuration.md).
 
+- [x] Integrate explicit TOML selection into both applications in Phase 12.2 and validate using synthetic resources.
+
 - [x] Complete A5.1 exploratory analysis and A5.1R reliability corrections.
 
 - [x] Complete A4.1 downstream SC-QAM counter analysis and operational validation against the frozen Incident 001 dataset.
@@ -124,7 +126,6 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [ ] Implement persistent event deduplication.
 - [ ] Implement persistent event timestamp normalization.
 - [ ] Implement possible event log gap detection.
-- [ ] Integrate explicit TOML selection into both applications in Phase 12.2.
 - [ ] Implement configurable retention policies.
 - [ ] Deploy Raspberry Pi systemd service.
 - [ ] Implement persistent RF metrics processing.
@@ -775,6 +776,9 @@ collector arguments directly.
 
 - [ ] Confirm ID and sequence continuity through UTC rollover on the current version. The validated midnight boundary predates identification.
 - [ ] Validate real gateway communication and SSH transport recovery under separate authorization.
+- [ ] Under separate authorization, verify how actual OpenSSH interprets the
+  option terminator, constructed destination and remote tcpdump command.
+  Confirm the remote shell passes the intended interface and filter arguments.
 - [ ] Verify real tshark packet processing and watchdog recovery on a live pipeline.
 - [ ] Validate operation on Raspberry Pi, including a separate isolated harness replay.
 
@@ -800,9 +804,8 @@ Reliable permanent collection on the Raspberry Pi remains the deployment priorit
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
 2. Complete the [session follow-up checks](#session-follow-up-checks) under separate authorization.
-3. Integrate the standalone TOML loader in Phase 12.2. Review SSH and remote
-   command construction for option-like and shell-sensitive inputs before
-   use. Defer retention to Phase 12.3. Keep automatic deletion disabled.
+3. Keep retention deferred to Phase 12.3. Preserve explicit authorization for
+   original removal and keep automatic deletion disabled.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
 6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.
@@ -815,8 +818,27 @@ operational validation, collector reliability work or Raspberry Pi deployment.
 
 The [loader and example](configuration.md) support seven tables and 16 settings.
 All 26 new synthetic configuration tests passed alongside 291 existing collector
-tests and 100 analysis tests. Neither application reads configuration files yet.
-No live deployment validation was performed.
+tests and 100 analysis tests. Application integration followed in Phase 12.2.
+
+### Phase 12.2 configuration selection and CLI integration
+
+Both applications accept [explicit TOML selection](configuration.md) and
+preserve working-directory defaults when the corresponding settings are omitted.
+The command construction review covered SSH option boundaries, destination
+validation, remote shell quoting and capture filter construction.
+
+All 338 collector and configuration tests passed, including 21 new integration
+tests. All 100 analysis tests passed with plotting UserWarning treated as an
+error. A bounded local test ran both actual CLIs with synthetic Inform records
+and an isolated PATH containing only SSH and tshark stand-ins. A 1.5-second
+idle watchdog triggered reconnection. Two sessions shared one collector ID,
+each starting at sequence 1. A ten-second observation interval exceeded the
+configured 9.999999999-second threshold. A dry run with removal requested
+preserved the archive. Normal compression retained the original and independent
+decompression reproduced its bytes.
+
+These checks do not validate real SSH, gateway capture, live historical
+compression or Raspberry Pi operation.
 
 The deployment target is Lagrange, directly connected by Ethernet to the
 UCG-Ultra. The installation has no UPS. Preserve archive synchronization,
@@ -946,6 +968,8 @@ disclosure of fixture data.
 1. With separate authorization, inventory and classify ignored sensitive data.
    Record categories and handling requirements without reproducing private values.
 2. Audit Git history for disclosure and review existing ignore rules and coverage.
+   Include site-specific values embedded in current source defaults and their
+   Git history. Report exposure without reproducing the values.
 3. Compare encryption options, recipient boundaries and recovery procedures.
    Review the proposed public ciphertext policy and update agent handling rules
    before any exception takes effect.

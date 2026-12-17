@@ -1,4 +1,4 @@
-"""Standalone TOML settings. Only load_config reads a file, always by explicit path."""
+"""Shared TOML and CLI settings. Only load_config reads a file, always by explicit path."""
 
 import math
 import re
@@ -98,15 +98,17 @@ def _timing(name, value, label):
         if number and not converted:
             raise ConfigurationError(f"{label} is too small")
         try:
-            timedelta(hours=converted)
+            duration = timedelta(hours=converted)
         except OverflowError:
             raise ConfigurationError(f"{label} exceeds the duration range") from None
+        if number and not duration:
+            raise ConfigurationError(f"{label} is below duration resolution")
     elif converted <= 0:
         raise ConfigurationError(f"{label} must be positive")
     return converted
 
 
-def _validate(name, value, *, from_file=False):
+def _validate(name, value):
     """Validate one TOML value or typed CLI override."""
     label = _LABELS.get(name, name)
     if name in ("key_file", "archive_dir"):
@@ -119,15 +121,18 @@ def _validate(name, value, *, from_file=False):
     if name in ("gateway", "interface", "mac", "user"):
         if type(value) is not str:
             raise ConfigurationError(f"{label} requires a string")
-        if from_file:
-            if not value.strip() or not value.isprintable():
-                raise ConfigurationError(f"{label} requires printable text")
-            if name in ("gateway", "user") and (re.search(r"\s", value) or "@" in value):
-                raise ConfigurationError(f"{label} must be a single name or address")
-            if name == "mac" and not re.fullmatch(
-                r"(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}", value
-            ):
-                raise ConfigurationError(f"{label} requires six colon-separated hex octets")
+        if not value.strip() or not value.isprintable():
+            raise ConfigurationError(f"{label} requires printable text")
+        if name in ("gateway", "user", "interface") and value.startswith("-"):
+            raise ConfigurationError(f"{label} cannot start with a dash")
+        # SSH can interpolate destination fields into local configuration commands.
+        # Preserve colons, brackets and IPv6 scope markers in host names.
+        if name in ("gateway", "user") and re.search(r"""[\s@'"\\`$;&|<>()]""", value):
+            raise ConfigurationError(f"{label} must be a single safe name or address")
+        if name == "mac" and not re.fullmatch(
+            r"(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}", value
+        ):
+            raise ConfigurationError(f"{label} requires six colon-separated hex octets")
         return value
 
     if name in ("count", "max_retries", "port", "level"):
@@ -184,7 +189,7 @@ def load_config(path: Path) -> ConfigOverrides:
             if key not in _SECTIONS[section]:
                 raise ConfigurationError(f"Unsupported setting in {section}")
             name = _SECTIONS[section][key]
-            checked = _validate(name, value, from_file=True)
+            checked = _validate(name, value)
             if isinstance(checked, Path):
                 checked = selected.parent / checked
             overrides[name] = checked
@@ -201,7 +206,7 @@ def _merge(settings_type, config, cli):
                 raise ConfigurationError("Unsupported configuration setting")
             # Also guard callers passing a hand-built mapping. Loaded paths are
             # already absolute, so no working-directory rebasing is appropriate.
-            checked = _validate(name, value, from_file=True)
+            checked = _validate(name, value)
             if isinstance(checked, Path) and not checked.is_absolute():
                 raise ConfigurationError(f"{_LABELS[name]} requires a loaded path")
             if name in allowed:

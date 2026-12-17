@@ -112,6 +112,7 @@ def build_ssh_command(
         "-o", "ConnectTimeout=10",
         "-o", "ServerAliveInterval=15",
         "-o", "ServerAliveCountMax=3",
+        "--",  # End local SSH option parsing before the destination.
         f"{user}@{gateway}",
         remote_command,
     ]

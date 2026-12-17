@@ -37,14 +37,13 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Exclusive writer ownership per archive directory and locks for open UTC dates.
 - Verified gzip preparation, atomic publication and recovery under a daily lock.
 - Standalone compressor with UTC date discovery and a read-only preview.
-- [Standalone TOML configuration loader](docs/configuration.md) and validation (Phase 12.1). Neither CLI reads TOML yet.
+- [Optional shared TOML configuration](docs/configuration.md) for the collector and compressor.
 - Automated unit and regression testing.
 - Exploratory DOCSIS event reports, RF statistics and transition plots.
 
 ### Planned capabilities
 
 - Controlled validation of compression on the deployment host.
-- Phase 12.2 integration of TOML settings into the collector and compressor.
 - Raspberry Pi and systemd deployment.
 - Persistent DOCSIS event extraction and deduplication.
 - Event log gap detection.
@@ -169,6 +168,19 @@ Never commit the authentication key to version control.
 The [authentication key notes](docs/project-status.md#6-authentication-key) describe the key format and investigation findings. A complete retrieval procedure is not documented.
 
 ## Usage
+
+### Optional TOML configuration
+
+Both `collect_inform.py` and `compress_archives.py` accept `--config PATH` or
+`--config=PATH` once. Without it, neither program reads a configuration file.
+Explicit CLI options override file settings, which override built-in defaults.
+Relative TOML paths start at the selected file's directory. Relative command-line
+paths and defaults use the working directory.
+
+See the [configuration reference](docs/configuration.md) and
+[fictional example](uci-monitor.example.toml). TOML loading requires Python 3.11
+or newer. Keep the Inform key in a separate protected file. Disabling archive
+synchronization and removing originals remain explicit CLI actions.
 
 ### Offline packet capture decoding
 
@@ -311,11 +323,11 @@ Use only isolated synthetic fixtures until controlled live validation is authori
 
 | Option | Behavior |
 |---|---|
-| `--archive-dir PATH` | Required. No default location |
+| `--archive-dir PATH` | Required unless TOML supplies `archive.directory`. No default location |
 | `--date YYYY-MM-DD` | Select one UTC date. Otherwise process discovered dates oldest first |
 | `--dry-run` | Advisory metadata preview without locks, changes or content verification |
 | `--remove-original` | Explicitly remove verified base JSONL after successful publication or recovery. Default keeps it |
-| `--grace-hours HOURS` | Finite nonnegative hours after the day ends, default 24. Current and future dates remain excluded |
+| `--grace-hours HOURS` | Finite nonnegative hours after the day ends, default 24. Positive values must fit a nonzero Python `timedelta`. Current and future dates remain excluded |
 | `--level LEVEL` | Gzip level 0–9 for new copies, default 6 |
 | `--verbose` | Show settings, completed operation sizes and sanitized causes for uncertain removals |
 

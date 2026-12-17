@@ -1,8 +1,35 @@
-# Phase 12.1 — Standalone TOML configuration
+# TOML configuration
 
-The [loader](../uci_monitor/config.py) is implemented and tested independently.
-**Neither application reads TOML yet.** Continue using the existing CLI options.
-Phase 12.2 will introduce explicit configuration selection and CLI integration.
+## Phase 12.2 CLI selection
+
+Both applications accept one explicit `--config PATH` or `--config=PATH`.
+No file is discovered or reloaded automatically. Without this option the
+applications use built-in defaults and explicit command-line options.
+Use a trusted, private configuration file appropriate to the host.
+
+```bash
+python collect_inform.py --config /path/to/site.toml --count 10
+python compress_archives.py --config=/path/to/site.toml --dry-run
+```
+
+The collector example starts a capture. Use only in an authorized environment
+without a competing collector. Keep compressor testing on synthetic archives
+until live validation is separately authorized.
+
+The [shared parser](../uci_monitor/cli.py) omits unspecified CLI destinations.
+Both programs resolve built-in defaults, then file settings, then explicit
+overrides in any argument order. A CLI value equal to the built-in default
+still wins. For instance, `--capture-idle-timeout 0` disables the idle
+watchdog even if the file enables it.
+
+Spell `--config` in full. The collector accepts `--c`, `--co`, `--cou`,
+`--coun` and `--count` for the record limit. The explicit `--c` alias resolves
+the earlier ambiguity with `--capture-idle-timeout`, which still accepts
+`--ca`. The compressor continues to
+require full names. Neither program takes positional arguments. Options after
+`--` are rejected as positional input. Help does not open the selected file.
+Missing, empty or repeated selections and invalid settings exit with status 2
+before key access, archive operations or process startup.
 
 The [fictional example](../uci-monitor.example.toml) includes all 16 settings.
 The repository ignores only the root local configuration name
@@ -82,7 +109,9 @@ Each watchdog can be disabled with zero independently. Positive inputs retain
 the one-nanosecond minimum even when float conversion would produce zero.
 Retry delays must remain positive after conversion. The scheduled wait floor
 remains one millisecond. Healthy sessions reset delay only. A positive grace
-period must survive float conversion and fit Python's `timedelta` range.
+period must survive float conversion and be representable as a nonzero
+Python `timedelta`. Eligibility uses the original float hours multiplied by
+3,600, without rounding to the duration's microsecond resolution.
 Zero grace still requires a completed UTC day.
 
 Unknown settings, invalid types, malformed documents and invalid effective
@@ -100,10 +129,25 @@ Count limits, disabling archiving, disabling synchronization, disabling
 reconnection, date selection, dry runs, verbose output and original removal
 remain CLI-only. Retention is deferred to Phase 12.3.
 
-Phase 12.2 must review SSH destination construction, remote shell quoting,
-option-like values and shell-sensitive arguments before applying file settings
-to commands. File validation alone does not establish safe command construction.
-Preserve existing help and abbreviation behavior, distinguish omitted options
-from supplied defaults, and report configuration errors before operational
-access. Keep the shared defaults synchronized with the current parsers until
-integration establishes a single source of defaults.
+For unattended operation use an absolute configuration path. Explicitly set
+the archive and key paths in that file so that service working-directory
+changes cannot redirect them. With a symlink such as `/etc/monitor/site.toml`
+pointing into another directory, a file value of `keys/inform` still means
+`/etc/monitor/keys/inform`. Configuration changes take effect on the next run.
+
+## Command construction and compatibility
+
+TOML and CLI capture arguments pass the same checks. Empty or nonprintable
+capture strings, leading dashes in gateway, user or interface values, and
+malformed MACs are rejected. Gateway and user fields also reject whitespace,
+`@`, quotes, backslashes, backticks, dollar signs, shell separators, redirection
+and parentheses. SSH aliases, IPv6 literals and scoped addresses such as
+`fe80::1%en0` remain possible where supported by the local SSH client.
+Explicit empty path strings are rejected.
+
+Local SSH and tshark use argument lists. SSH options end before the single
+user and host argument. The remote tcpdump command quotes each argument with
+`shlex.join` for a POSIX-compatible shell. An interface containing spaces or
+punctuation stays one argument. The capture filter uses a six-octet MAC and
+a validated integer port. These checks assume trusted SSH client configuration
+and executable search paths. Real transport and Lagrange validation remain pending.

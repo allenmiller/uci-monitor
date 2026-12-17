@@ -4,15 +4,15 @@
 import argparse
 from collections import Counter
 from datetime import date
-import math
 import os
-from pathlib import Path
 import re
 import sys
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
+from uci_monitor.cli import SettingsParser, decimal_argument
+from uci_monitor.config import CompressorSettings, resolve_compressor_settings
 from uci_monitor.compression import (
     IneligibleDate, InvalidArchive, RemovalError, VerificationError,
     compress_archive, preview_archive,
@@ -35,30 +35,24 @@ def canonical_date(text):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(
+    parser = SettingsParser(
         description="Publish or recover daily gzip archives. Originals are kept by default.",
         allow_abbrev=False,
     )
-    parser.add_argument("--archive-dir", required=True, metavar="PATH",
-                        help="existing private archive directory (0700)")
+    parser.add_argument("--archive-dir", metavar="PATH",
+                        help="Existing private archive directory (required here or in TOML)")
     parser.add_argument("--date", type=canonical_date, metavar="YYYY-MM-DD",
                         help="limit processing to one UTC date")
     parser.add_argument("--dry-run", action="store_true",
                         help="preview metadata without locks, verification or writes")
     parser.add_argument("--remove-original", action="store_true",
                         help="remove originals after verified publication or recovery")
-    parser.add_argument("--grace-hours", type=float, default=24, metavar="HOURS",
-                        help="hours after UTC day end (default 24)")
-    parser.add_argument("--level", type=int, choices=range(10), default=6, metavar="LEVEL",
-                        help="gzip level 0 through 9 (default 6)")
+    parser.add_argument("--grace-hours", type=decimal_argument, metavar="HOURS",
+                        help=f"Hours after UTC day end (default {CompressorSettings.grace_hours:g})")
+    parser.add_argument("--level", type=int, metavar="LEVEL",
+                        help=f"Gzip level 0 through 9 (default {CompressorSettings.level})")
     parser.add_argument("--verbose", action="store_true", help="show settings and per-date sizes")
-    args = parser.parse_args(argv)
-    if not args.archive_dir:
-        parser.error("--archive-dir requires a nonempty path")
-    if not math.isfinite(args.grace_hours) or args.grace_hours < 0:
-        parser.error("--grace-hours must be finite and nonnegative")
-    args.archive_dir = Path(args.archive_dir)
-    return args
+    return parser.settings(argv, resolve_compressor_settings)
 
 
 def discover_dates(directory):

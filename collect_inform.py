@@ -3,8 +3,6 @@
 
 """Continuously capture and decode UniFi UCI Inform messages."""
 
-import argparse
-import math
 import re
 import signal
 import sys
@@ -14,7 +12,6 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
-from pathlib import Path
 from uuid import uuid4
 
 from cryptography.exceptions import InvalidTag
@@ -23,6 +20,8 @@ from uci_monitor.capture import (
     AcceptedRecordTimeout, CaptureError, CaptureInactivityError,
     CaptureWatchdog, FramingStats, TransportError, live_capture,
 )
+from uci_monitor.cli import SettingsParser, decimal_argument
+from uci_monitor.config import CollectorSettings, resolve_collector_settings
 from uci_monitor.decoder import load_key, decode_capture_line
 from uci_monitor.locking import LockBusy
 from uci_monitor.storage import (
@@ -30,131 +29,42 @@ from uci_monitor.storage import (
 )
 
 
-def nonnegative_seconds(value):
-    try:
-        seconds = Decimal(value)
-    except InvalidOperation:
-        raise argparse.ArgumentTypeError("expected decimal seconds") from None
-    if not seconds.is_finite() or seconds < 0:
-        raise argparse.ArgumentTypeError("expected finite nonnegative seconds")
-    return seconds
-
-
-def watchdog_seconds(value):
-    seconds = nonnegative_seconds(value)
-    if not math.isfinite(float(seconds)):
-        raise argparse.ArgumentTypeError("timeout exceeds clock range")
-    # Keep positive sub-nanosecond values distinct from disabled timers.
-    return max(float(seconds), 1e-9) if seconds else 0
-
-
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Continuously collect UCI Inform messages"
-    )
-
-    parser.add_argument(
-        "--gateway",
-        default="Wyatt-Cloud-Gateway-Ultra",
-    )
-
-    parser.add_argument(
-        "--interface",
-        default="eth4",
-    )
-
-    parser.add_argument(
-        "--mac",
-        default="d0:21:f9:00:14:60",
-    )
-
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=8080,
-    )
-
-    parser.add_argument(
-        "--user",
-        default="root",
-    )
-
-    parser.add_argument(
-        "--key-file",
-        type=Path,
-        default=Path("secrets/uci_authkey"),
-    )
-
-    parser.add_argument(
-        "--count",
-        type=int,
-        default=0,
-        help="Stop after N decoded messages (0 = unlimited)",
-    )
-
-    parser.add_argument(
-        "--archive-dir",
-        type=Path,
-        default=Path("data/telemetry"),
-        help="Directory for persistent telemetry archives",
-    )
-
-    parser.add_argument(
-        "--no-archive",
-        action="store_true",
-        help="Decode messages without persistent storage",
-    )
-
-    parser.add_argument(
-        "--no-fsync",
-        action="store_true",
-        help="Skip file and directory fsync, including recovery (writes still flush)",
-    )
-
-    parser.add_argument(
-        "--no-reconnect", action="store_true",
-        help="Exit on the first transport failure",
-    )
-    parser.add_argument(
-        "--retry-initial-delay", type=float, default=5,
-        help="First retry delay in seconds (default 5)",
-    )
-    parser.add_argument(
-        "--retry-max-delay", type=float, default=60,
-        help="Maximum retry delay in seconds (default 60)",
-    )
-    parser.add_argument(
-        "--retry-reset-after", type=float, default=300,
-        help="Session seconds required with at least one accepted record (default 300)",
-    )
-    parser.add_argument(
-        "--max-retries", type=int, default=0,
-        help="Total replacement pipelines allowed (0 = unlimited)",
-    )
-
-    parser.add_argument("--capture-idle-timeout", type=watchdog_seconds, default=120,
-                        help="Seconds without a complete nonblank line (120, 0 disables)")
-    parser.add_argument("--accepted-record-timeout", type=watchdog_seconds, default=300,
-                        help="Seconds without accepted telemetry (300, 0 disables)")
-    parser.add_argument("--gap-threshold", type=nonnegative_seconds, default=Decimal(60),
-                        help="Warn above this capture interval in seconds (60, 0 disables)")
-
-    args = parser.parse_args()
-    for name in ("retry_initial_delay", "retry_max_delay", "retry_reset_after"):
-        value = getattr(args, name)
-        if not math.isfinite(value) or value <= 0:
-            parser.error(f"--{name.replace('_', '-')} must be finite and positive")
-    if args.retry_max_delay < args.retry_initial_delay:
-        parser.error("--retry-max-delay must be at least --retry-initial-delay")
-    if args.max_retries < 0:
-        parser.error("--max-retries must not be negative")
-    if not 1 <= args.port <= 65535:
-        parser.error("--port must be between 1 and 65535")
-
-    if args.count < 0:
-        parser.error("--count must not be negative")
-
-    return args
+def parse_args(argv=None):
+    parser = SettingsParser(description="Continuously collect UCI Inform messages")
+    parser.add_argument("--gateway", help="SSH host or alias")
+    parser.add_argument("--interface", help="Remote capture interface")
+    parser.add_argument("--mac", help="Modem MAC in colon-separated hex")
+    parser.add_argument("--port", type=int, help="Inform TCP port")
+    parser.add_argument("--user", help="SSH username")
+    parser.add_argument("--key-file", help="Path to the Inform authentication key")
+    # Keep --co and disambiguate --c from --capture-idle-timeout and --config.
+    parser.add_argument("--count", "--co", "--c", type=int,
+                        help="Stop after N accepted records (0 = unlimited)")
+    parser.add_argument("--archive-dir", help="Directory for persistent telemetry archives")
+    parser.add_argument("--no-archive", action="store_true",
+                        help="Decode messages without persistent storage")
+    parser.add_argument("--no-fsync", action="store_true",
+                        help="Skip file and directory fsync, including recovery (writes still flush)")
+    parser.add_argument("--no-reconnect", action="store_true",
+                        help="Exit on the first transport failure")
+    parser.add_argument("--retry-initial-delay", type=decimal_argument,
+                        help="First retry delay in seconds "
+                             f"(default {CollectorSettings.retry_initial_delay:g})")
+    parser.add_argument("--retry-max-delay", type=decimal_argument,
+                        help="Maximum retry delay in seconds "
+                             f"(default {CollectorSettings.retry_max_delay:g})")
+    parser.add_argument("--retry-reset-after", type=decimal_argument,
+                        help="Session seconds required with at least one accepted record "
+                             f"(default {CollectorSettings.retry_reset_after:g})")
+    parser.add_argument("--max-retries", type=int,
+                        help="Total replacement pipelines allowed (0 = unlimited)")
+    parser.add_argument("--capture-idle-timeout", type=decimal_argument,
+                        help="Seconds without a complete nonblank line (0 disables)")
+    parser.add_argument("--accepted-record-timeout", type=decimal_argument,
+                        help="Seconds without accepted telemetry (0 disables)")
+    parser.add_argument("--gap-threshold", type=decimal_argument,
+                        help="Warn above this capture interval in seconds (0 disables)")
+    return parser.settings(argv, resolve_collector_settings)
 
 
 def print_record(record, sequence, interval):
@@ -277,10 +187,10 @@ def run_capture_session(args, key, archive, collector):
     lifecycle(f"Starting capture session {collector.sessions}, session_id={session_id}")
 
     watchdog = CaptureWatchdog(
-        getattr(args, "capture_idle_timeout", 120),
-        getattr(args, "accepted_record_timeout", 300),
+        getattr(args, "capture_idle_timeout", CollectorSettings.capture_idle_timeout),
+        getattr(args, "accepted_record_timeout", CollectorSettings.accepted_record_timeout),
     )
-    gap_threshold = getattr(args, "gap_threshold", Decimal(60))
+    gap_threshold = getattr(args, "gap_threshold", CollectorSettings.gap_threshold)
     with live_capture(
         gateway=args.gateway,
         interface=args.interface,
