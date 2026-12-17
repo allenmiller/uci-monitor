@@ -6,6 +6,8 @@ and operationally validated against the frozen Incident 001 dataset.
 **A5.2.2 — structured event statistics and channel-aware analysis** is
 complete and operationally validated. **A5.2.3 — DOCSIS event log refresh
 cadence, saturation and possible event loss** is complete and operationally validated.
+The [A5.2.4 feasibility assessment](findings/2026-12-16-docsis-event-sequences.md)
+is complete. It adds no production command.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.
@@ -335,6 +337,21 @@ event population. They do not establish causation or quantify missing events.
 The replay reproduced all eight A5.2.2 reports byte-for-byte. All 100 analysis
 tests passed under Agg with UserWarning treated as an error, along with
 291 collector tests.
+
+### A5.2.4 event sequence feasibility
+
+The [frozen sequence investigation](findings/2026-12-16-docsis-event-sequences.md)
+found 83 adjacent failure-to-recovery observations across 16 identities.
+No QAM/FEC channel exhibited both codes. A candidate separation uses the
+two reconstructed event timestamps. First-observation separation uses the
+capture timestamps of the first snapshots containing each event. Two events
+can have different event times yet first appear together, giving a zero
+first-observation separation. The exported log may omit intervening events.
+
+Per-identity counts and sequence statistics may aid diagnosis. Defer a
+reusable reporter until needed. Do not infer episode matches, outage
+durations, recovery rates, MTTR or missing-event counts. More complete
+event telemetry would warrant reassessing pairing.
 
 ## RF interpretation and incident assumptions
 

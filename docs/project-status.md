@@ -110,9 +110,9 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete A5.2.3 DOCSIS log coverage and saturation analysis, operational validation and chart review.
 
-### Pending
+- [x] Complete the A5.2.4 DOCSIS failure/recovery correlation feasibility assessment.
 
-- [ ] Evaluate A5.2.4 feasibility for channel-aware failure and recovery pairing when event observations may be censored.
+### Pending
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
@@ -690,7 +690,7 @@ uncorrectable increments. The physical cause and sustained user impact
 remain unresolved. [Operational validation of UTC archive rollover and historical compression](#remaining-phase-8-checks)
 remains pending, as does Raspberry Pi deployment.
 
-1. **A5.2 — detailed DOCSIS event analysis** is in progress.
+1. **A5.2 — detailed DOCSIS event analysis** is complete through the A5.2.4 assessment.
    - [A5.2.1 structured export](analysis.md#a521-structured-event-export)
      reproduced the RF Finding 001 window counts and preserved the original
      event columns and plots. All 78 analysis tests and 291 collector tests passed.
@@ -710,10 +710,12 @@ remains pending, as does Raspberry Pi deployment.
      These observations suggest possible censoring without proving loss
      or establishing internal capacity. All eight A5.2.2 reports reproduced
      byte-for-byte. All 100 analysis tests and 291 collector tests passed.
-   - **A5.2.4 feasibility assessment** remains open. Evaluate whether
-     failures and recoveries can be paired reliably by channel and profile
-     when the exported log may omit intervening events. Keep DOCSIS IDs
-     separate from UCI slots.
+   - The [A5.2.4 feasibility assessment](findings/2026-12-16-docsis-event-sequences.md)
+     is complete. Per-identity counts and sequence statistics may be useful,
+     but 1,847 of 2,013 transitions repeated the same direction. Defer a
+     reusable reporter until needed. Do not infer episode matches, outage
+     durations, recovery rates, MTTR or missing-event counts. Revisit
+     pairing if more complete event telemetry becomes available.
 2. Investigate RF state classification, generalized regime-dependent analysis
    and frequency-specific errors, including 465 and 801 MHz.
 3. Correlate further incidents with independent latency measurements when

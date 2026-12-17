@@ -335,9 +335,9 @@ is complete and operationally validated against the same frozen dataset.
 [A5.2.2 channel-aware statistics and timeline](docs/analysis.md#a522-structured-statistics-and-timeline)
 and [A5.2.3 DOCSIS log coverage and saturation analysis](docs/analysis.md#a523-exported-log-coverage)
 are complete and operationally validated. All 100 analysis tests and
-291 collector tests passed. The [remaining work](docs/project-status.md#exploratory-analysis-priorities-after-incident-001)
-includes assessing whether incomplete event observations allow reliable
-failure and recovery pairing by channel.
+291 collector tests passed. The [A5.2.4 feasibility assessment](docs/findings/2026-12-16-docsis-event-sequences.md)
+found that observed event sequences support diagnostic counts, but the
+export cannot reliably link failures to recoveries.
 
 [RF Finding 001](docs/findings/2026-12-16-rf-regimes.md) documents a
 reproducible association between upstream power and downstream errors at
