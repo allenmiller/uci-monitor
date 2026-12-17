@@ -332,6 +332,11 @@ for the 19-frequency reference population. All 66 synthetic analysis tests and
 291 collector tests passed. The next analysis phase is **A5.2 — detailed DOCSIS
 event analysis**.
 
+[RF Finding 001](docs/findings/2026-12-16-rf-regimes.md) documents a
+reproducible association between upstream power and downstream errors at
+801 MHz. Its cause and impact on connectivity remain unresolved. See the
+[findings index](docs/findings/README.md) for the evidence conventions.
+
 Install the pinned analysis dependencies in a dedicated environment.
 
 ```bash

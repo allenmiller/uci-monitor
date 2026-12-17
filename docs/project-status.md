@@ -675,9 +675,26 @@ reported latency excursion coinciding with DOCSIS synchronization loss
 and 83,123 new uncorrectable codewords in one comparison across 19 downstream
 frequencies. The physical cause and relationship to latency remain undetermined.
 
-1. **A5.2 — detailed DOCSIS event analysis.** Investigate synchronization and
-   recovery events, rolling-log saturation and possible observation gaps.
-2. Correlate further incidents with independent latency measurements when
+A4.1 is complete, operationally validated and pushed to main
+(`6e1f877` and `b521398`). [RF Finding 001](findings/2026-12-16-rf-regimes.md)
+reproduced a strong association between upstream power and 801 MHz
+uncorrectable increments. The physical cause and sustained user impact
+remain unresolved. [Historical archive compression validation](#remaining-phase-8-checks)
+remains independently pending.
+
+1. **A5.2 — detailed DOCSIS event analysis** is next.
+   - Extract structured CM-STATUS codes, DOCSIS channel IDs and OFDM/OFDMA
+     profile IDs. Preserve unknown codes and fields. Count by code, channel
+     and profile.
+   - Analyze synchronization, failures and recoveries by channel and profile.
+     Keep DOCSIS IDs separate from UCI slots.
+   - Measure event refresh cadence and investigate ring buffer saturation
+     and possible event loss. Retain timestamp reconstruction, ambiguity
+     handling, first observation times and maximum-multiplicity multiset
+     deduplication.
+2. Investigate RF state classification, regime-dependent counter behavior
+   and frequency-specific errors, including 465 and 801 MHz.
+3. Correlate further incidents with independent latency measurements when
    available. The monitoring service remains deferred as described in section 17.
 
 ## 16. Development handoff

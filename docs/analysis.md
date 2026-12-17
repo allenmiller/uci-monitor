@@ -246,3 +246,15 @@ outside the reference set.
 Keep validation reports private and separate from the original evidence
 bundle and its checksum manifest. Multi-file replay and counter wrap
 inference remain outside A4.1.
+
+### RF Finding 001 and next steps
+
+[RF Finding 001](findings/2026-12-16-rf-regimes.md) combines A4.1 per-frequency
+deltas with upstream vector runs, OFDM reporting and captured DOCSIS events.
+Use the individual channel comparisons for 801 MHz because the Incident 001
+reference population ends at 495 MHz. The report includes the private
+reproduction procedure and coverage denominators.
+
+A5.2 will address [detailed DOCSIS event analysis](project-status.md#exploratory-analysis-priorities-after-incident-001).
+The finding's distinct log-line counts are specific to this investigation.
+Retain the existing multiset method for repeated identical events.
