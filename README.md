@@ -285,7 +285,7 @@ When a final gzip exists, the writer sends later arrivals for that UTC date to `
 
 For replay, read one base copy per date and then the supplement, if present. Prefer the verified gzip when the original was retained. See [supplemental archives](docs/project-status.md#supplemental-archives) for conflict handling and timestamp precision.
 
-**Synthetic testing only.** The running pre-upgrade collector does not participate in locking. Live publication still requires a coordinated upgrade and separate authorization.
+**Historical compression validation is pending.** The [Solstice checks](docs/project-status.md#december-17-rollover-and-session-validation) verified historical automatic UTC rollover and normal session identity. Live publication still requires separate authorization.
 
 An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
 
@@ -293,7 +293,7 @@ Older collectors do not honor these advisory locks. Never start a second collect
 
 ### Standalone archive compressor
 
-Use only isolated synthetic fixtures until a coordinated collector upgrade and controlled live validation are authorized. The examples assume an existing private directory named `synthetic-archives` owned by the caller with mode `0700`. The command never creates the directory or repairs its permissions.
+Use only isolated synthetic fixtures until controlled live validation is authorized. The examples assume an existing private directory named `synthetic-archives` owned by the caller with mode `0700`. The command never creates the directory or repairs its permissions.
 
 ```bash
 .venv/bin/python compress_archives.py --help

@@ -62,7 +62,7 @@ The writer receives the proposed sequence before append. It counts as accepted o
 
 Historical and offline records can omit the fields. Readers should leave unknown identity and order unspecified. No backfill is required. For an unterminated final record, recovery validates each supplied identifier and rejects nonpositive, boolean or noninteger sequence values. A malformed suffix is preserved in a private recovery file. Completed historical lines are not rewritten.
 
-All 13 synthetic Phase 9 tests passed as part of the 200-test suite, including simulated pipeline changes, UTC rollover, failure paths, mixed legacy and session records, and unchanged offline decoding. No live session validation was performed.
+All 13 synthetic Phase 9 tests passed as part of the 200-test suite, including simulated pipeline changes, UTC rollover, failure paths, mixed legacy and session records, and unchanged offline decoding. The [December 17 Solstice check](project-status.md#december-17-rollover-and-session-validation) validated normal identity behavior across 219 accepted observations in one session. The previous invocation used legacy records. Identity changes across invocations, multiple sessions in one invocation and identity continuity at rollover remain unverified operationally.
 
 ## Phase 10 reconnection boundaries
 

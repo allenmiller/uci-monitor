@@ -1,8 +1,8 @@
 # UCI Monitor — Project Status
 
-**Validation date** — December 16, 2026 UTC
+**Validation date** — December 17, 2026 UTC
 
-**Phase 8 is partially complete.** Immediate operational validation passed on Solstice. The upgraded collector is running under supervision. Automatic UTC rollover and historical compression validation remain pending.
+**Phase 8 is partially complete.** Historical automatic UTC rollover and normal Phase 9 session identity passed on Solstice. Historical archive compression remains pending.
 
 ## 1. Project objectives
 
@@ -94,7 +94,7 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Upgrade the collector on Solstice and validate archive preservation, live locking and the compressor dry-run.
 
-- [x] Implement Phase 9 live collector and capture session identification with synthetic validation.
+- [x] Verify automatic UTC rollover with the earlier collector and normal Phase 9 identity behavior with the current collector.
 
 - [x] Implement Phase 10 transport reconnection, bounded backoff and orderly shutdown with synthetic tests.
 
@@ -114,7 +114,7 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 ### Pending
 
-- [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
+- [ ] Complete the historical compression and session follow-up checks in section 14.
 
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
@@ -495,7 +495,7 @@ Run tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-All 291 tests passed, including the previous 279. Twelve review regressions covered oversized input with watchdogs disabled, resynchronization, framing counters, shutdown, timestamp rejection in both modes, UTC boundaries and decimal precision. Phase 11 synthetic checks covered controlled monotonic deadlines, processing delays, retry and shutdown precedence, decimal gap boundaries, rollover, supplements and bounded cleanup of stalled local Python children. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. The running Phase 8 collector has not been upgraded or used to validate Phases 9 through 11. Section 14 records the separate Phase 8 live checks on Solstice.
+All 291 tests passed, including the previous 279. Twelve review regressions covered oversized input with watchdogs disabled, resynchronization, framing counters, shutdown, timestamp rejection in both modes, UTC boundaries and decimal precision. Phase 11 synthetic checks covered controlled monotonic deadlines, processing delays, retry and shutdown precedence, decimal gap boundaries, rollover, supplements and bounded cleanup of stalled local Python children. Phase 10 validation used synthetic records, mocked pipelines, controlled monotonic time, local Python subprocesses, pipes and cross-process lock contention. It included compression during backoff and subsequent supplemental routing. Section 14 records live validation of normal Phase 9 identity behavior. Automatic reconnection and watchdog intervention still require operational validation.
 
 ## 13. Persistent telemetry archive
 
@@ -640,7 +640,7 @@ The original collector stopped gracefully. Local process and open-file checks af
 | Bytes | 6,529,202 |
 | SHA-256 | `13f9bdaf63fc66e11ada24b6cc659fa7cbd1ea048278872972a716aed3454ee4` |
 
-The upgraded collector resumed collection at **2026-12-16 05:04:41.504 UTC** and successfully appended new telemetry. An independent SHA-256 check of the first 6,529,202 bytes matched the pre-upgrade digest, confirming byte-for-byte preservation of the original prefix. The table describes that prefix only. The completed daily archive will include later appends.
+The upgraded collector resumed collection at **2026-12-16 05:04:41.504 UTC** and successfully appended new telemetry. An independent SHA-256 check of the first 6,529,202 bytes matched the pre-upgrade digest, confirming byte-for-byte preservation of the original prefix. The table describes that prefix only. The completed daily archive includes later appends.
 
 ### Live concurrency and compressor dry-run
 
@@ -648,9 +648,66 @@ The upgraded collector resumed collection at **2026-12-16 05:04:41.504 UTC** and
 - Open-file inspection confirmed that the collector held descriptors for the active archive, the collector-wide lock and the daily archive lock. Independent nonblocking attempts to acquire each lock raised `LockBusy`.
 - The compressor dry-run examined one date and correctly skipped it as ineligible. It reported zero publications, recoveries, conflicts or failures and no archive modifications. Exit status was `0`.
 
+### December 17 rollover and session validation
+
+The read-only check on Solstice ran from 17:28:07 to 17:29:33 UTC at
+checkout `654c501`. Each read used the size of the opened file as its
+byte limit. Only newline-terminated records counted toward validation.
+The second observation gave these results.
+
+| UTC archive | Bytes | Valid records | Legacy | Identified |
+|---|---:|---:|---:|---:|
+| December 16 | 60,683,842 | 3,448 | 3,448 | 0 |
+| December 17 | 45,248,165 | 2,564 | 2,345 | 219 |
+
+Both files had mode `0600`. Neither contained invalid complete records,
+incorrect UTC dates, timestamp regressions, equal adjacent timestamps
+or incomplete trailing bytes.
+
+**Historical automatic UTC rollover passed.** The last December 16 capture
+at 23:59:55.839921 UTC and the first December 17 capture at 00:00:15.986246
+UTC were 20.146325 seconds apart. TCP stream numbers advanced from 3,076
+to 3,077 and frames from 40,952 to 40,966. Beyond correct date partitioning,
+the prior collector's shutdown totals matched the archive exactly across
+midnight. The 3,077 records after the verified 371-record prefix and the
+first 2,345 December 17 records accounted for all 5,422 records and
+95,507,206 bytes archived by that invocation.
+
+**Expected collection interruption.** The operator stopped collection for
+the commute. The interval from 06:27:09.448610 to 08:08:43.143528 PST on
+December 17 was 6,093.694918 seconds between accepted observations.
+Reported modem uptime rose from 242,459 to 248,553 seconds, an increase
+of 6,094 seconds consistent with no reboot. The interval does not measure
+process downtime or establish an outage, a missing-event count, automatic
+reconnection or watchdog intervention.
+
+**Normal session identity passed.** The resumed collector started at
+08:08:24 PST. Its first 219 accepted observations shared one collector ID
+and one distinct session ID. Both canonical UUIDv4 values matched startup
+diagnostics. Session sequences ran consecutively from 1 through 219.
+The preceding records were legacy observations without identity fields.
+
+**Continued collection passed.** Over 75.07 seconds the December 17 archive
+grew from 45,194,766 to 45,248,165 bytes. Its original prefix matched
+byte-for-byte and three new valid records continued the same session with
+sequences 217–219. The final process inspection showed open descriptors
+for the active archive and both lock files. No locks were requested.
+The completed December 16 archive retained its size and SHA-256 digest
+`88603ba37a24fc701e5f5effa9e47eb2ec1d0052c33e4e71a03a88bf31b41f6f`.
+
+Private evidence, field definitions and offline verification instructions
+are in `data/analysis/rollover.ctSR7OVi/`. The SHA-256 of `SHA256SUMS` is
+`31cf0ca2eae934d2975c169f64ffc6982ef38fc3dee997ec8bc21e3fa71978f5`.
+
+### Session follow-up checks
+
+- [ ] Confirm ID and sequence continuity through UTC rollover on the current version. The validated midnight boundary predates identification.
+- [ ] Verify fresh IDs across two identifier-aware collector invocations.
+- [ ] Verify multiple capture sessions within one invocation.
+- [ ] Validate automatic reconnection and watchdog intervention separately.
+
 ### Remaining Phase 8 checks
 
-- [ ] Verify automatic daily rollover at UTC midnight.
 - [ ] Wait for the December 16 archive to become eligible at **2026-12-18 00:00 UTC** (December 17, 2026 at 4 PM PST), after the default 24-hour grace period.
 - [ ] Compress one eligible historical archive while retaining its original JSONL.
 - [ ] Confirm that collection continues uninterrupted during compression.
@@ -659,7 +716,7 @@ The upgraded collector resumed collection at **2026-12-16 05:04:41.504 UTC** and
 
 ### Operational precautions
 
-The upgraded collector continues collecting telemetry in tmux on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. That running Phase 8 version has no automatic reconnection or stalled-stream watchdog. Sleep or network failures can still interrupt collection.
+The upgraded collector continues collecting telemetry in tmux on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. Healthy collection alone cannot demonstrate automatic recovery.
 
 Do not access secrets, actual captures, decoded telemetry or live archive contents without explicit authorization. Do not modify the gateway or install software on it. Keep sensitive data outside Git; consider moving production data and credentials outside the development workspace. Git ignore rules are not access controls.
 
@@ -670,7 +727,7 @@ Reliable permanent collection on the Raspberry Pi remains the deployment priorit
 **Phase 11 is implemented and tested with synthetic data.** Phase 8 historical compression validation remains independent and pending.
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
-2. Validate Phases 9 through 11 during a separately authorized collector upgrade.
+2. Complete the [session follow-up checks](#session-follow-up-checks) under separate authorization.
 3. Implement Phase 12 TOML configuration and optional retention policies. Default to no automatic deletion.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
@@ -687,7 +744,7 @@ A4.1 is complete, operationally validated and pushed to main
 (`6e1f877` and `b521398`). [RF Finding 001](findings/2026-12-16-rf-regimes.md)
 reproduced a strong association between upstream power and 801 MHz
 uncorrectable increments. The physical cause and sustained user impact
-remain unresolved. [Operational validation of UTC archive rollover and historical compression](#remaining-phase-8-checks)
+remain unresolved. [Historical compression validation](#remaining-phase-8-checks)
 remains pending, as does Raspberry Pi deployment.
 
 1. **A5.2 — detailed DOCSIS event analysis** is complete through the A5.2.4 assessment.
