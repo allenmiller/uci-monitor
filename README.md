@@ -333,9 +333,11 @@ for the 19-frequency reference population.
 [A5.2.1 structured DOCSIS event parsing](docs/analysis.md#a521-structured-event-export)
 is complete and operationally validated against the same frozen dataset.
 [A5.2.2 channel-aware statistics and timeline](docs/analysis.md#a522-structured-statistics-and-timeline)
-is also complete and operationally validated. All 85 analysis tests and
-291 collector tests passed. Next is **A5.2.3 — DOCSIS event log refresh
-cadence, saturation and possible event loss**.
+and [A5.2.3 DOCSIS log coverage and saturation analysis](docs/analysis.md#a523-exported-log-coverage)
+are complete and operationally validated. All 100 analysis tests and
+291 collector tests passed. The [remaining work](docs/project-status.md#exploratory-analysis-priorities-after-incident-001)
+includes assessing whether incomplete event observations allow reliable
+failure and recovery pairing by channel.
 
 [RF Finding 001](docs/findings/2026-12-16-rf-regimes.md) documents a
 reproducible association between upstream power and downstream errors at

@@ -108,9 +108,11 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete A5.2.2 channel-aware DOCSIS event statistics, operational validation and timeline review.
 
+- [x] Complete A5.2.3 DOCSIS log coverage and saturation analysis, operational validation and chart review.
+
 ### Pending
 
-- [ ] A5.2.3 — DOCSIS event log refresh cadence, saturation and possible event loss (next implementation phase).
+- [ ] Evaluate A5.2.4 feasibility for channel-aware failure and recovery pairing when event observations may be censored.
 
 - [ ] Verify automatic UTC rollover and complete the historical compression checks in section 14.
 
@@ -362,7 +364,9 @@ Every Inform message in the original capture contained exactly 20 DOCSIS event l
 
 The log was unchanged across samples 0000–0002, then changed at sample 0003 and remained unchanged through sample 0013.
 
-This suggests that event log refreshes may occur independently of Inform transmission, possibly on a five-minute cadence. This is not yet confirmed.
+The [A5.2.3 frozen replay](analysis.md#a523-exported-log-coverage) supports
+the earlier five-minute hypothesis for observed content changes. The median
+interval was 300.85 seconds. The internal refresh schedule remains unknown.
 
 Comparison of the two distinct event snapshots:
 
@@ -683,8 +687,8 @@ A4.1 is complete, operationally validated and pushed to main
 (`6e1f877` and `b521398`). [RF Finding 001](findings/2026-12-16-rf-regimes.md)
 reproduced a strong association between upstream power and 801 MHz
 uncorrectable increments. The physical cause and sustained user impact
-remain unresolved. [Historical archive compression validation](#remaining-phase-8-checks)
-remains independently pending.
+remain unresolved. [Operational validation of UTC archive rollover and historical compression](#remaining-phase-8-checks)
+remains pending, as does Raspberry Pi deployment.
 
 1. **A5.2 — detailed DOCSIS event analysis** is in progress.
    - [A5.2.1 structured export](analysis.md#a521-structured-event-export)
@@ -698,13 +702,19 @@ remains independently pending.
      reports. All 85 analysis tests and 291 collector tests passed.
      Observations cannot establish capture completeness, outage duration
      or channel frequencies.
-   - Analyze synchronization, failures and recoveries by channel and profile.
-     Keep DOCSIS IDs separate from UCI slots.
    - **A5.2.3 — DOCSIS event log refresh cadence, saturation and possible
-     event loss** is next. Retain timestamp reconstruction, ambiguity
-     handling, first observation times and maximum-multiplicity multiset
-     deduplication.
-2. Investigate RF state classification, regime-dependent counter behavior
+     event loss** is complete and operationally validated. The separate coverage
+     script identified 235 changes across 3,171 valid adjacent comparisons.
+     Three excessive capture gaps broke continuity. Of 166 replacements
+     with no overlap, 164 ended at the assumed 20-entry export limit.
+     These observations suggest possible censoring without proving loss
+     or establishing internal capacity. All eight A5.2.2 reports reproduced
+     byte-for-byte. All 100 analysis tests and 291 collector tests passed.
+   - **A5.2.4 feasibility assessment** remains open. Evaluate whether
+     failures and recoveries can be paired reliably by channel and profile
+     when the exported log may omit intervening events. Keep DOCSIS IDs
+     separate from UCI slots.
+2. Investigate RF state classification, generalized regime-dependent analysis
    and frequency-specific errors, including 465 and 801 MHz.
 3. Correlate further incidents with independent latency measurements when
    available. The monitoring service remains deferred as described in section 17.

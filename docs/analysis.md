@@ -4,8 +4,8 @@
 [A5.2.1 structured event parsing](#a521-structured-event-export) are complete
 and operationally validated against the frozen Incident 001 dataset.
 **A5.2.2 — structured event statistics and channel-aware analysis** is
-complete and operationally validated. The next implementation phase is
-**A5.2.3 — DOCSIS event log refresh cadence, saturation and possible event loss**.
+complete and operationally validated. **A5.2.3 — DOCSIS event log refresh
+cadence, saturation and possible event loss** is complete and operationally validated.
 
 Each script analyzes one uncompressed JSONL archive per invocation. It does not
 discover compressed archives or combine daily and supplemental files.
@@ -212,6 +212,129 @@ including the shift from channel 193 profile failures to code 2 on channel
 Visual review confirmed that the timeline distinguishes channels, codes
 and profiles and shows the transition documented in RF Finding 001.
 Actual event rates remain unknown.
+
+### A5.2.3 exported log coverage
+
+Run the separate coverage command on one authorized, uncompressed JSONL
+file. It requires a new output directory and requests mode 0700. The command
+below shows the defaults for all optional arguments.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python analysis/docsis_log_coverage.py synthetic.jsonl \
+  --output-dir reports/run1/coverage --timezone America/Los_Angeles \
+  --capacity 20 --max-gap-seconds 60
+```
+
+Both passes share one ArchiveSnapshot byte boundary. Keep the source prefix
+intact. The first pass compares exact nonblank lines, including whitespace
+and repeated occurrences, in archive order. The second uses the existing
+deduplicated event extractor for first-observation delays. Neither raw
+messages nor device identifiers are exported. Save console output privately
+for the counts, fractions and duration distributions.
+
+| CSV | Unit and interpretation |
+|---|---|
+| `docsis_log_snapshots.csv` | One zero-based observation with UTC capture time, status, entry, timestamped, malformed and ambiguous counts, event bounds, history span, newest age and capacity flags. |
+| `docsis_log_transitions.csv` | One adjacent pair with IDs, times, interval, endpoint sizes, validity, reasons, uptime and empty-log flags, overlap counts, content and ordering flags, separation and capacity indicators. |
+| `docsis_log_changes.csv` | Valid multiset changes only. Previous and current observations bound the change. Includes window width, elapsed time between observed changes, overlap, current history and uncertainty flags. |
+
+Missing fields and invalid types have unavailable counts. Empty strings
+and whitespace-only logs are available with zero entries. Populated logs
+include malformed lines in content comparisons. The positive integer
+`--capacity` is an assumed exported limit based on observations. It cannot
+establish internal ring-buffer size. The reports distinguish exactly at,
+above and at or above that threshold. Available fractions include empty
+logs. Change fractions use the new endpoint of each valid change.
+
+Invalid pairs retain all applicable reasons. Missing or invalid endpoints,
+clock regression, equal times, a gap strictly above the positive finite
+`--max-gap-seconds` or a decrease between available uptime values reset
+cadence. Blank uptime flags indicate insufficient data. No pair bridges a
+discontinuity. For valid pairs, common uses minimum multiplicity. Common
+plus removed equals the previous size and common plus added equals the new
+size. A changed multiset retaining any lines has partial overlap. Reordering
+alone is recorded separately. An unchanged export cannot rule out a refresh.
+
+Initial content is a baseline. Each subsequent change occurred somewhere
+between the last old observation and first new observation. Cadence uses
+the latter capture times, with no interval for the first change per segment.
+Transitions to or from empty count as changes but cannot trigger the
+possible saturation flag. The flag requires two populated logs, zero overlap
+and a new log at or above capacity. It signals possible censoring. Neither
+this flag nor complete collector coverage establishes how many events
+occurred or whether any were lost.
+
+Event times follow the timezone and provisional fold rules above. A snapshot
+can show bounds reconstructed from only some entries. Check
+`timestamps_usable` before interpreting them. Spans, ages and separations
+in ordinary summaries require all entries to resolve without ambiguity.
+Negative newest ages remain visible and are counted separately. Positive
+separation measures the gap from previous newest to current oldest event.
+The CSVs retain measured positive separations even when a newest event
+postdates its capture. The console counts and excludes such separations
+from the distribution if either endpoint has a negative newest age.
+Blank separation means unavailable or no positive gap. Separation cannot
+be converted to a missing-event count.
+
+Both full-log span summaries require at least the assumed capacity and
+fully resolved, unambiguous timestamps. The **observation-weighted** summary
+counts every qualifying snapshot, including repeated identical contents.
+The **at valid changes** summary counts only qualifying new endpoints of
+valid multiset changes. Initial observations, unchanged repeats, order-only
+changes and the first observation after a discontinuity contribute no
+change sample. A later return to earlier content can count again.
+
+Delay is first capture minus reconstructed event time. The primary
+population excludes initial occurrences, events outside the inclusive
+capture bounds, ambiguous times and negative or nonfinite delays. Exclusion
+counts can overlap. Duration summaries show eligible sample count, minimum,
+median, mean, p90, p95, p99 and maximum in seconds. Empty populations are
+unavailable. Charts with no eligible data are skipped.
+
+- `01_log_refresh_cadence.png` shows change intervals at first observation.
+- `02_log_saturation.png` shows counts, usable spans and common entries at
+  changes. Missing measurements leave gaps, distinct from measured zero.
+- `03_event_observation_delay.png` shows the primary delay distribution.
+
+#### Incident 001 coverage replay
+
+All 3,175 logs were populated and parseable. Of 3,174 adjacent pairs,
+three exceeded 60 seconds. The remaining 3,171 yielded 235 changes and
+233 same-segment intervals. Of these, 230 lasted 270–330 seconds. The
+three roughly 21-second intervals each ended with 20 entries after a
+shorter export of 10, 3 or 12 entries. This supports a roughly five-minute
+pattern in visible changes. The modem's internal schedule remains unknown.
+
+Exactly 3,172/3,175 snapshots and 232/235 changed logs held 20 entries.
+None exceeded 20. Of 166 populated replacements without overlap, 164
+ended at capacity. The other 69 changes retained some entries. No changes
+were order-only. Of 4,184 events, 20 were initial and 28 outside the capture
+period, including all 20 initial events. None had ambiguous or negative delays.
+
+| Seconds | n | Min | Median | Mean | p90 | p95 | p99 | Max |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Change interval | 233 | 21.08 | 300.85 | 296.51 | 311.93 | 313.91 | 317.34 | 320.76 |
+| Full log span, observation-weighted | 3,172 | 67 | 210 | 271.33 | 521 | 755 | 952 | 1,034 |
+| Full log span at valid changes | 232 | 67 | 210 | 269.39 | 517.50 | 740.70 | 939.91 | 1,034 |
+| Positive separation | 166 | 9 | 130.50 | 125.86 | 204 | 212.50 | 226.80 | 233 |
+| First-observation delay | 4,156 | 2.24 | 98.06 | 112.16 | 222.53 | 259.81 | 303.76 | 339.10 |
+
+No snapshot had a negative newest age, so all 166 positive separations
+qualified. The median full-log span was 210 seconds under both weightings.
+
+Visual review of all three charts showed that observed content changes
+remained predominantly about 300 seconds apart throughout the dataset.
+Around the sustained [RF regime transition](findings/2026-12-16-rf-regimes.md)
+near 11:35 UTC, the history represented by the exported log generally
+shortened. Replacements with zero overlap became more frequent later in
+the observation period. Between roughly 13:15 and 15:30 UTC, both the
+represented history and the number of shared entries increased intermittently.
+
+These patterns may be associated with changes in RF conditions and the
+event population. They do not establish causation or quantify missing events.
+The replay reproduced all eight A5.2.2 reports byte-for-byte. All 100 analysis
+tests passed under Agg with UserWarning treated as an error, along with
+291 collector tests.
 
 ## RF interpretation and incident assumptions
 
