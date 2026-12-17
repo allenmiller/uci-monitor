@@ -37,13 +37,14 @@ The intended production environment is a Raspberry Pi running an unattended moni
 - Exclusive writer ownership per archive directory and locks for open UTC dates.
 - Verified gzip preparation, atomic publication and recovery under a daily lock.
 - Standalone compressor with UTC date discovery and a read-only preview.
+- [Standalone TOML configuration loader](docs/configuration.md) and validation (Phase 12.1). Neither CLI reads TOML yet.
 - Automated unit and regression testing.
 - Exploratory DOCSIS event reports, RF statistics and transition plots.
 
 ### Planned capabilities
 
 - Controlled validation of compression on the deployment host.
-- TOML-based configuration.
+- Phase 12.2 integration of TOML settings into the collector and compressor.
 - Raspberry Pi and systemd deployment.
 - Persistent DOCSIS event extraction and deduplication.
 - Event log gap detection.

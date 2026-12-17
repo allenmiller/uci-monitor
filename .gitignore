@@ -11,3 +11,6 @@ decoded/
 
 # Persistent telemetry and databases
 /data/
+
+# Local deployment settings
+/uci-monitor.toml

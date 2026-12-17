@@ -102,6 +102,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [x] Complete [isolated end-to-end collector CLI validation](#isolated-collector-cli-validation) for Phases 9–11.
 
+- [x] Implement and test the standalone [Phase 12.1 TOML loader](configuration.md).
+
 - [x] Complete A5.1 exploratory analysis and A5.1R reliability corrections.
 
 - [x] Complete A4.1 downstream SC-QAM counter analysis and operational validation against the frozen Incident 001 dataset.
@@ -122,7 +124,7 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [ ] Implement persistent event deduplication.
 - [ ] Implement persistent event timestamp normalization.
 - [ ] Implement possible event log gap detection.
-- [ ] Implement TOML configuration.
+- [ ] Integrate explicit TOML selection into both applications in Phase 12.2.
 - [ ] Implement configurable retention policies.
 - [ ] Deploy Raspberry Pi systemd service.
 - [ ] Implement persistent RF metrics processing.
@@ -798,10 +800,23 @@ Reliable permanent collection on the Raspberry Pi remains the deployment priorit
 
 1. Complete the historical compression checks in section 14. Never compress an active file.
 2. Complete the [session follow-up checks](#session-follow-up-checks) under separate authorization.
-3. Implement Phase 12 TOML configuration and optional retention policies. Default to no automatic deletion.
+3. Integrate the standalone TOML loader in Phase 12.2. Review SSH and remote
+   command construction for option-like and shell-sensitive inputs before
+   use. Defer retention to Phase 12.3. Keep automatic deletion disabled.
 4. Deploy on Raspberry Pi with systemd, secure credentials and appropriate service permissions. Verify restart, shutdown, recovery and long-running operation.
 5. Implement archive replay, SQLite DOCSIS/UniFi event storage, timestamp normalization, persistent multiset deduplication and possible event-log gap detection.
 6. Implement RF metrics processing, counter validation, error rates, historical aggregation and visualization.
+
+### Phase 12.1 standalone configuration
+
+The [loader and example](configuration.md) support seven tables and 16 settings.
+All 26 new synthetic configuration tests passed alongside 291 existing collector
+tests and 100 analysis tests. Neither application reads configuration files yet.
+No live deployment validation was performed.
+
+The deployment target is Lagrange, directly connected by Ethernet to the
+UCG-Ultra. The installation has no UPS. Preserve archive synchronization,
+unlimited reconnection by default and explicit authorization for removal.
 
 ### Exploratory analysis priorities after Incident 001
 

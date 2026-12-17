@@ -1,0 +1,32 @@
+# Fictional device. Replace these values before deployment.
+# Paths below are relative to this file. Keep authentication material separate.
+
+[capture]
+gateway = "gateway.example.invalid"
+interface = "eth0"
+mac = "02:00:00:00:00:01"
+port = 8080
+user = "root"
+
+[authentication]
+key_file = "secrets/inform.key"
+
+[archive]
+directory = "data/telemetry"
+
+[reconnect]
+initial_delay_seconds = 5
+max_delay_seconds = 60
+reset_after_seconds = 300
+max_retries = 0
+
+[watchdog]
+capture_idle_seconds = 120
+accepted_record_seconds = 300
+
+[observation]
+gap_threshold_seconds = 60.0
+
+[compression]
+grace_hours = 24
+level = 6
