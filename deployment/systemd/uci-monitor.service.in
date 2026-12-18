@@ -1,0 +1,37 @@
+# Phase 13.1 review template only. Do not install or enable.
+[Unit]
+Description=UCI Monitor telemetry collector
+Wants=network-online.target
+After=network-online.target time-sync.target
+RequiresMountsFor=/var/lib/uci-monitor/telemetry
+# Candidate sustained retry policy. Validate on the target before adoption.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=uci-monitor
+Group=uci-monitor
+UMask=0077
+WorkingDirectory=/opt/uci-monitor/current
+Environment=PATH=/usr/bin:/bin
+# Intentional draft interlock. Replace with reviewed readiness gates before use.
+ExecCondition=/usr/bin/false
+ExecStart=/opt/uci-monitor/current/.venv/bin/python -B -u /opt/uci-monitor/current/collect_inform.py --config /etc/uci-monitor/uci-monitor.toml
+Restart=on-failure
+RestartSec=120s
+RestartPreventExitStatus=2
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=60s
+StandardOutput=journal
+StandardError=journal
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/uci-monitor/telemetry
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,11 @@
 # UCI Monitor — Project Status
 
-**Validation date** — December 17, 2026 UTC
+**Latest reported operational checkpoint** — December 18, 2026 UTC
+
+**Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
+Both service templates remain blocked drafts awaiting Linux validation.
+[Solstice collection stopped intentionally](#solstice-shutdown). Lagrange is
+not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
 
 **Phase 8 historical compression passed on Solstice with the original retained.** Historical automatic UTC rollover and normal Phase 9 session identity also passed.
 
@@ -34,7 +39,7 @@ Primary objectives:
 | UCI management IPv6 | fe80::d221:f9ff:fe00:1460 |
 | Inform protocol | HTTP POST /inform, TCP 8080 |
 | Development host | Solstice, macOS |
-| Production host | Raspberry Pi, deployment pending |
+| Production host | Lagrange, Raspberry Pi, deployment pending |
 | Repository | ~/git/github/allenmiller/uci-monitor |
 | Version control | Git, GitHub |
 | Python environment | .venv |
@@ -164,6 +169,8 @@ uci-monitor/
 │   └── storage.py
 ├── docs/
 │   ├── analysis.md
+│   ├── deployment.md
+│   ├── deployment-validation.md
 │   ├── project-status.md
 │   └── telemetry-notes.md
 ├── tests/
@@ -184,7 +191,7 @@ uci-monitor/
 ├── data/
 │   ├── archive-test/
 │   └── telemetry/
-├── systemd/
+├── deployment/systemd/  (review templates only)
 ├── secrets/
 │   └── uci_authkey
 ├── captures/
@@ -523,7 +530,7 @@ Validation: 14 offline records restored exactly, 246,113 bytes; live collection 
 
 Use `collector_lock(directory)` for exclusive nonblocking collector ownership and `archive_lock(directory, day, blocking=True)` for an exclusive UTC date lock. Pass a `datetime.date` and set `blocking=False` to skip a busy date. Both context managers yield the lock path and close descriptors on exit. Nonblocking contention raises `LockBusy`. Filesystem failures propagate as `OSError`.
 
-Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The upgraded collector on Solstice holds both locks. Section 14 records the independent contention checks.
+Use an existing private local directory with trusted parent directories. Keep `.collector.lock` and `.inform-YYYY-MM-DD.lock` in place permanently. File existence does not indicate ownership. Only cooperating processes honor these advisory locks. The upgraded collector held both locks during validation. Section 14 records the independent contention checks.
 
 `TelemetryArchive` claims the directory on context entry, before capture starts, or on first direct append. Direct callers must call `close()` in a finally block. The blocking date lock covers the compressed-file check, recovery and all writes. Rotation closes the file before releasing the date lock and retains directory ownership throughout. Shutdown releases directory ownership last. A busy directory stops startup with a distinct diagnostic. The collector bypasses both locks with `--no-archive`.
 
@@ -575,7 +582,7 @@ Temporary files use exclusive creation with mode `0600` and names like `.inform-
 
 ### Atomic publication and recovery
 
-**Live publication remains unvalidated.** The Solstice dry-run skipped the ineligible date. Supplemental routing has synthetic validation only. Live archive access requires explicit authorization.
+The [Solstice publication](#historical-compression-validation) passed after the eligibility cutoff. Supplemental routing has synthetic validation only. Live archive access requires explicit authorization.
 
 `compress_archive(directory, day, *, keep_original=True, level=6, grace_hours=24, now=None)` handles one explicit UTC date. Both this operation and `prepare_compression` acquire the writer's nonblocking date lock independently. Each evaluates eligibility inside that lock. Supply an aware datetime for deterministic tests, otherwise the current UTC time is used. The grace period is a finite nonnegative number of hours after midnight ending the archive day. December 15 first qualifies at December 17 00:00 UTC by default. Zero permits yesterday, never today or a future day.
 
@@ -620,7 +627,7 @@ Busy, ineligible and vanished discovered dates are skips. A missing explicitly s
 | Estimated compressed storage/day | 2.49 MB |
 | Estimated compressed storage/year | 0.91 GB |
 
-Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Publication and recovery have synthetic validation only.
+Estimates assume a 22-second interval and extrapolate a five-minute sample; long-term compression may differ. Proposed policy is indefinite retention by default, optional expiration, and gzip compression of completed UTC days. Current-day archives remain uncompressed. Publication passed on Solstice. Interrupted publication recovery has synthetic coverage.
 
 ## 14. Phase 8 operational validation on Solstice
 
@@ -801,9 +808,19 @@ after publication. The active archive grew from 17,805 to 53,414 bytes by
 00:00:59 UTC. These metadata checks showed continued writing without reading
 active records or verifying sequence continuity across rollover.
 
+### Solstice shutdown
+
+The operator intentionally stopped collection for the commute at
+`2026-12-18T00:04:52Z`. The last accepted capture was
+`2026-12-18T00:04:38.691Z`. The operator reported 1,320 records and
+23,462,829 archived bytes in 28,588.3 seconds, with zero decoding failures,
+transport failures, reconnections, watchdog failures or detected capture gaps.
+The subsequent observation gap is intentional. This run did not exercise
+transport recovery. No private archive was reopened for this update.
+
 ### Operational precautions
 
-The upgraded collector continues collecting telemetry in tmux on Solstice. Do not interrupt or restart it without authorization. Do not start a second writer against the same directory. Healthy collection alone cannot demonstrate automatic recovery.
+Collection is intentionally stopped. Recheck process state before any authorized transition. Do not start or restart a collector without authorization. Do not start a second writer against the same directory. Healthy collection alone cannot demonstrate automatic recovery.
 
 Do not access secrets, actual captures, decoded telemetry or live archive contents without explicit authorization. Do not modify the gateway or install software on it. Keep sensitive data outside Git; consider moving production data and credentials outside the development workspace. Git ignore rules are not access controls.
 
@@ -824,6 +841,26 @@ Reliable permanent collection on the Raspberry Pi remains the deployment priorit
 **Medium-priority workstream** — [Secure Storage and Management of Sensitive Project Data](#secure-storage-and-management-of-sensitive-project-data).
 Plan this independently of the numbered milestones. It does not gate Phase 12.2,
 operational validation, collector reliability work or Raspberry Pi deployment.
+
+### Phase 13 — Permanent Collector Deployment
+
+Follow the [deployment architecture](deployment.md) and
+[ordered acceptance gates](deployment-validation.md). Manual installation
+and single-date compression with original retention are the initial policy.
+
+| Phase | Milestone | Status |
+|---|---|---|
+| 13.1 | Specification, operational procedures and blocked service drafts | Specification complete |
+| 13.2 | Clock, mount identity, sustained retry, archive freshness and capacity requirements | Next design gate |
+| 13.3 | Inventory Lagrange and validate native dependencies | Pending access |
+| 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
+| 13.5 | Provisioning and real transport validation | Separate authorization |
+| 13.6 | Single-writer cutover to a new archive and rollback readiness | Pending |
+| 13.7 | Rollover, manual compression and reliability observations | Pending |
+| 13.8 | Review bounded compression scheduling and independent auditing | Deferred |
+
+No timer or retention changes. Phase 12.3 remains independent. Secure storage,
+CEF collection and connectivity monitoring retain their existing priorities.
 
 ### Phase 12.1 standalone configuration
 

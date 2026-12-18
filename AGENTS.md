@@ -92,6 +92,18 @@ Do not run multiple collectors against the same archive directory.
 
 Use isolated synthetic directories for compressor CLI tests, including dry-run previews. Do not target live archives without explicit authorization and coordinated collector deployment.
 
+## Phase 13 deployment constraints
+
+Read `docs/deployment.md` and `docs/deployment-validation.md` before deployment work.
+The systemd templates are blocked review drafts. Do not install, enable or bypass
+their interlocks. Require explicit authorization for provisioning, service changes,
+live tests and cutover. Confirm exclusive capture across hosts independently of
+local locks. Keep Solstice history separate from the new Lagrange archive.
+
+Require trustworthy UTC, correct mounted storage, archive freshness and capacity
+checks before unattended use. Compression is manual, one authorized eligible
+date at a time, retaining originals. No timer or automatic deletion.
+
 ## Current development priorities
 
 1. Safe daily archive compression.

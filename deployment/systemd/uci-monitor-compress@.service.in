@@ -1,0 +1,30 @@
+# Phase 13.1 review template only. Manual UTC YYYY-MM-DD instance, no timer.
+[Unit]
+Description=UCI Monitor verified archive compression for %i UTC
+After=time-sync.target
+RequiresMountsFor=/var/lib/uci-monitor/telemetry
+
+[Service]
+Type=oneshot
+User=uci-monitor
+Group=uci-monitor
+UMask=0077
+WorkingDirectory=/opt/uci-monitor/current
+Environment=PATH=/usr/bin:/bin
+# Intentional draft interlock. Replace with reviewed readiness gates before use.
+ExecCondition=/usr/bin/false
+ExecStart=/opt/uci-monitor/current/.venv/bin/python -B -u /opt/uci-monitor/current/compress_archives.py --config /etc/uci-monitor/uci-monitor.toml --date=%i
+Restart=no
+TimeoutStartSec=15min
+Nice=10
+StandardOutput=journal
+StandardError=journal
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/etc/uci-monitor/credentials /var/lib/uci-monitor/home
+ReadWritePaths=/var/lib/uci-monitor/telemetry

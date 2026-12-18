@@ -1,0 +1,129 @@
+# Phase 13 — Deployment acceptance checklist
+
+Use with the [deployment specification](deployment.md). **All Linux and live
+steps are pending separate authorization.** No service installation, live
+capture or fault injection is authorized by this checklist. Record the release,
+host, versions, UTC window, expected and actual result, pass/fail or unverified
+status and rollback decision for each gate. Keep private logs and identifiers
+out of tracked reports. A failed prerequisite stops progression.
+
+## Before production
+
+### 13.1 — Specification review
+
+- [x] Approve the specification for account, paths, permissions, manual operations
+  and [draft interlocks](deployment.md#startup-and-recovery-policy). Record the
+  intentional Solstice shutdown and retained copies. Linux validation is pending.
+
+### 13.2 — Readiness and health design
+
+- [ ] Specify clock evidence, maximum skew, storage identity and safe behavior
+  during unavailable or changing prerequisites. Plan reactivation after a long
+  outage and suppression of invalid-configuration restart loops.
+- [ ] Define independent freshness and capacity checks, notification ownership
+  and recovery actions. Demonstrate that a running but non-writing service
+  is detectable before granting unattended acceptance.
+- [ ] Select a reviewed release. Reconcile local and distribution revisions.
+  Repeat Solstice synthetic regressions under authorization. Carry forward
+  [outstanding transport checks](project-status.md#session-follow-up-checks)
+  to one authorized host at a time. Do not restart Solstice just for migration.
+
+### 13.3 — Inventory and isolated installation
+
+- [ ] Record Pi model, RAM, architecture, OS, kernel, systemd, Ethernet,
+  Python, SSH, tshark, RTC, time sources, power and thermal status. Identify
+  actual mount, filesystem, capacity and inode reserve. Resolve outstanding
+  policy choices before writing production files.
+- [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
+  through the synthetic stage. Verify native dependency installation and imports.
+  In an isolated validation checkout run the complete collector suite with
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 338).
+  Confirm synthetic executables cannot fall back to real capture commands.
+- [ ] In a separate supported analysis environment run
+  `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`
+  (baseline 100). Record ARM package gaps separately. Analysis remains on Solstice.
+- [ ] Use disposable directories on representative storage to test exclusive
+  cross-process locks, hard links, directory and file fsync, ownership,
+  symlink rejection, no-overwrite publication and low-space handling.
+
+### 13.4 — Linux commissioning with synthetic inputs only
+
+- [ ] Verify the target systemd version recognizes every directive. Run
+  `systemd-analyze verify` against rendered test units with real test paths.
+  Check the draft block skips execution. Use independently approved readiness
+  gates, isolated storage, synthetic key and local stand-ins for all execution
+  tests. Reject unsupported hardening or unexpected writable paths.
+- [ ] Demonstrate delayed clock readiness, wrong or missing volume, read-only
+  storage and return of the correct volume. Require no fallback directory,
+  no incorrectly dated archives and no compression before readiness.
+- [ ] Run the actual CLIs under service constraints. Verify key read access,
+  compressor credential isolation, correct ownership and a rejected second
+  synthetic writer. Verify both watchdogs and EOF reconnect with a stable
+  collector ID, fresh session ID and sequence restarting at 1.
+- [ ] Stop during capture, backoff and lock contention. Require bounded child
+  cleanup and released locks. Simulate unexpected collector death and confirm
+  restart, new IDs and preserved archive prefix. Exercise prolonged failure
+  beyond the proposed retry budget and invalid TOML exit 2 without restart.
+- [ ] Reopen complete synthetic tails missing a newline and truncated tails.
+  Verify newline restoration or exact private preservation before truncation.
+  Test interrupted publication, busy-date skip and late-record routing.
+- [ ] Verify a controlled Pi reboot with synthetic services, including gateway
+  unavailability. Check clock and mount gates, journal limits, capacity and
+  stale-write detection. Verify rollback to a known-good test release.
+
+### 13.5 — Separately authorized transport and provisioning
+
+- [ ] Verify there is no competing capture. Provision the protected production
+  files and independently verified host key. Validate effective SSH destination,
+  identity and host checking. Confirm a mismatch fails closed using a test host.
+- [ ] In a bounded live test verify actual OpenSSH option termination, remote
+  tcpdump arguments, tshark extraction, authenticated decoding and persistent
+  writes. Confirm cleanup including remote capture termination. Test a controlled
+  transport interruption and recovery on one authorized host before relying
+  on unattended recovery. Preserve any real test records separately.
+
+## Cutover and host rollback
+
+### 13.6 — Supervised production start
+
+- [ ] Verify Solstice is still stopped, including automatic restarts, and no
+  other local or remote capture remains. Local archive locks cannot coordinate
+  hosts. Record the previous final capture and the intentional collection gap.
+- [ ] Confirm the release, readiness gates, empty Lagrange archive, private
+  permissions, health checks and fallback operator. Start only the collector
+  under supervision. Verify ten consecutive accepted records, correct UTC
+  routing, valid IDs and sequences, advancing bytes and both locks.
+- [ ] Confirm a graceful stop and restart yield new IDs without changing the
+  previous prefix. Check journal privacy and resource use over the first hour.
+  Approve boot activation only after these checks pass.
+- [ ] If cutover fails, stop and disable the Lagrange service, verify no residual
+  capture or reactivation, and preserve its files. An unreachable host requires
+  independent confirmation or isolation before authorized Solstice restart.
+  Verify renewed appends and record the handoff interval.
+- [ ] Keep Solstice history separate. For later authorized consolidation copy
+  completed inactive files only, inventory hashes and verify destinations.
+  Retain source provenance and overlapping UTC dates by host. Count matching
+  JSONL/gzip pairs once and include each supplement once. Do not migrate locks,
+  overwrite files or rewrite original timestamps.
+
+## Subsequent reliability validation
+
+### 13.7 — Live observation and recovery
+
+- [ ] Observe the first UTC rollover. Verify date partitioning, previous file
+  stability and identity/sequence continuity if the session spans midnight.
+  Review freshness, rejections, resource trends and free capacity at 24 hours,
+  72 hours and seven days.
+- [ ] On the first eligible completed day, follow the [manual compression checks](deployment.md#manual-compression-and-future-scheduling).
+  Require retained originals, independently matching data and continued writes.
+- [ ] Under individual approvals test production restart, Pi reboot, transport
+  loss, gateway reboot and delayed network return. Check successful records,
+  session boundaries and absence of orphaned pipelines after recovery.
+- [ ] Use disposable media and synthetic data for power interruption, full disk
+  and corruption exercises. Never fault the sole production archive.
+
+### 13.8 — Scheduling design review only
+
+- [ ] Review bounded pending-date selection and independent integrity auditing
+  against measured Pi workload and interrupted publication cases. No timer
+  activation or automatic deletion is part of this plan.

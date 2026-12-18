@@ -18,7 +18,10 @@ No additional software is required on the UniFi gateway.
 
 Continuous telemetry collection, authenticated Inform decoding and persistent local archiving are implemented and validated.
 
-The intended production environment is a Raspberry Pi running an unattended monitoring service.
+[Phase 13 — Permanent Collector Deployment](docs/deployment.md) targets
+Lagrange, a Raspberry Pi wired to the gateway. The service templates are
+blocked drafts. See the [acceptance checklist](docs/deployment-validation.md).
+Solstice collection was intentionally stopped on December 18 UTC.
 
 ### Implemented capabilities
 
@@ -210,8 +213,9 @@ The collector reconnects automatically after unexpected capture EOF. The count l
 **Phases 9–11 passed [isolated end-to-end CLI validation](docs/project-status.md#isolated-collector-cli-validation).**
 Nine cases in five scenario groups exercised 18 capture sessions and archived
 28 synthetic records. Local stand-ins supplied capture input. Real SSH
-recovery, gateway communication, tshark packet processing, live rollover
-on the current version and Raspberry Pi operation remain separate checks.
+recovery, gateway communication, tshark packet processing, live session
+sequence continuity across UTC rollover and Raspberry Pi operation remain
+separate checks.
 
 For a limited collection test:
 
@@ -304,7 +308,9 @@ When a final gzip exists, the writer sends later arrivals for that UTC date to `
 
 For replay, read one base copy per date and then the supplement, if present. Prefer the verified gzip when the original was retained. See [supplemental archives](docs/project-status.md#supplemental-archives) for conflict handling and timestamp precision.
 
-**Historical compression validation is pending.** The [Solstice checks](docs/project-status.md#december-17-rollover-and-session-validation) verified historical automatic UTC rollover and normal session identity. Live publication still requires separate authorization.
+[Historical compression passed on Solstice](docs/project-status.md#historical-compression-validation).
+The original and verified gzip were retained. Lagrange validation is pending.
+Further live archive operations require separate authorization.
 
 An archiving collector claims the directory before starting capture. A competing writer exits with an error. The writer holds a separate lock on the open daily file until it closes. Leave the hidden lock files in place. The `--no-archive` option skips archive setup and locking.
 
@@ -409,6 +415,7 @@ uci-monitor/
 ├── decode_inform.py
 ├── collect_inform.py
 ├── compress_archives.py
+├── deployment/systemd/  (review templates only)
 ├── uci_monitor/
 │   ├── __init__.py
 │   ├── decoder.py
@@ -433,6 +440,8 @@ uci-monitor/
 │   └── test_writer_locking.py
 └── docs/
     ├── analysis.md
+    ├── deployment.md
+    ├── deployment-validation.md
     ├── project-status.md
     └── telemetry-notes.md
 ```
