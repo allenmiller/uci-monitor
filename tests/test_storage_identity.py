@@ -20,7 +20,8 @@ OTHER = "11111111-2222-3333-4444-555555555555"
 ROOT = "10 1 8:1 / / rw shared:1 - ext4 /dev/PRIVATE rw\n"
 DATA = "20 10 8:2 / /example/data rw - ext4 /dev/fixture rw\n"
 PARENT = "15 10 8:3 / /example rw - ext4 /dev/parent rw\n"
-POLICY = DeploymentPolicy(ARCHIVE, ARCHIVE, "ext4", UUID)
+POLICY = DeploymentPolicy(ARCHIVE, ARCHIVE, "ext4", UUID,
+                          minimum_available_bytes=536870912, minimum_available_inodes=1024)
 ROOT_POLICY = replace(POLICY, mountpoint=Path("/"))
 EVIDENCE = StorageIdentityEvidence(Acquisition.COMPLETE, ARCHIVE, ROOT + DATA, 20,
                                    UUIDEvidence((8, 2), UUID.upper()))

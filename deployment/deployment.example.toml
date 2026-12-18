@@ -4,3 +4,5 @@ archive_directory = "/example/monitor/telemetry"
 mountpoint = "/example/monitor/telemetry"
 filesystem_type = "ext4"
 filesystem_uuid = "12345678-1234-4234-8234-123456789abc"
+minimum_available_bytes = 536870912
+minimum_available_inodes = 1024

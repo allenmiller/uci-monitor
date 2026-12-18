@@ -50,8 +50,14 @@ out of tracked reports. A failed prerequisite stops progression.
 - [ ] Verify actual service identities, supplementary groups, restrictions,
   traversal and archive access in each native service context. Confirm
   unsafe paths block and temporary storage absence allows reevaluation.
-- [ ] Review free space and inodes (13.2.2c), then integrated storage checks
-  (13.2.2d).
+- [x] Exercise [13.2.2c capacity readiness](deployment.md#capacity-evidence)
+  with synthetic measurements for both layouts, reserved blocks, exact
+  thresholds, simultaneous shortages, conflicting associations and recovery.
+- [ ] Review integrated storage checks (13.2.2d).
+- [ ] Validate native available counters, quota limitations and policy margins
+  under both services. Verify measurements belong to the approved mount.
+- [ ] In 13.2.4 evaluate warning lead times above the startup floor, including
+  the risk of restart inhibition before a warning based on exhaustion.
 - [ ] Under separate authorization validate native Linux evidence in each
   service namespace (13.2.2e). Verify actual path mount ID, UUID association,
   missing and replaced devices and detection of changing evidence.
@@ -83,7 +89,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 459).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 499).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

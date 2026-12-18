@@ -218,8 +218,9 @@ The [configuration checks](../uci_monitor/deployment.py) validate policy
 and application settings independently of any host observations. Provision a separate root-managed policy at
 `/etc/uci-monitor/deployment.toml` (proposed root:uci-monitor, 0640).
 The [fictional example](../deployment/deployment.example.toml) contains the
-entire schema. Phase 13.2.2a replaces the one-field deployment example.
-All four strings under `[storage]` are required. Missing or unknown fields
+entire schema. Both roles require all four strings and both positive integer
+thresholds under `[storage]`. Older policies must add both thresholds explicitly.
+Missing or unknown fields
 and unknown sections fail validation. Application TOML remains unchanged.
 
 | Field | Requirement |
@@ -228,6 +229,8 @@ and unknown sections fail validation. Application TOML remains unchanged.
 | `mountpoint` | `/` for explicitly root-backed storage or exactly `archive_directory` for a dedicated mount |
 | `filesystem_type` | Initially only `ext4`, for either layout |
 | `filesystem_uuid` | Nonzero UUID with ASCII hexadecimal groups of 8-4-4-4-12 digits separated by hyphens. Case is normalized to lowercase. |
+| `minimum_available_bytes` | Minimum unprivileged available bytes, example 536870912 (512 MiB) |
+| `minimum_available_inodes` | Minimum unprivileged available inodes, example 1024 |
 
 Use the filesystem UUID of the approved volume. Partition identifiers, device
 paths, arbitrary labels and other UUID encodings are unsupported. Switching
@@ -419,6 +422,60 @@ parent filesystem without submounts or mount propagation. Confirm the view
 exposes the underlying device without unmounting active storage. Prior evidence
 can become stale. No such inspection is implemented here.
 
+### Capacity evidence
+
+Phase 13.2.2c adds [capacity evaluation](../uci_monitor/storage_capacity.py).
+`evaluate_storage_capacity(policy, storage, evidence)` returns a report for
+the common collector and compressor floor. It calls the identity evaluator
+first and returns any non-ready identity report unchanged. A missing SSD
+therefore preserves automatic retry even when root storage has ample space.
+No capacity result authorizes startup.
+
+Supply immutable `CapacityEvidence` for the same archive path, effective
+mount ID and device major/minor as the verified storage observation. A
+future provider must establish one mount namespace and acquisition window,
+ideally using the verified archive descriptor with `fstatvfs`. Mount IDs can
+be reused. Set `consistent=False` for detected replacement or a transiently
+incoherent sample. Discard that sample and acquire fresh evidence. Ordinary
+changes between separate complete samples are expected.
+
+In `CapacityMeasurement`, multiply total, free and available block counts
+(`f_blocks`, `f_bfree`, `f_bavail`) by `f_frsize` using integer arithmetic.
+Do not substitute `f_bsize`. Use `f_files`, `f_ffree` and `f_favail` for inodes.
+Linux currently reports equal free and available inode counts. Preserve
+both fields. Compare only available values so reserved blocks cannot satisfy
+the floor. Quotas, concurrent allocations, access restrictions and metadata
+needs can still prevent writes. A sample reserves no capacity.
+
+Construction rejects incorrect types (including boolean counters) and
+malformed association fields with sanitized `ValueError`. A future provider
+must map those construction failures to `CAPACITY_EVIDENCE_INVALID` without
+logging inputs. Report missing observations as unavailable instead of filling
+in zeroes. The evaluator validates numeric ranges only after association.
+For ext4 require a positive fragment size and positive totals, with
+`0 <= available <= free <= total` independently for blocks and inodes.
+
+| Observation | Reason | Readiness / retry |
+|---|---|---|
+| Incomplete or unavailable acquisition, missing measurement or association | `EVIDENCE_UNAVAILABLE` | UNKNOWN / AUTOMATIC |
+| Transient inconsistency or conflicting path, mount ID or device | `EVIDENCE_INCONSISTENT` | UNKNOWN / AUTOMATIC |
+| Malformed or impossible counters in an associated sample | `CAPACITY_EVIDENCE_INVALID` | UNKNOWN / OPERATOR |
+| Available bytes below minimum | `CAPACITY_BYTES_LOW` | BLOCKED / AUTOMATIC |
+| Available inodes below minimum | `CAPACITY_INODES_LOW` | BLOCKED / AUTOMATIC |
+| Both available values at or above minimum | `CAPACITY_VALID` | READY / NONE |
+
+Report both shortages independently, including zero availability. Recheck
+after conditions change without automatic cleanup. The example inode floor
+allows margin for locks, rollover, supplemental archives, recovery files and
+compression scratch files. Review both example values during commissioning.
+
+The shared floor cannot establish working space for a specific compression
+operation. Future admission must protect collector headroom and account for
+conservative temporary output, allocation and metadata costs. Publication
+hard-links the temporary gzip, so both names share its blocks. The observed
+44.97:1 ratio is no guarantee. With originals retained, compression consumes
+additional space and cannot provide emergency capacity recovery.
+
 ### Contracts for later review
 
 - Persistent administrative inhibition must survive reboot and power loss.
@@ -513,7 +570,14 @@ Revisit the [capacity estimate](#telemetry-storage) as journal, scratch and
 supplemental archive usage changes. Compression adds disk
 usage while originals are retained. Measure actual trends, CPU, memory, storage
 latency and temperature. Trial a 20% free-space warning plus projected days
-remaining and a critical reserve for continued writes. Defer compression when
+remaining and a critical reserve for continued writes. Phase 13.2.4 must
+forecast time to the configured startup floor using headroom above it.
+At about 70.5 MB/day combined growth, 512 MiB represents about 7.6 days.
+A seven-day critical warning based solely on time to exhaustion could arrive
+after a restart is already blocked. Evaluate the proposed 30-day warning
+and seven-day critical lead times against the floor, alongside percentage
+and inode warnings. No runtime thresholds are enforced here.
+Defer compression when
 headroom is inadequate. Escalate rather than deleting. Thresholds and UPS selection
 remain provisional. Without a UPS, fsync reduces risk but
 cannot guarantee controller or media survival.

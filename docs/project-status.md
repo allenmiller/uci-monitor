@@ -8,6 +8,8 @@ Phase 13.2.2a storage identity evaluation is complete. Synthetic validation
 passed. Native Linux acceptance remains pending.
 Phase 13.2.2b directory safety evaluation is complete. Synthetic validation
 passed. Native Linux acceptance remains pending.
+Phase 13.2.2c capacity evaluation is complete. Synthetic validation passed.
+Native Linux acceptance remains pending.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -916,8 +918,9 @@ and single-date compression with original retention are the initial policy.
 | 13.2.1 | [Deployment policy and readiness results](deployment.md#deployment-policy-and-configuration-checks) | Complete, synthetic validation passed |
 | 13.2.2a | [Storage policy and identity evaluation](deployment.md#storage-identity-evidence) | Complete, synthetic validation passed, native Linux acceptance pending |
 | 13.2.2b | [Directory ownership, permissions and symlink protection](deployment.md#directory-safety-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
-| 13.2.2c | Free space, inode availability and capacity readiness | Next planned increment |
-| 13.2.2d–e | Integration and native Linux validation | Separate review gates pending |
+| 13.2.2c | [Free space, inode availability and capacity readiness](deployment.md#capacity-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
+| 13.2.2d | Integrated storage readiness evaluation | Next planned increment |
+| 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
 | 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
@@ -953,6 +956,13 @@ eligibility during temporary SSD absence. All **559 synthetic tests** passed
 (459 collector, configuration and deployment tests including 53 new tests,
 plus 100 analysis tests). Native evidence acquisition, commissioning and
 integrated startup checks remain pending.
+
+Phase 13.2.2c requires explicit available byte and inode thresholds in the
+deployment policy. All **599 synthetic tests** passed (499 collector,
+configuration and deployment tests including 40 new tests, plus 100 analysis
+tests with UserWarning treated as an error). Native acquisition and
+operation-specific compression admission remain pending. Phase 13.2.4
+must consider time to the startup floor when assessing capacity health.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

@@ -47,6 +47,10 @@ class Reason(Enum):
     FINITE_RETRY_BUDGET = "finite_retry_budget"
     CAPTURE_IDLE_DISABLED = "capture_idle_disabled"
     ACCEPTED_RECORD_DISABLED = "accepted_record_disabled"
+    CAPACITY_VALID = "capacity_valid"
+    CAPACITY_BYTES_LOW = "capacity_bytes_low"
+    CAPACITY_INODES_LOW = "capacity_inodes_low"
+    CAPACITY_EVIDENCE_INVALID = "capacity_evidence_invalid"
     DIRECTORY_SAFETY_VALID = "directory_safety_valid"
     SERVICE_IDENTITY_INVALID = "service_identity_invalid"
     SERVICE_IDENTITY_MISMATCH = "service_identity_mismatch"
@@ -93,16 +97,18 @@ class Check:
                 and isinstance(self.retry, Retry)):
             raise TypeError("Expected deployment result codes")
         if self.reason in (Reason.CONFIG_VALID, Reason.POLICY_VALID,
-                           Reason.STORAGE_IDENTITY_VALID, Reason.DIRECTORY_SAFETY_VALID):
+                           Reason.STORAGE_IDENTITY_VALID, Reason.DIRECTORY_SAFETY_VALID,
+                           Reason.CAPACITY_VALID):
             valid = self.readiness is Readiness.READY and self.retry is Retry.NONE
         elif self.reason in (Reason.MOUNT_ABSENT, Reason.ACCESS_DENIED,
-                             Reason.TEMPORARY_RESTRICTION):
+                             Reason.TEMPORARY_RESTRICTION, Reason.CAPACITY_BYTES_LOW,
+                             Reason.CAPACITY_INODES_LOW):
             valid = self.readiness is Readiness.BLOCKED and self.retry is Retry.AUTOMATIC
         elif self.reason in (Reason.MOUNT_AMBIGUOUS, Reason.EVIDENCE_INCONSISTENT,
                              Reason.UUID_UNAVAILABLE, Reason.ACCESS_UNAVAILABLE):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.AUTOMATIC
         elif self.reason in (Reason.MOUNTINFO_INVALID, Reason.UUID_INVALID,
-                             Reason.DIRECTORY_EVIDENCE_INVALID):
+                             Reason.DIRECTORY_EVIDENCE_INVALID, Reason.CAPACITY_EVIDENCE_INVALID):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.OPERATOR
         elif self.reason in (Reason.PREREQUISITE_UNAVAILABLE, Reason.EVIDENCE_UNAVAILABLE):
             valid = self.readiness is not Readiness.READY and self.retry is not Retry.NONE
@@ -177,6 +183,8 @@ class DeploymentPolicy:
     mountpoint: Path
     filesystem_type: str
     filesystem_uuid: str
+    minimum_available_bytes: int
+    minimum_available_inodes: int
 
     def __post_init__(self):
         if not isinstance(self.archive_directory, Path) or not _absolute(
@@ -185,6 +193,9 @@ class DeploymentPolicy:
             raise ConfigurationError("Invalid deployment archive directory")
         if self.mountpoint not in (Path("/"), self.archive_directory):
             raise ConfigurationError("Expected root or the exact archive mountpoint")
+        for minimum in (self.minimum_available_bytes, self.minimum_available_inodes):
+            if type(minimum) is not int or minimum <= 0:
+                raise ConfigurationError("Expected positive integer capacity thresholds")
         if self.filesystem_type != "ext4":
             raise ConfigurationError("Unsupported deployment filesystem type")
         object.__setattr__(self, "filesystem_uuid", filesystem_uuid(self.filesystem_uuid))
@@ -202,13 +213,17 @@ def load_policy(path: Path) -> DeploymentPolicy:
     storage = document.get("storage")
     if set(document) != {"storage"} or not isinstance(storage, dict):
         raise ConfigurationError("Expected only the storage table")
-    if set(storage) != {"archive_directory", "mountpoint", "filesystem_type", "filesystem_uuid"}:
+    if set(storage) != {
+        "archive_directory", "mountpoint", "filesystem_type", "filesystem_uuid",
+        "minimum_available_bytes", "minimum_available_inodes",
+    }:
         raise ConfigurationError("Invalid deployment storage fields")
     mount = storage["mountpoint"]
     if not _absolute(storage["archive_directory"]) or (mount != "/" and not _absolute(mount)):
         raise ConfigurationError("Invalid deployment storage paths")
     return DeploymentPolicy(Path(storage["archive_directory"]), Path(mount),
-                            storage["filesystem_type"], storage["filesystem_uuid"])
+                            storage["filesystem_type"], storage["filesystem_uuid"],
+                            storage["minimum_available_bytes"], storage["minimum_available_inodes"])
 
 
 _SITE_FIELDS = {

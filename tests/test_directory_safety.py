@@ -17,7 +17,8 @@ from uci_monitor.storage_identity import Acquisition, StorageIdentityEvidence, U
 
 ARCHIVE = Path("/PRIVATE/telemetry")
 UUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-POLICY = DeploymentPolicy(ARCHIVE, ARCHIVE, "ext4", UUID)
+POLICY = DeploymentPolicy(ARCHIVE, ARCHIVE, "ext4", UUID,
+                          minimum_available_bytes=536870912, minimum_available_inodes=1024)
 SERVICE = ServiceIdentity(1234, 1235, (1236, 1237))
 ROOT = "10 1 8:1 / / rw - ext4 /dev/fixture rw\n"
 TABLE = ROOT + "20 10 8:2 / /PRIVATE/telemetry rw - ext4 /dev/fake rw\n"

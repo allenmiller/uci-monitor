@@ -25,6 +25,8 @@ archive_directory = "{ARCHIVE}"
 mountpoint = "{ARCHIVE}"
 filesystem_type = "ext4"
 filesystem_uuid = "{UUID}"
+minimum_available_bytes = 536870912
+minimum_available_inodes = 1024
 """
 SITE = {
     "capture.gateway": "PRIVATE.example.invalid",
@@ -90,6 +92,21 @@ class DeploymentTests(unittest.TestCase):
             if "=" in line:
                 key = line.split()[0]
                 self.reject_policy(POLICY.replace(line, ""), POLICY.replace(line, f"{key}=true"))
+
+    def test_capacity_thresholds_are_positive_integers(self):
+        for original in ("536870912", "1024"):
+            self.reject_policy(*(POLICY.replace(original, v)
+                                 for v in ("0", "-1", "true", "1.0", '"PRIVATE"', "[]")))
+
+    def test_capacity_thresholds_explicit_for_both_roles(self):
+        self.policy.write_text(POLICY.replace("536870912", "1").replace("1024", "7"))
+        policy = load_policy(self.policy)
+        self.assertEqual((policy.minimum_available_bytes, policy.minimum_available_inodes), (1, 7))
+        for line in POLICY.splitlines():
+            if line.startswith("minimum_"):
+                self.policy.write_text(POLICY.replace(line, ""))
+                for role in Role:
+                    self.blocked(self.check(role), Reason.POLICY_INVALID)
 
     def test_storage_mountpoint_constraints(self):
         for path in ("relative", "//", "/example", ARCHIVE + "/", ARCHIVE + "/.",
