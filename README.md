@@ -21,7 +21,8 @@ Continuous telemetry collection, authenticated Inform decoding and persistent lo
 [Phase 13 — Permanent Collector Deployment](docs/deployment.md) targets
 Lagrange, a Raspberry Pi wired to the gateway. The service templates are
 blocked drafts. See the [acceptance checklist](docs/deployment-validation.md).
-Solstice collection was intentionally stopped on December 18 UTC.
+Solstice collection [resumed after a planned stop](docs/project-status.md#solstice-restart)
+on December 18 UTC.
 
 ### Implemented capabilities
 

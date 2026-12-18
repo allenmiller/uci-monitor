@@ -7,6 +7,57 @@ Solstice remains the development, analysis and fallback host. Use the
 [acceptance checklist](deployment-validation.md) to decide when to proceed.
 This document grants no access to either host, the gateway or private files.
 
+## Initial Lagrange inventory
+
+The operator performed a read-only inventory on December 17, 2026. This
+portion of Phase 13.3 was brought forward to inform readiness design.
+The observations below describe the host at inspection time. Production
+service behavior remains unvalidated.
+
+| Area | Observations |
+|---|---|
+| Hardware | Raspberry Pi 4 Model B Rev 1.5, AArch64, four Cortex-A72 cores, maximum 1.8 GHz |
+| Memory | 4 GB nominal, 3.7 GiB visible, approximately 3.3 GiB available |
+| Operating conditions | About three days of uptime, negligible load, 31.1 °C, `vcgencmd get_throttled` returned `0x0` |
+| Platform | Debian GNU/Linux 13.8 (Trixie), kernel `6.18.65+rpt-rpi-v8`, systemd 257.13 |
+| Runtime | Python 3.13.5, OpenSSH 10.0p2, local tcpdump installed. No tshark found in PATH. Virtual environment support and native `cryptography` installation remain unverified. |
+| Storage | Approximately 32 GB SD/MMC boot media. The 29.3 GiB ext4 root partition was mounted `rw,noatime` with about 20.1 GiB available, 1.73 million free inodes and 9% inode utilization. No dedicated telemetry device was attached. |
+| Power | Intermittently unreliable household power, no UPS installed |
+
+**Routing.** Active `eth0` connects directly to the UCG-Ultra. Active
+`wlan0` provides management access. Both use DHCP on separate IPv4 subnets.
+Default route metrics were 100 for Ethernet and 600 for Wi-Fi. The kernel
+selected Ethernet for the intended gateway IPv4 destination. No custom
+policy routing was observed. Ethernet had IPv6 ULA and link-local connectivity
+with no IPv6 default route observed. The operator verified ordinary SSH
+from Lagrange to the gateway. Service-account authentication and the actual
+capture pipeline remain untested.
+
+**Time.** No hardware RTC was detected. The system reported synchronization
+and active NTP using an external Debian pool source at stratum 2. The poll
+interval was 34 minutes 8 seconds, offset +777 microseconds, jitter 1.180 ms
+and frequency correction −10.200 ppm. This sample establishes neither a
+clock accuracy guarantee nor a holdover bound.
+
+### Design implications for review
+
+- **Phase 13.2.2.** Support explicit identification of either root-backed
+  storage or a dedicated mount. A missing dedicated device must block
+  startup without falling back to root. Current free space appears adequate
+  for isolated tests. At 69 MB/day raw and the [observed 44.97:1 ratio](project-status.md#historical-compression-validation),
+  retaining originals and gzip copies needs about 26 GB/year before overhead.
+  That exceeds the available space. Evaluate write endurance and a dedicated
+  USB 3 SSD before permanent deployment.
+- **Phase 13.2.3.** Distinguish synchronized operation, bounded holdover,
+  cold boot without trusted time and clock discontinuities. Allow for the
+  observed 34-minute 8-second polling interval when evaluating freshness.
+  Evaluate a battery-backed RTC for cold starts during simultaneous power
+  and WAN outages.
+- **Resilience.** Evaluate UPS protection for the UCI, UCG and Lagrange
+  together. Verify that wired collection can continue independently of
+  Wi-Fi, WAN service, Solstice and VPN connectivity. Route metrics alone
+  do not demonstrate automatic Wi-Fi failover.
+
 ## Boundaries and layout
 
 One unprivileged system account and private primary group, both named
@@ -41,8 +92,8 @@ separate security principal. Protect the whole account and restrict journal acce
 
 ## Manual installation and provisioning
 
-These are future steps after authorization. Inventory determines the OS,
-architecture, storage, power supply, package sources and supported unit directives.
+These are future steps after authorization. Recheck the inventory and confirm
+storage, power supply, package sources and supported unit directives before installation.
 
 1. Select a reviewed commit available to the installer. Record revision and
    package provenance. Transfer only release files, excluding local data,
@@ -129,7 +180,7 @@ No process exit mapping or permission to start follows from this report.
 - Distinguish trusted time, bounded holdover, unavailable evidence and
   significant discontinuities. Inhibit compression whenever eligibility
   is uncertain. Clock sources, uncertainty bounds, storage identity and
-  collector response to major clock steps await inventory and review.
+  collector response to major clock steps await further measurements and review.
 - Separate observed archive activity, confirmed successful acceptance
   and inferred health. Creation or modification time alone cannot prove
   acceptance. Freshness and capacity require independent assessment.
@@ -147,7 +198,7 @@ services. Phase 13.1 supplies no preflight executable.
 - **Clock.** Network and time targets express ordering. Require a measured
   bound on UTC error from a trusted local time source or battery-backed RTC
   with known drift and recent calibration. Verify source health, age and offset
-  at boot and after large time steps. Agree on tolerances after inventory.
+  at boot and after large time steps. Agree on tolerances after measuring clock behavior.
   A plausible saved timestamp alone cannot establish elapsed outage time.
   When uncertain, hold both services and surface the reason. Recheck locally
   without requiring public Internet access. Clock errors can misdate records

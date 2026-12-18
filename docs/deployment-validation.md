@@ -1,7 +1,7 @@
 # Phase 13 — Deployment acceptance checklist
 
-Use with the [deployment specification](deployment.md). **All Linux and live
-steps are pending separate authorization.** No service installation, live
+Use with the [deployment specification](deployment.md). **Remaining Linux and live
+steps require separate authorization.** No service installation, live
 capture or fault injection is authorized by this checklist. Record the release,
 host, versions, UTC window, expected and actual result, pass/fail or unverified
 status and rollback decision for each gate. Keep private logs and identifiers
@@ -14,6 +14,14 @@ out of tracked reports. A failed prerequisite stops progression.
 - [x] Approve the specification for account, paths, permissions, manual operations
   and [draft interlocks](deployment.md#startup-and-recovery-policy). Record the
   intentional Solstice shutdown and retained copies. Linux validation is pending.
+
+### Solstice restart baseline
+
+- [x] Verify [planned restart on December 18](project-status.md#solstice-restart).
+  Confirm prior records through sequence 1,320, new collector and session IDs,
+  sequence reset to 1 and continued append activity. Prefix verification
+  covers only the post-restart observation window. Repeat independently on
+  Lagrange during cutover.
 
 ### 13.2 — Readiness and health design
 
@@ -36,10 +44,18 @@ out of tracked reports. A failed prerequisite stops progression.
 
 ### 13.3 — Inventory and isolated installation
 
-- [ ] Record Pi model, RAM, architecture, OS, kernel, systemd, Ethernet,
-  Python, SSH, tshark, RTC, time sources, power and thermal status. Identify
-  actual mount, filesystem, capacity and inode reserve. Resolve outstanding
-  policy choices before writing production files.
+**Partial completion.** The [December 17 read-only inventory](deployment.md#initial-lagrange-inventory)
+was brought forward to inform Phase 13.2.
+
+- [x] Record hardware, memory, OS, kernel, systemd, Python, OpenSSH and
+  capture utility availability. No tshark was found in PATH.
+- [x] Inspect interface roles, routing and gateway path selection. Record
+  operator confirmation of ordinary SSH separately from service access.
+- [x] Record root storage, mount options, capacity, inode reserve, thermal
+  and power observations, RTC detection and current synchronization data.
+- [ ] Confirm venv support, provision tshark under authorization and verify
+  its availability in the proposed service environment. Resolve storage,
+  clock and power choices before writing production files.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
@@ -92,7 +108,8 @@ out of tracked reports. A failed prerequisite stops progression.
 
 ### 13.6 — Supervised production start
 
-- [ ] Verify Solstice is still stopped, including automatic restarts, and no
+- [ ] Arrange an authorized Solstice shutdown before cutover. Verify that
+  collection remains stopped, automatic restarts are inhibited and no
   other local or remote capture remains. Local archive locks cannot coordinate
   hosts. Record the previous final capture and the intentional collection gap.
 - [ ] Confirm the release, readiness gates, empty Lagrange archive, private
@@ -122,6 +139,8 @@ out of tracked reports. A failed prerequisite stops progression.
   72 hours and seven days.
 - [ ] On the first eligible completed day, follow the [manual compression checks](deployment.md#manual-compression-and-future-scheduling).
   Require retained originals, independently matching data and continued writes.
+- [ ] Under separate approval verify continued wired collection without
+  Wi-Fi, WAN service, Solstice or VPN connectivity. Do not assume failover.
 - [ ] Under individual approvals test production restart, Pi reboot, transport
   loss, gateway reboot and delayed network return. Check successful records,
   session boundaries and absence of orphaned pipelines after recovery.

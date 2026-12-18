@@ -5,7 +5,7 @@
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
 Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
 Both service templates remain blocked drafts awaiting Linux validation.
-[Solstice collection stopped intentionally](#solstice-shutdown). Lagrange is
+[Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
 
 **Phase 8 historical compression passed on Solstice with the original retained.** Historical automatic UTC rollover and normal Phase 9 session identity also passed.
@@ -792,6 +792,8 @@ collector arguments directly.
 
 ### Session follow-up checks
 
+- [x] Verify new collector and session IDs and sequence reset across a [planned Solstice restart](#solstice-restart).
+
 - [ ] Confirm ID and sequence continuity through UTC rollover on the current version. The validated midnight boundary predates identification.
 - [ ] Validate real gateway communication and SSH transport recovery under separate authorization.
 - [ ] Under separate authorization, verify how actual OpenSSH interprets the
@@ -826,12 +828,37 @@ The operator intentionally stopped collection for the commute at
 `2026-12-18T00:04:38.691Z`. The operator reported 1,320 records and
 23,462,829 archived bytes in 28,588.3 seconds, with zero decoding failures,
 transport failures, reconnections, watchdog failures or detected capture gaps.
-The subsequent observation gap is intentional. This run did not exercise
-transport recovery. No private archive was reopened for this update.
+The shutdown summary describes one capture session. This run did not exercise
+transport recovery.
+
+### Solstice restart
+
+Read-only validation on December 18 UTC at repository revision `c563338`
+found 13 valid pre-shutdown records in the December 18 archive, sequences
+1,308–1,320. The final capture at 00:04:38.691336 agrees with the shutdown
+reference to the reported millisecond. The first resumed capture at
+02:15:52.692517 had new collector and session UUIDv4 values and sequence 1.
+
+The **7,874.001181-second** interval between captures represents planned
+operator downtime for the commute. It does not measure exact process
+downtime or establish an ISP outage, transport failure or watchdog recovery.
+
+At 02:31:03 and 02:32:15 UTC, the same process held the same archive
+open in append mode and had both lock files open. Each read stopped at
+the size measured on its read-only descriptor. Over 72.14 seconds the
+file grew from 959,885 to 1,013,276 bytes (54 to 57 complete records).
+The SHA-256 of the first 959,885 bytes matched at both checks. The resumed
+session advanced from 41 to 44 consecutive records, ending at 02:31:55.505452.
+Both checks found strictly increasing capture times, correct UTC dates,
+zero invalid complete records and no unterminated tail.
+
+No pre-shutdown snapshot was available to verify byte-for-byte preservation
+across the restart. The earlier day was outside this check, so the full
+invocation byte count and midnight identity continuity remain unverified.
 
 ### Operational precautions
 
-Collection is intentionally stopped. Recheck process state before any authorized transition. Do not start or restart a collector without authorization. Do not start a second writer against the same directory. Healthy collection alone cannot demonstrate automatic recovery.
+Solstice was collecting at the last check. Recheck process state before any authorized transition. Do not start or restart a collector without authorization. Do not start a second writer against the same directory. Healthy collection alone cannot demonstrate automatic recovery.
 
 Do not access secrets, actual captures, decoded telemetry or live archive contents without explicit authorization. Do not modify the gateway or install software on it. Keep sensitive data outside Git; consider moving production data and credentials outside the development workspace. Git ignore rules are not access controls.
 
@@ -864,12 +891,21 @@ and single-date compression with original retention are the initial policy.
 | 13.1 | Specification, operational procedures and blocked service drafts | Specification complete |
 | 13.2.1 | [Deployment policy and readiness results](deployment.md#deployment-policy-and-configuration-checks) | Complete, synthetic validation passed |
 | Later 13.2 increments | Storage identity, clock evidence, health checks, launcher and sustained retry | Separate review gates pending |
-| 13.3 | Inventory Lagrange and validate native dependencies | Pending access |
+| 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
 | 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
 | 13.5 | Provisioning and real transport validation | Separate authorization |
 | 13.6 | Single-writer cutover to a new archive and rollback readiness | Pending |
 | 13.7 | Rollover, manual compression and reliability observations | Pending |
 | 13.8 | Review bounded compression scheduling and independent auditing | Deferred |
+
+The December 17, 2026 read-only inventory was brought forward to inform
+Phase 13.2.2 storage and Phase 13.2.3 clock design. The Pi 4 currently
+uses SD/MMC root storage and no hardware RTC was detected. Ethernet was
+selected for the gateway. Ordinary operator SSH succeeded. No tshark was
+found in PATH. Installation, native dependency checks, service-account
+transport and operational acceptance remain pending. The [design
+recommendations](deployment.md#design-implications-for-review) leave hardware
+choices open.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.
