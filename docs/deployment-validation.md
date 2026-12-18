@@ -71,9 +71,16 @@ out of tracked reports. A failed prerequisite stops progression.
   support, independent UUID agreement and unprivileged access in both service
   contexts during separately authorized native acceptance. Synthetic tests
   cannot establish these properties.
-- [ ] Review directory and
-  effective access acquisition (13.2.2d.3), then descriptor capacity and
-  observation consistency (13.2.2d.4) separately.
+- [x] Exercise [structural acquisition](deployment.md#structural-directory-acquisition)
+  (13.2.2d.3a) with scripted descriptors, no-follow flags, obstructions,
+  fallback visibility, contradictory metadata and partial or failed cleanup.
+  Verify final result invariants, native error classifications and simulated
+  descriptor borrowing across the mount and UUID provider boundary.
+- [ ] Separately validate Linux descriptor semantics, mount associations,
+  readable leaf conversion and cleanup in both service namespaces. Include
+  unreadable fallback directories, synthetic links and unexpected objects.
+- [ ] Review service identity and effective access (13.2.2d.3b), then
+  descriptor capacity and coordinated revalidation (13.2.2d.4) separately.
 - [ ] Validate native available counters, quota limitations and policy margins
   under both services. Verify measurements belong to the approved mount.
 - [ ] In 13.2.4 evaluate warning lead times above the startup floor, including
@@ -109,7 +116,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 639).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 711).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

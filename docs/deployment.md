@@ -533,9 +533,8 @@ Keep separate review gates after the portable evaluator.
 - **13.2.2d.2b** adds [filesystem UUID acquisition](#descriptor-associated-filesystem-uuid).
   Target ABI, kernel and service-context tests remain pending.
   No privilege expansion or silent fallback is approved.
-- **13.2.2d.3** would acquire directory metadata and effective access using
-  descriptor-relative no-follow traversal. Independently corroborate
-  administrative denial. A failed access check alone cannot establish it.
+- **13.2.2d.3a** adds [structural directory acquisition](#structural-directory-acquisition).
+- **13.2.2d.3b** reserves service identity and effective access for separate review.
 - **13.2.2d.4** would acquire descriptor-based capacity and coordinate
   revalidation across the observation window. Reusable mount IDs and changes
   after observation still limit the guarantees.
@@ -684,6 +683,88 @@ Matching samples cannot exclude intermediate replacement, reused mount IDs
 or a detached descriptor whose former pathname has changed. Directory
 association, effective access and coordinated revalidation remain separate
 review gates. Revisit actual systemd namespace topology during native acceptance.
+
+### Structural directory acquisition
+
+Phase 13.2.2d.3a provides a single-use `DirectoryWalk(policy)` in
+`uci_monitor/linux_directory.py`. Synthetic validation covers the provider.
+Neither service invokes it. Native Linux acceptance remains pending.
+
+**Traversal.** Pin `/` with `O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC`.
+Open each single child name relative to its pinned parent with
+`O_PATH | O_NOFOLLOW | O_CLOEXEC`. Omitting `O_DIRECTORY` on children allows
+inspection of a link itself, FIFO, device or other unexpected object without
+opening it for data. Record full mode, numeric owner and group, device,
+inode and mount ID using descriptor metadata and the mount provider's
+bounded thread-specific fdinfo reader. Stop at the first non-directory,
+non-root-owned or group/other-writable ancestor. A repeated device/inode
+pair disputes the observation. Existing evaluators own policy conclusions.
+
+**Bounds.** Allow 32 components including root, 255 encoded bytes per name
+and 4,096 encoded bytes per path. Hold at most 32 path descriptors, one
+readable descriptor and one transient fdinfo descriptor. These bounds
+cannot limit elapsed time in a blocked kernel operation.
+
+| Observation | Structural result |
+|---|---|
+| Single child open returns ENOENT | Missing in that pinned parent, subject to later pathname revalidation |
+| Path open returns EACCES or EPERM | Inaccessible, no inference about administrative denial |
+| ENOTDIR, ELOOP, root ENOENT or other ambiguous open error | Unavailable, no confirmed absence |
+| Directory leaf inspected | Attempt a separate read-only directory open of `.` relative to the pinned leaf |
+| Ordinary readable open failure | Retain path metadata for possible exposed fallback evaluation, report unavailable evidence |
+| Stale descriptor, conflicting readable metadata or mount ID | Discard chain, inconsistent evidence, automatic retry |
+| Unsupported facility, resource bound or cleanup failure | Withhold usable chain, report operator finding |
+
+The readable descriptor must match all structural fields of the pinned
+leaf. It can be borrowed by the existing mount and UUID provider. Without
+it, topology alone may demonstrate dedicated mount absence. It cannot
+confirm positive filesystem identity. Never assume the exposed directory
+is the intended archive. The hidden fallback remains a commissioning check.
+
+**Lifetime.** Inside the context, `observation` is provisional.
+`borrow_component(index)` and `readable_archive_fd` lend descriptors only
+while active. Zero is valid. Never retain, close or modify a borrowed
+descriptor. On exit the walk revokes borrowing and attempts every owned
+close in reverse order, including after partial acquisition. Each uncertain
+close contributes a separate finding. Never retry close on a reusable number.
+Only consume `result` after exit. Failed cleanup or an exceptional body
+discards the chain. Programming exceptions propagate. A failed entry
+exception unwinds owned descriptors without publishing a successful result.
+
+**Native failures.** For path opens, readable conversion and metadata
+inspection, ENOSYS means the required facility is unavailable in this
+execution context (`NATIVE_FACILITY_UNSUPPORTED`, operator review).
+The component may be unavailable even when prior observations remain
+trustworthy. EBADF and ESTALE dispute the chain. EINVAL, EPERM and
+filesystem-specific errors such as EOPNOTSUPP alone cannot establish
+permanent failure. Preserve the path status above or retry unavailable
+observations automatically. Failure to open the readable descriptor alone
+retains pinned fallback metadata. Failure to verify acquired descriptor
+metadata discards the chain. Shared fdinfo parsing limits still apply.
+
+**Trust.** The finalized constructor enforces local consistency exactly
+when component observations survive. A partial chain ending at an obstruction
+can be consistent. Only unavailable evidence or unsupported facility findings
+may accompany such retained observations. An inconsistent result requires
+an empty, non-complete chain and at least one sanitized acquisition finding.
+All findings are UNKNOWN and retain individual retry dispositions, including
+each cleanup failure. Neither a local result nor a borrowed descriptor
+establishes continued pathname reachability.
+Structural evidence has no observed identity, verified context or effective
+access. It cannot authorize startup. Phase 13.2.2d.4 must independently
+rewalk from root, check namespace and cross-provider associations, account
+for final cleanup findings and establish any trustworthy ancestor prefix
+before using disputed observations. Never include the archive leaf in that
+prefix. Replacement and restoration between samples can escape detection.
+
+**Deferred 13.2.2d.3b.** Descriptor-associated `faccessat2` remains a
+candidate pending authoritative ABI review and native acceptance. Establish
+the expected service identity independently. Matching numeric credentials
+and capabilities alone cannot attest to the systemd execution context.
+Corroborate administrative denial using supported permission semantics on
+each directory's own filesystem. Archive identity cannot establish ancestor
+filesystem semantics. No write probes, impersonation, privilege escalation
+or silent fallback.
 
 ### Contracts for later review
 

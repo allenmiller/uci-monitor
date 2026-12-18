@@ -14,8 +14,12 @@ Phase 13.2.2d.1 integrated storage evaluation is complete. Synthetic validation
 passed. Native Linux acceptance remains pending.
 Phase 13.2.2d.2a descriptor-associated mount acquisition is complete.
 Synthetic validation passed. Native Linux acceptance remains pending.
-Phase 13.2.2d.2b filesystem UUID acquisition passed synthetic validation
-and awaits review. Target ABI and service-context acceptance remain pending.
+Phase 13.2.2d.2b filesystem UUID acquisition is complete and published
+at `9334538`. Target ABI and service-context acceptance remain pending.
+Phase 13.2.2d.3a structural directory acquisition is complete. Synthetic
+validation passed. Native Linux acceptance remains pending.
+Phase 13.2.2d.3b service identity and effective access acquisition is next,
+pending separate implementation authorization.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -927,8 +931,9 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2c | [Free space, inode availability and capacity readiness](deployment.md#capacity-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.1 | [Integrated storage readiness evaluation](deployment.md#integrated-storage-readiness) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.2a | [Linux mount acquisition](deployment.md#linux-mount-acquisition) | Complete. Synthetic validation passed. Native Linux acceptance pending |
-| 13.2.2d.2b | [Descriptor-associated filesystem UUID acquisition](deployment.md#descriptor-associated-filesystem-uuid) | Synthetic validation passed, pending review |
-| 13.2.2d.3 | Directory and effective access acquisition | Pending separate approval |
+| 13.2.2d.2b | [Descriptor-associated filesystem UUID acquisition](deployment.md#descriptor-associated-filesystem-uuid) | Complete and published, native acceptance pending |
+| 13.2.2d.3a | [Structural directory acquisition](deployment.md#structural-directory-acquisition) | Complete. Synthetic validation passed. Native Linux acceptance pending |
+| 13.2.2d.3b | Service identity and effective access acquisition | Next, pending separate implementation authorization |
 | 13.2.2d.4 | Descriptor-based capacity acquisition and consistency coordination | Pending separate approval |
 | 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
@@ -995,6 +1000,12 @@ collector, configuration and deployment tests including 35 new UUID tests,
 plus 100 analysis tests with UserWarning treated as an error). Actual
 AArch64 ABI, ext4 ioctl and service-account checks remain pending. Identity
 readiness alone cannot authorize startup.
+
+Phase 13.2.2d.3a adds a bounded, descriptor-relative walk with finalization
+after cleanup. All **811 synthetic tests** passed (711 collector, configuration
+and deployment tests including 72 new structural tests, plus 100 analysis
+tests with UserWarning treated as an error). Service context, access and
+coordinated pathname revalidation remain separate review gates.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

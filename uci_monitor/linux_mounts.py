@@ -192,6 +192,11 @@ def _mount_id(text, *, revalidating=False):
     raise _Failure(Reason.FDINFO_INVALID)
 
 
+def _descriptor_mount_id(ops, fd, cleanup, *, revalidating=False):
+    text = _read_source(ops, _FDINFO + str(fd), _READ_LIMIT, cleanup)
+    return _mount_id(text, revalidating=revalidating)
+
+
 def _table(ops, cleanup):
     text = _read_source(ops, _MOUNTINFO, _TABLE_LIMIT, cleanup)
     try:
@@ -284,8 +289,7 @@ def _observe(ops, policy, fd, cleanup, uuid_findings):
             if ops.descriptor(fd) != descriptor:
                 raise _disputed()
             raise _Failure(Reason.EVIDENCE_UNAVAILABLE)
-        source = _FDINFO + str(fd)
-        mount_id = _mount_id(_read_source(ops, source, _READ_LIMIT, cleanup))
+        mount_id = _descriptor_mount_id(ops, fd, cleanup)
 
         target = _uuid_target(before, archive, mount_id)
         if (not cleanup and target is not None and target.mountpoint == policy.mountpoint
@@ -294,8 +298,8 @@ def _observe(ops, policy, fd, cleanup, uuid_findings):
 
     last, after = _table(ops, cleanup)
     if mount_id is not None:
-        final_info = _read_source(ops, source, _READ_LIMIT, cleanup)
-        if _mount_id(final_info, revalidating=True) != mount_id or ops.descriptor(fd) != descriptor:
+        final_id = _descriptor_mount_id(ops, fd, cleanup, revalidating=True)
+        if final_id != mount_id or ops.descriptor(fd) != descriptor:
             raise _disputed()
     if namespace != ops.namespace():
         raise _disputed()
