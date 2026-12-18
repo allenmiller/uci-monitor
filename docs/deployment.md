@@ -534,7 +534,8 @@ Keep separate review gates after the portable evaluator.
   Target ABI, kernel and service-context tests remain pending.
   No privilege expansion or silent fallback is approved.
 - **13.2.2d.3a** adds [structural directory acquisition](#structural-directory-acquisition).
-- **13.2.2d.3b** reserves service identity and effective access for separate review.
+- **13.2.2d.3b.1** adds [execution credential evidence](#execution-credential-evidence).
+- **13.2.2d.3b.2** reserves effective access for separate review.
 - **13.2.2d.4** would acquire descriptor-based capacity and coordinate
   revalidation across the observation window. Reusable mount IDs and changes
   after observation still limit the guarantees.
@@ -757,9 +758,93 @@ for final cleanup findings and establish any trustworthy ancestor prefix
 before using disputed observations. Never include the archive leaf in that
 prefix. Replacement and restoration between samples can escape detection.
 
-**Deferred 13.2.2d.3b.** Descriptor-associated `faccessat2` remains a
-candidate pending authoritative ABI review and native acceptance. Establish
-the expected service identity independently. Matching numeric credentials
+### Execution credential evidence
+
+Phase 13.2.2d.3b.1 provides `linux_credentials.acquire_credentials(expected)`.
+The caller supplies an independently established `ServiceIdentity`. There
+is no account lookup, current-user default or inference from archive ownership.
+Neither application invokes the provider.
+
+**Observation window.** Sample the native thread ID and device/inode pairs
+for both `/proc/thread-self/ns/mnt` and `/proc/thread-self/ns/user`. Read
+`status`, `uid_map` and `gid_map` under the same thread-specific procfs root.
+Repeat the binding check, take a second complete sample, then check the
+binding a third time. Require equal bindings and equal parsed samples.
+A later provider can repeat the call on the same thread and compare the
+frozen credentials, including both maps and namespace associations. Compare
+only consistent results and retain independent findings. Reused identifiers
+and changes reversed between observations can escape detection. This local
+window cannot establish coordinated storage consistency.
+
+**Procfs assumptions.** The synchronous caller must use a stable, genuine
+procfs view where its own thread is visible. Linux resolves
+[`/proc/thread-self`](https://github.com/torvalds/linux/blob/v6.18/fs/proc/thread_self.c)
+at lookup to the calling thread's `<tgid>/task/<tid>` in the PID namespace
+associated with that procfs instance. An invisible thread yields ENOENT,
+so required evidence is unavailable. On Linux,
+[CPython's native thread ID](https://github.com/python/cpython/blob/v3.13.5/Python/thread_pthread.h#L367)
+uses [gettid](https://github.com/torvalds/linux/blob/v6.18/kernel/sys.c#L957)
+in the caller's active PID namespace. The numbers can differ. The provider
+compares native IDs only across its own samples and never constructs procfs
+paths from them. This suffices for local same-thread consistency under these
+assumptions. It cannot authenticate the procfs mount or establish that its
+PID namespace and the observed user namespace belong to the intended service.
+
+**Mapping interpretation.** In [Linux UID and GID maps](https://github.com/torvalds/linux/blob/v6.18/kernel/user_namespace.c#L575-L613)
+the first column belongs to the target user namespace. The second column
+uses the opener's user namespace when different from the target. For the
+same-namespace self reads here it uses the parent when one exists, otherwise
+the initial namespace itself. The third column is the range length.
+Consequently `outside` need not denote a host ID. Compare expected credentials
+in the service's independently established ID space. Stable observations alone
+cannot establish how those IDs map to host accounts or individual mounts.
+
+**Limits and parsing.** Reuse the bounded mount provider reader, including
+complete LF framing, strict UTF-8, at most 4,096 reads and three explicit
+interrupt retries per document. Limits constrain resources but cannot bound
+time in blocked kernel I/O. Reject NULs. Retain no raw documents or unrelated
+status fields. Optional seccomp diagnostics are omitted.
+
+- Status is limited to 128 KiB. Require one each of Uid, Gid, Groups,
+  CapEff, CapPrm, CapInh, CapAmb, CapBnd and NoNewPrivs. Each ID row has
+  four unsigned decimal values below the reserved all-ones 32-bit ID.
+  Normalize up to 4,096 supplementary entries as sorted unique membership.
+  Capability masks contain 1–16 hexadecimal digits. NoNewPrivs is 0 or 1.
+- Each map is required, with up to 64 KiB and 1–340 positive-length ranges.
+  Check both coordinate spaces for overlap and reserved-ID overflow.
+  Compare in inside-ID order. Translated ranges are valid observations.
+  Even identity-looking maps cannot establish initial user namespace
+  membership, absence of ID-mapped mounts or trusted permission semantics.
+
+**Final results.** A consistent `CredentialAcquisition` retains immutable
+credentials even when the profile fails. Its constructor checks findings
+against the supplied expected identity and observed values. An empty tuple
+means no local discrepancy. It conveys no affirmative readiness. A disputed
+or unavailable result carries sanitized acquisition failures and no observed
+credentials. Independent invalid expected identity and repeated cleanup
+failures survive, with operator retry taking precedence.
+
+| Observation | Finding and disposition |
+|---|---|
+| Invalid expected UID, primary GID or supplementary GID including zero | SERVICE_IDENTITY_INVALID, blocked / operator |
+| Any real, effective, saved or filesystem ID differs from the respective expected ID, or group membership differs | SERVICE_IDENTITY_MISMATCH, blocked / operator |
+| Any nonempty capability set or NoNewPrivs disabled | SERVICE_PRIVILEGE_MISMATCH, blocked / operator. This does not demonstrate privilege bypass. |
+| Malformed complete initial fields or mappings | CREDENTIAL_EVIDENCE_INVALID, unknown / operator |
+| Changed binding, status or map, or malformed parsed revalidation | EVIDENCE_INCONSISTENT, unknown / automatic |
+| Missing, inaccessible or incomplete documents | EVIDENCE_UNAVAILABLE, unknown / automatic |
+| Unsupported platform or facility, encoding failure, resource limit or uncertain close | Independent unknown / operator finding |
+
+**Trust boundary.** No result sets `context_verified`. A future typed
+`context_authority.attest(role, expected_identity, credential_observation,
+namespace_observation)` would bind an independently established service
+invocation to its restrictions, namespaces and mapping assurances. Matching
+credentials alone cannot supply this evidence. Defer that authority and its
+validation to coordinator and launcher design. There is no Boolean override.
+
+**Deferred 13.2.2d.3b.2.** The Linux kernel, AArch64 UAPI and glibc source
+review supports descriptor-associated `faccessat2` as the preferred candidate.
+Implementation-specific ABI review and native acceptance remain pending.
+Establish the expected service identity independently. Matching numeric credentials
 and capabilities alone cannot attest to the systemd execution context.
 Corroborate administrative denial using supported permission semantics on
 each directory's own filesystem. Archive identity cannot establish ancestor

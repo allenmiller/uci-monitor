@@ -18,7 +18,9 @@ Phase 13.2.2d.2b filesystem UUID acquisition is complete and published
 at `9334538`. Target ABI and service-context acceptance remain pending.
 Phase 13.2.2d.3a structural directory acquisition is complete. Synthetic
 validation passed. Native Linux acceptance remains pending.
-Phase 13.2.2d.3b service identity and effective access acquisition is next,
+Phase 13.2.2d.3b.1 execution credential acquisition is complete. Synthetic
+validation passed. Native Linux acceptance remains pending.
+Phase 13.2.2d.3b.2 effective access acquisition is next,
 pending separate implementation authorization.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
@@ -933,7 +935,8 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.2a | [Linux mount acquisition](deployment.md#linux-mount-acquisition) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.2b | [Descriptor-associated filesystem UUID acquisition](deployment.md#descriptor-associated-filesystem-uuid) | Complete and published, native acceptance pending |
 | 13.2.2d.3a | [Structural directory acquisition](deployment.md#structural-directory-acquisition) | Complete. Synthetic validation passed. Native Linux acceptance pending |
-| 13.2.2d.3b | Service identity and effective access acquisition | Next, pending separate implementation authorization |
+| 13.2.2d.3b.1 | [Execution credentials and service identity](deployment.md#execution-credential-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
+| 13.2.2d.3b.2 | Effective access acquisition and administrative denial classification | Next, pending separate implementation authorization |
 | 13.2.2d.4 | Descriptor-based capacity acquisition and consistency coordination | Pending separate approval |
 | 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
@@ -1006,6 +1009,13 @@ after cleanup. All **811 synthetic tests** passed (711 collector, configuration
 and deployment tests including 72 new structural tests, plus 100 analysis
 tests with UserWarning treated as an error). Service context, access and
 coordinated pathname revalidation remain separate review gates.
+
+Phase 13.2.2d.3b.1 compares two bounded thread-specific credential and
+mapping samples against an independent service identity and privilege
+profile. All **886 synthetic tests** passed (786 collector, configuration
+and deployment tests including 75 new credential tests, plus 100 analysis
+tests with UserWarning treated as an error). Local agreement cannot attest
+to the intended service context or authorize startup.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

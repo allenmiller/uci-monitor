@@ -52,6 +52,8 @@ class Reason(Enum):
     CAPACITY_INODES_LOW = "capacity_inodes_low"
     CAPACITY_EVIDENCE_INVALID = "capacity_evidence_invalid"
     DIRECTORY_SAFETY_VALID = "directory_safety_valid"
+    CREDENTIAL_EVIDENCE_INVALID = "credential_evidence_invalid"
+    SERVICE_PRIVILEGE_MISMATCH = "service_privilege_mismatch"
     SERVICE_IDENTITY_INVALID = "service_identity_invalid"
     SERVICE_IDENTITY_MISMATCH = "service_identity_mismatch"
     ARCHIVE_OWNER_MISMATCH = "archive_owner_mismatch"
@@ -115,7 +117,7 @@ class Check:
         elif self.reason in (Reason.NATIVE_PLATFORM_UNSUPPORTED, Reason.NATIVE_FACILITY_UNSUPPORTED,
                              Reason.FDINFO_INVALID, Reason.ACQUISITION_CLEANUP_FAILED,
                              Reason.ACQUISITION_LIMIT_EXCEEDED, Reason.MOUNTINFO_INVALID,
-                             Reason.UUID_INVALID,
+                             Reason.UUID_INVALID, Reason.CREDENTIAL_EVIDENCE_INVALID,
                              Reason.DIRECTORY_EVIDENCE_INVALID, Reason.CAPACITY_EVIDENCE_INVALID):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.OPERATOR
         elif self.reason in (Reason.PREREQUISITE_UNAVAILABLE, Reason.EVIDENCE_UNAVAILABLE):

@@ -79,7 +79,20 @@ out of tracked reports. A failed prerequisite stops progression.
 - [ ] Separately validate Linux descriptor semantics, mount associations,
   readable leaf conversion and cleanup in both service namespaces. Include
   unreadable fallback directories, synthetic links and unexpected objects.
-- [ ] Review service identity and effective access (13.2.2d.3b), then
+- [x] Exercise [execution credential acquisition](deployment.md#execution-credential-evidence)
+  (13.2.2d.3b.1) using synthetic thread and namespace bindings, bounded
+  credential and mapping documents, profile mismatches and cleanup failures.
+- [ ] During separately authorized Linux acceptance verify procfs visibility,
+  independent expected identities, all ID positions, supplementary groups,
+  capability sets, NoNewPrivs and namespace and mapping assumptions in both
+  service contexts. Verify actual execution restrictions independently.
+- [ ] Establish the provenance of each service's procfs mount, its PID
+  namespace and visibility of the calling thread. Confirm the relationship
+  to the service's active PID namespace without assuming equal numeric TIDs.
+  Verify the user namespace, parent mapping interpretation and expected
+  account ID space independently. Check each relevant mount's ID mapping
+  separately before relying on filesystem permission semantics.
+- [ ] Review effective access (13.2.2d.3b.2), then
   descriptor capacity and coordinated revalidation (13.2.2d.4) separately.
 - [ ] Validate native available counters, quota limitations and policy margins
   under both services. Verify measurements belong to the approved mount.
@@ -116,7 +129,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 711).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 786).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`
