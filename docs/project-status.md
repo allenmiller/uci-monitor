@@ -2,7 +2,7 @@
 
 **Validation date** — December 17, 2026 UTC
 
-**Phase 8 is partially complete.** Historical automatic UTC rollover and normal Phase 9 session identity passed on Solstice. Historical archive compression remains pending.
+**Phase 8 historical compression passed on Solstice with the original retained.** Historical automatic UTC rollover and normal Phase 9 session identity also passed.
 
 ## 1. Project objectives
 
@@ -120,7 +120,7 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 ### Pending
 
-- [ ] Complete the historical compression and session follow-up checks in section 14.
+- [ ] Complete the session follow-up checks in section 14 under separate authorization.
 
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
@@ -624,7 +624,7 @@ Estimates assume a 22-second interval and extrapolate a five-minute sample; long
 
 ## 14. Phase 8 operational validation on Solstice
 
-**Partially complete.** Immediate operational checks passed. Historical compression validation is pending.
+Immediate checks and historical compression passed. Original removal remains untested and requires separate authorization.
 
 The implementation baseline was `ab52fea` (Implement standalone archive compression CLI and date discovery). All 187 automated tests passed on Solstice in 0.563 seconds.
 
@@ -782,13 +782,24 @@ collector arguments directly.
 - [ ] Verify real tshark packet processing and watchdog recovery on a live pipeline.
 - [ ] Validate operation on Raspberry Pi, including a separate isolated harness replay.
 
-### Remaining Phase 8 checks
+### Historical compression validation
 
-- [ ] Wait for the December 16 archive to become eligible at **2026-12-18 00:00 UTC** (December 17, 2026 at 4 PM PST), after the default 24-hour grace period.
-- [ ] Compress one eligible historical archive while retaining its original JSONL.
-- [ ] Confirm that collection continues uninterrupted during compression.
-- [ ] Independently compare the decompressed SHA-256, byte count and record count with the complete retained JSONL.
-- [ ] Remove the original only after successful verification and explicit authorization.
+On Solstice, revision `7a087b0` used a temporary private TOML file with gzip
+level 6 and a 24-hour grace period. A date-specific dry run skipped December 16
+before 2026-12-18 00:00 UTC and selected it after the cutoff. At 00:00:16 UTC
+the compressor published one gzip under the daily lock in 0.234 seconds.
+
+The retained 60,683,842-byte JSONL produced a 1,349,353-byte gzip (44.97:1).
+Independent decompression with the system gzip utility reproduced all 3,448
+newline-terminated records, the byte count and the SHA-256 recorded above.
+The original retained its inode, size, mtime, ctime and digest. Both files
+had mode `0600`. Removal was neither requested nor tested.
+
+The same collector process switched from December 17 to December 18 across
+UTC midnight. It held the current archive and both lock files open before and
+after publication. The active archive grew from 17,805 to 53,414 bytes by
+00:00:59 UTC. These metadata checks showed continued writing without reading
+active records or verifying sequence continuity across rollover.
 
 ### Operational precautions
 
@@ -800,9 +811,9 @@ Do not access secrets, actual captures, decoded telemetry or live archive conten
 
 Reliable permanent collection on the Raspberry Pi remains the deployment priority. Exploratory analysis proceeds independently. Historical archives allow later replay and correction of analytical algorithms.
 
-**Isolated end-to-end CLI validation of Phases 9–11 is complete.** Phase 8 historical compression validation remains independent and pending.
+**Isolated end-to-end CLI validation of Phases 9–11 is complete.** Phase 8 historical compression passed with the original retained.
 
-1. Complete the historical compression checks in section 14. Never compress an active file.
+1. Retain the verified December 16 original unless removal is separately authorized. Never compress an active file.
 2. Complete the [session follow-up checks](#session-follow-up-checks) under separate authorization.
 3. Keep retention deferred to Phase 12.3. Preserve explicit authorization for
    original removal and keep automatic deletion disabled.
@@ -855,8 +866,8 @@ A4.1 is complete, operationally validated and pushed to main
 (`6e1f877` and `b521398`). [RF Finding 001](findings/2026-12-16-rf-regimes.md)
 reproduced a strong association between upstream power and 801 MHz
 uncorrectable increments. The physical cause and sustained user impact
-remain unresolved. [Historical compression validation](#remaining-phase-8-checks)
-remains pending, as does Raspberry Pi deployment.
+remain unresolved. [Historical compression validation](#historical-compression-validation)
+passed on Solstice. Raspberry Pi deployment remains pending.
 
 1. **A5.2 — detailed DOCSIS event analysis** is complete through the A5.2.4 assessment.
    - [A5.2.1 structured export](analysis.md#a521-structured-event-export)
