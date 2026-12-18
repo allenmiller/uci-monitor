@@ -68,6 +68,29 @@ was brought forward to inform Phase 13.2.
   cross-process locks, hard links, directory and file fsync, ownership,
   symlink rejection, no-overwrite publication and low-space handling.
 
+#### Hardware commissioning
+
+All [ordered equipment](deployment.md#hardware-and-resilience-plan) remains
+pending. Obtain separate approval before installation or interruption tests.
+
+- [ ] Confirm a CR1220 backup battery is available before RTC installation.
+  Verify physical installation, Linux driver registration and RTC initialization
+  from trusted synchronized system time. Check ongoing RTC synchronization.
+- [ ] Verify retention with all external power removed, automatic system time
+  initialization at boot and actual drift against a trusted reference. Assess
+  invalid-time, oscillator-stop and battery-failure evidence. Some battery
+  failures may be undetectable.
+- [ ] Cold boot without WAN or external NTP. Demonstrate startup only within
+  approved clock uncertainty bounds and recovery when trustworthy time returns.
+- [ ] Check USB 3 negotiation, UASP operation, SMART passthrough and available
+  health metrics. Validate TRIM end to end on disposable storage before use.
+- [ ] Sustain reads and writes with disposable data. Inspect USB resets, I/O
+  errors and undervoltage indications. On isolated media test filesystem and
+  archive recovery after unexpected power loss.
+- [ ] Confirm persistent mounting, UUID, filesystem, options and permissions
+  across boots. Demonstrate startup inhibition for missing and wrong devices
+  without writes to the underlying root directory.
+
 ### 13.4 — Linux commissioning with synthetic inputs only
 
 - [ ] Verify the target systemd version recognizes every directive. Run
@@ -152,3 +175,40 @@ was brought forward to inform Phase 13.2.
 - [ ] Review bounded pending-date selection and independent integrity auditing
   against measured Pi workload and interrupted publication cases. No timer
   activation or automatic deletion is part of this plan.
+
+## Independent infrastructure evaluations
+
+These optional projects require separate authorization. Neither cellular
+failover nor monitoring integration gates collector deployment.
+
+### UPS acceptance
+
+- [ ] Before purchase, verify current manufacturer specifications, model-specific
+  low-load runtime, NUT compatibility, replacement battery availability and
+  outlet count and spacing against the [load plan](deployment.md#household-load-and-ups-objectives).
+- [ ] Remeasure the full chain after RTC and SSD installation and with UTR
+  and phone charging during failover. Check battery runtime against the
+  new and aged battery objectives as evidence becomes available.
+- [ ] In controlled tests verify uninterrupted operation through brief outages,
+  operation on battery during sustained outages and seamless early restoration.
+- [ ] Verify coordinated graceful Linux shutdown near depletion, output cutoff
+  and automatic restoration and boot after extended loss. Also restore utility
+  power **after Linux halts but before UPS output turns off**. Require automatic
+  recovery even if AC never cycles. A permanently halted host fails acceptance.
+- [ ] Confirm local collection resumes after power restoration with WAN still
+  unavailable once clock and storage prerequisites are satisfied.
+
+### Cellular acceptance
+
+- [ ] For the [proposed topology](deployment.md#proposed-on-demand-cellular-backup),
+  check Verizon tethering allowances, iPhone hotspot activation and reconnection,
+  UTR tethering and Ethernet interoperability, available UCG ports and WAN 2
+  configuration support.
+- [ ] Verify nonoverlapping addressing and routes. Exclude loops, particularly
+  a UTR uplink through the LAN it would serve.
+- [ ] Measure failover and failback times, session interruption, phone removal
+  and loss of tethering. Check double NAT, carrier-grade NAT and inbound VPN
+  limitations.
+- [ ] Verify LAN services, wired and wireless access, firewall policies and
+  local UCI collection across transitions. Check actual egress separately
+  for each monitored WAN and measure the added UPS load.

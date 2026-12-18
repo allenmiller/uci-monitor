@@ -903,9 +903,14 @@ Phase 13.2.2 storage and Phase 13.2.3 clock design. The Pi 4 currently
 uses SD/MMC root storage and no hardware RTC was detected. Ethernet was
 selected for the gateway. Ordinary operator SSH succeeded. No tshark was
 found in PATH. Installation, native dependency checks, service-account
-transport and operational acceptance remain pending. The [design
-recommendations](deployment.md#design-implications-for-review) leave hardware
-choices open.
+transport and operational acceptance remain pending.
+
+On December 17 the operator ordered the DS3231 RTC, Crucial BX500 240 GB
+SSD and StarTech USB 3 adapter. Installation and validation are pending.
+The [resilience plan](deployment.md#hardware-and-resilience-plan) favors a
+1500 VA line-interactive UPS, model undecided. The existing UTR and phone
+have no configured or validated cellular failover. Phase 13.2.2 remains
+the next planned increment.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.
@@ -1096,6 +1101,42 @@ disclosure of fixture data.
 - [ ] Public tests and CI run without private fixtures, credentials or decryption keys.
 - [ ] Maintainers can repeat documented checks for disclosure prevention,
   provisioning, rotation and recovery without exposing sensitive values.
+
+### Power Infrastructure Monitoring and Event Correlation
+
+**Medium priority · independent · deferred**
+
+Explore Network UPS Tools (NUT) integration on Lagrange for persistent utility
+loss and restoration events, input voltage, load, battery charge and health,
+estimated runtime where available, and coordinated shutdown and restart.
+Consider optional Prometheus/Grafana and Home Assistant integration and
+existing smart-plug readings as supplemental evidence. [UPS protection](deployment.md#household-load-and-ups-objectives)
+can be commissioned independently.
+
+Preserve source and receipt timestamps, clock uncertainty and evidence
+coverage. Compare power events with DOCSIS telemetry, RF observations,
+[gateway CEF events](#ucg-and-unifi-cef-events-via-remote-syslog) and
+[independent probes](#independent-internet-latency-and-connectivity-monitoring)
+to characterize Comcast availability during utility interruptions.
+Coincident power, DOCSIS or WAN failures alone cannot establish causation.
+
+### Multi-WAN Connectivity Monitoring and Failover Analysis
+
+**Medium priority · independent · deferred**
+
+Track physical DOCSIS link health, Comcast WAN 1 and Verizon WAN 2 availability
+separately from the active Internet path and overall connectivity. Record
+failover and failback events alongside utility and UPS state. Correlate
+transitions with [gateway CEF events](#ucg-and-unifi-cef-events-via-remote-syslog),
+DOCSIS events, RF observations and [power telemetry](#power-infrastructure-monitoring-and-event-correlation).
+
+A successful [Internet probe](#independent-internet-latency-and-connectivity-monitoring)
+over cellular says nothing about Comcast health. Constrain Comcast probes to
+WAN 1 with no WAN 2 fallback and verify actual egress during transitions.
+Distinguish a failed probe from an unavailable measurement path or missing
+evidence. Keep local UCI collection independent of WAN selection.
+[Cellular failover](deployment.md#proposed-on-demand-cellular-backup) is a
+separate network project and does not gate permanent deployment.
 
 ### Independent Internet latency and connectivity monitoring
 

@@ -39,24 +39,112 @@ interval was 34 minutes 8 seconds, offset +777 microseconds, jitter 1.180 ms
 and frequency correction −10.200 ppm. This sample establishes neither a
 clock accuracy guarantee nor a holdover bound.
 
-### Design implications for review
+## Hardware and resilience plan
 
-- **Phase 13.2.2.** Support explicit identification of either root-backed
-  storage or a dedicated mount. A missing dedicated device must block
-  startup without falling back to root. Current free space appears adequate
-  for isolated tests. At 69 MB/day raw and the [observed 44.97:1 ratio](project-status.md#historical-compression-validation),
-  retaining originals and gzip copies needs about 26 GB/year before overhead.
-  That exceeds the available space. Evaluate write endurance and a dedicated
-  USB 3 SSD before permanent deployment.
-- **Phase 13.2.3.** Distinguish synchronized operation, bounded holdover,
-  cold boot without trusted time and clock discontinuities. Allow for the
-  observed 34-minute 8-second polling interval when evaluating freshness.
-  Evaluate a battery-backed RTC for cold starts during simultaneous power
-  and WAN outages.
-- **Resilience.** Evaluate UPS protection for the UCI, UCG and Lagrange
-  together. Verify that wired collection can continue independently of
-  Wi-Fi, WAN service, Solstice and VPN connectivity. Route metrics alone
-  do not demonstrate automatic Wi-Fi failover.
+The December 17, 2026 evening decisions follow the inventory above. Ordered
+items await installation and [commissioning](deployment-validation.md#hardware-commissioning).
+No new hardware or failover behavior has been validated.
+
+| Component | Selection | Status |
+|---|---|---|
+| Computer | Raspberry Pi 4 Model B Rev 1.5, 4 GB | Existing |
+| Boot storage | Approximately 32 GB SD/MMC | Existing, retain for the OS initially |
+| RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Ordered |
+| Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Ordered |
+| USB 3 SATA adapter | StarTech USB3S2SAT3CB | Ordered |
+| UPS | Conventional 1500 VA line-interactive unit | Preferred class, model undecided |
+| Cellular backup | UniFi UTR and Verizon-connected iPhone | Existing, failover unconfigured and untested |
+
+### Telemetry storage
+
+Propose GPT and ext4 on the SSD, mounted by filesystem UUID at
+`/var/lib/uci-monitor/telemetry` with `noatime,nodev,nosuid,noexec`.
+Consider periodic TRIM only after verifying support through the adapter.
+Keep archive fsync enabled, retain original archives and disable automatic
+deletion. Neither journaling nor a consumer SSD guarantees protection
+against power loss.
+
+Phase 13.2.2 should support explicitly identified root-backed storage and
+dedicated mounts independently of device model. If dedicated storage is
+selected, a missing or incorrect device must inhibit collection. Never
+fall back to the underlying root filesystem.
+
+At 69 MB/day and the [observed 44.97:1 compression ratio](project-status.md#historical-compression-validation),
+keeping both copies takes about 25.7 GB/year in decimal units. A planning
+reserve of 20% leaves 192 GB of a nominal 240 GB, or roughly 7.5 years
+before filesystem overhead, scratch space, growth and additional sources.
+This estimate carries no retention commitment.
+
+### Clock resilience
+
+The DS3231 addresses cold boots after power loss when Comcast and external
+NTP may still be unavailable. Its battery backs the temperature-compensated
+oscillator during complete power removal. The nominal ±2 ppm specification
+at 0–40 °C corresponds to about 0.173 seconds/day. A defensible uncertainty
+bound must account for initial calibration error, elapsed time, aging,
+temperature, battery condition and measured drift.
+
+For Phase 13.2.3, evaluate the standard Linux RTC interface as one source
+of evidence. Leave I2C access to the Linux driver and keep the collector
+independent of the RTC model. Distinguish synchronized operation, bounded
+holdover, cold boot without trusted time and clock discontinuities. Account
+for the observed 34-minute 8-second NTP poll interval when assessing freshness.
+The RTC preserves time while a UPS sustains operation.
+
+### Household load and UPS objectives
+
+The operator reports most outages last under an hour. The longest in about
+two years lasted roughly five hours. Comcast availability during local
+power loss is unknown. For this history the operator prefers a conventional
+UPS over a larger LiFePO4 power station.
+
+The Home Assistant plug measures the UCI, UCG-Ultra, USW Flex Mini, U7 Pro
+and its power supply, Lagrange and two smaller Raspberry Pi or Arduino
+systems together. Visual inspection of about one month of graphs suggested
+an earlier 29–30 W baseline and a recent 30–37 W range with an observed
+upper end near 37 W. One reading was 35.06 W. No statistics were computed
+from exported samples.
+
+Plan for 40 W nominal and 45 W conservative including modest SSD and RTC
+allowances. Both exclude the UTR and phone charging. Protect the full
+measured chain and evaluate power distribution for those additional loads.
+
+Seek automatic voltage regulation, preferably pure sine wave output,
+replaceable batteries, USB monitoring via Network UPS Tools (NUT), reliable
+output restoration and sufficient well-spaced battery-backed outlets.
+CyberPower CP1500PFCLCD and APC BR1500MS2 are candidates only. Target at
+least about two hours with new batteries at expected load and at least one
+hour with aged serviceable batteries. Five hours is desirable but optional.
+Actual runtime remains unmeasured.
+
+Continue operating through short interruptions and longer outages while
+capacity permits. If utility power returns early, avoid interruption. Near
+depletion, shut Linux systems down gracefully and allow UPS output to switch
+off. On restoration, require automatic infrastructure boot. Resume local
+collection once storage and time are ready even if WAN service is still down.
+See the [shutdown and restart tests](deployment-validation.md#ups-acceptance)
+for the case where utility power returns before output switches off.
+
+### Proposed on-demand cellular backup
+
+```text
+Comcast -> UCI ---------------------> UCG-Ultra WAN 1
+Verizon -> iPhone tethering -> UTR -> UCG-Ultra WAN 2 (Ethernet)
+UCG-Ultra -> existing wired and wireless LAN
+```
+
+The UCG would handle failover and failback while preserving SSIDs, VLANs,
+DHCP, DNS, firewall policies and wired connectivity. Manual phone tethering
+is acceptable. Neither unattended cellular service nor a dedicated cellular
+subscription is required. External address changes may interrupt sessions.
+
+This could cover Comcast-only failures and outages affecting both power and
+Comcast if Verizon remains available and UPS capacity suffices. The operator
+usually observes Verizon service during power loss, without a quantified
+guarantee. [Cellular acceptance](deployment-validation.md#cellular-acceptance)
+is a separate infrastructure task. Permanent collection must remain independent
+of Wi-Fi, WAN availability, Solstice and VPN access. Route metrics alone do
+not demonstrate automatic Wi-Fi failover.
 
 ## Boundaries and layout
 
@@ -261,13 +349,13 @@ using monotonic time and separate startup and planned-stop handling. Distinguish
 stale collection from an unavailable health check. Define who receives and
 acknowledges warnings before commissioning. No monitoring framework is included.
 
-Budget roughly 69 MB/day raw, about 26 GB/year with retained gzip copies,
-before journal, scratch, supplement and growth allowances. Compression adds disk
+Revisit the [capacity estimate](#telemetry-storage) as journal, scratch and
+supplemental archive usage changes. Compression adds disk
 usage while originals are retained. Measure actual trends, CPU, memory, storage
 latency and temperature. Trial a 20% free-space warning plus projected days
 remaining and a critical reserve for continued writes. Defer compression when
-headroom is inadequate. Escalate rather than deleting. Storage medium, thresholds,
-RTC and UPS choices remain provisional. Without a UPS, fsync reduces risk but
+headroom is inadequate. Escalate rather than deleting. Thresholds and UPS selection
+remain provisional. Without a UPS, fsync reduces risk but
 cannot guarantee controller or media survival.
 
 ## Manual compression and future scheduling
