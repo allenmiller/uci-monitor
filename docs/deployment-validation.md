@@ -57,7 +57,13 @@ out of tracked reports. A failed prerequisite stops progression.
   (13.2.2d.1) with synthetic observations. Check single identity evaluation,
   standalone compatibility, independent findings, fallback protection and
   explicit ancestor revalidation during a disputed observation window.
-- [ ] Review Linux mount and UUID acquisition (13.2.2d.2), directory and
+- [x] Exercise [Linux mount acquisition](deployment.md#linux-mount-acquisition)
+  (13.2.2d.2a) with scripted procfs, descriptor and namespace observations.
+  Check read limits, cleanup, disputes, direct nested evidence evaluation,
+  missing descriptors and the absence of positive identity without a UUID.
+  Verify wrapper invariants, initial versus final fdinfo failures, root
+  parent visibility and topology changes independent of mount options.
+- [ ] Review filesystem UUID acquisition (13.2.2d.2b), directory and
   effective access acquisition (13.2.2d.3), then descriptor capacity and
   observation consistency (13.2.2d.4) separately.
 - [ ] Validate native available counters, quota limitations and policy margins
@@ -95,7 +101,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 534).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 604).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

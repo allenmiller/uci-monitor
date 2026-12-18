@@ -282,7 +282,7 @@ Separately, `evaluate_storage_identity(policy, evidence)` returns a report
 for the supplied observation. A ready result covers identity only. It
 cannot authorize startup or establish writability, capacity or safe permissions.
 
-The future provider must collect evidence in the consuming service's mount
+The provider must collect evidence in the consuming service's mount
 namespace during one consistent observation window. Supply the requested
 archive path, acquisition status, mountinfo text, independently observed
 effective mount ID for the archive path and the filesystem UUID associated
@@ -301,8 +301,9 @@ The parser reads identity fields, skips optional fields before the separator
 and decodes escaped spaces, tabs, newlines and backslashes once. Both the
 per-mount and superblock option lists must start with `ro` or `rw` and
 contain no empty comma-separated elements. The access flags may differ.
-The parser does not interpret other options or assess writability. Native
-evidence acquisition remains deferred.
+The parser does not interpret other options or assess writability. See
+[descriptor-associated acquisition](#linux-mount-acquisition) for the
+initial Linux provider. Native acceptance remains pending.
 
 Selection follows path components from the namespace root to the archive.
 Each deeper covering mount must name the preceding mount as parent.
@@ -527,8 +528,9 @@ Fresh coherent evidence is evaluated independently on the next call.
 
 Keep separate review gates after the portable evaluator.
 
-- **13.2.2d.2** would acquire Linux mount and filesystem identity evidence.
-  Prefer descriptor mount IDs and device association. `FS_IOC_GETFSUUID`
+- **13.2.2d.2a** acquires descriptor-associated mount evidence. Only
+  synthetic validation has been performed.
+- **13.2.2d.2b** would acquire filesystem UUID evidence. `FS_IOC_GETFSUUID`
   remains a candidate pending target ABI, kernel and service-context tests.
   No privilege expansion or silent fallback is approved.
 - **13.2.2d.3** would acquire directory metadata and effective access using
@@ -540,6 +542,95 @@ Keep separate review gates after the portable evaluator.
 - **13.2.2e** requires separately authorized Linux and hardware acceptance.
   Preserve existing mount rules pending actual observations of both systemd
   service namespaces, including possible sandbox-created mount boundaries.
+
+### Linux mount acquisition
+
+Phase 13.2.2d.2a provides [acquire_storage_identity](../uci_monitor/linux_mounts.py).
+Call `acquire_storage_identity(policy, directory_fd, operations=...)` with
+scripted operations for synthetic tests. Omitting the adapter selects native
+operations only on Linux. Importing the module performs no observation.
+The interface is independent of the production applications and grants no
+startup authority.
+
+The caller supplies a normal read-only directory descriptor already opened
+for the archive and owns its entire lifetime. Zero is valid. Keep it open
+and unchanged in the same execution thread, without descriptor reuse, for
+the entire synchronous call. The provider never closes, modifies or retains
+it. Full traversal and pathname revalidation are deferred. With `None`,
+the provider samples topology alone. Two coherent complete valid tables
+can establish dedicated mount absence even without an open directory.
+They cannot establish positive filesystem identity.
+
+Only the thread-specific Linux procfs sources `/proc/thread-self/mountinfo`,
+`/proc/thread-self/fdinfo/<fd>` and `/proc/thread-self/ns/mnt` are used.
+There is no process-wide fallback. The upstream Linux 6.18
+[per-thread entries](https://github.com/torvalds/linux/blob/v6.18/fs/proc/base.c)
+and [fdinfo implementation](https://github.com/torvalds/linux/blob/v6.18/fs/proc/fd.c)
+support this design. Actual visibility under both service restrictions
+requires separate acceptance.
+
+Each mountinfo read is limited to 4 MiB and each fdinfo read to 64 KiB.
+Read at most 64 KiB per call, with 4,096 attempts per source including EOF
+and up to three explicit interruption retries. Short reads continue. At the
+byte limit require EOF on a one-byte probe. These are work bounds, with no
+wall-clock guarantee for blocked kernel calls. Require nonempty LF-terminated
+input and strict UTF-8. Mount escapes are decoded once by the existing parser.
+Each opened procfs file receives one close attempt, including on failure.
+
+Verify the directory type, inode, device and read-only access mode before
+and after sampling. An inspection-only `O_PATH` descriptor is unsuitable.
+Require exactly one complete positive ASCII decimal `mnt_id` field in
+fdinfo (up to ten digits, signed 32-bit positive range). Match the observed
+ID and device against the covering mount. Compare the namespace device and
+inode and the relevant parsed topology across both samples, including
+covering ancestors, competing mounts, parent relationships and the
+descriptor's mount. Row order and unrelated changes are immaterial.
+Stable ambiguity remains subject to the identity evaluator's rejection.
+Mount options are outside the identity comparison.
+
+**Result contract.** Frozen `IdentityAcquisition` carries `evidence`,
+`consistent` and a tuple of sanitized acquisition findings. A consistent
+result requires COMPLETE acquisition and no findings. Completeness describes
+the read through EOF. The evaluator still decides mount table syntax validity.
+A disputed result requires at least one sanitized failure and INCOMPLETE or
+UNAVAILABLE evidence. Retain those findings for retry decisions.
+The standalone evaluator sees only the nested
+evidence and cannot diagnose every provider failure. Acquisition failures
+clear the nested table, mount ID and UUID and set consistency false, so
+even direct evaluation cannot infer stale presence, absence or mismatches.
+Propagate a disputed window to the integrated contract. Do not infer a
+trusted prefix here. Independent cleanup failures remain separate findings.
+
+| Observation | Nested acquisition | Finding and disposition |
+|---|---|---|
+| Unsupported platform | UNAVAILABLE | NATIVE_PLATFORM_UNSUPPORTED, unknown / operator |
+| Initial namespace or table open unavailable | UNAVAILABLE | EVIDENCE_UNAVAILABLE, unknown / automatic |
+| Partial read, missing LF, interruption exhaustion or unresolved I/O denial | INCOMPLETE | EVIDENCE_UNAVAILABLE, unknown / automatic |
+| Unsupported UTF-8 encoding or confirmed unsuitable borrowed descriptor | INCOMPLETE | EVIDENCE_UNAVAILABLE, unknown / operator |
+| Required descriptor flag facility demonstrably absent | INCOMPLETE | NATIVE_FACILITY_UNSUPPORTED, unknown / operator |
+| Size or read-attempt limit exceeded | INCOMPLETE | ACQUISITION_LIMIT_EXCEEDED, unknown / operator |
+| Malformed, missing or repeated mount ID in complete initial fdinfo | INCOMPLETE | FDINFO_INVALID, unknown / operator |
+| Valid initial mount ID followed by malformed, missing or repeated ID in complete final fdinfo | INCOMPLETE | EVIDENCE_INCONSISTENT, unknown / automatic |
+| EBADF during initial or final descriptor inspection | INCOMPLETE | EVIDENCE_INCONSISTENT, unknown / automatic |
+| Changed namespace, relevant topology, descriptor identity or device disagreement | INCOMPLETE | EVIDENCE_INCONSISTENT, unknown / automatic |
+| Uncertain close | INCOMPLETE | ACQUISITION_CLEANUP_FAILED, unknown / operator |
+| Identical complete but syntactically malformed mount tables | COMPLETE | Evaluator returns MOUNTINFO_INVALID, unknown / operator |
+| Stable valid mount evidence | COMPLETE | Existing evaluator applies mount rules. UUID_UNAVAILABLE prevents positive identity |
+
+Only final mount ID parsing uses the revalidation classification. Read
+limits, decoding failures and independent close failures retain their
+operator dispositions on either sample.
+
+The UUID field is always absent in this increment. Preserve independent
+mount findings when UUID acquisition is unavailable. There is no device
+lookup, UUID ioctl or privilege escalation. No errno alone establishes
+permanent administrative denial. Unexpected programming exceptions propagate.
+Public diagnostics must use check codes only.
+
+Matching samples cannot exclude intermediate replacement, reused mount IDs
+or a detached descriptor whose former pathname has changed. Directory
+association, effective access and coordinated revalidation remain separate
+review gates. Revisit actual systemd namespace topology during native acceptance.
 
 ### Contracts for later review
 

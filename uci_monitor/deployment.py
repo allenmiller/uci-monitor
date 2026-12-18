@@ -70,6 +70,11 @@ class Reason(Enum):
     TEMPORARY_RESTRICTION = "temporary_restriction"
     DIRECTORY_EVIDENCE_INVALID = "directory_evidence_invalid"
     STORAGE_IDENTITY_VALID = "storage_identity_valid"
+    NATIVE_PLATFORM_UNSUPPORTED = "native_platform_unsupported"
+    NATIVE_FACILITY_UNSUPPORTED = "native_facility_unsupported"
+    FDINFO_INVALID = "fdinfo_invalid"
+    ACQUISITION_CLEANUP_FAILED = "acquisition_cleanup_failed"
+    ACQUISITION_LIMIT_EXCEEDED = "acquisition_limit_exceeded"
     MOUNT_ABSENT = "mount_absent"
     MOUNT_UNEXPECTED = "mount_unexpected"
     MOUNT_SUBDIRECTORY = "mount_subdirectory"
@@ -107,7 +112,10 @@ class Check:
         elif self.reason in (Reason.MOUNT_AMBIGUOUS, Reason.EVIDENCE_INCONSISTENT,
                              Reason.UUID_UNAVAILABLE, Reason.ACCESS_UNAVAILABLE):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.AUTOMATIC
-        elif self.reason in (Reason.MOUNTINFO_INVALID, Reason.UUID_INVALID,
+        elif self.reason in (Reason.NATIVE_PLATFORM_UNSUPPORTED, Reason.NATIVE_FACILITY_UNSUPPORTED,
+                             Reason.FDINFO_INVALID, Reason.ACQUISITION_CLEANUP_FAILED,
+                             Reason.ACQUISITION_LIMIT_EXCEEDED, Reason.MOUNTINFO_INVALID,
+                             Reason.UUID_INVALID,
                              Reason.DIRECTORY_EVIDENCE_INVALID, Reason.CAPACITY_EVIDENCE_INVALID):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.OPERATOR
         elif self.reason in (Reason.PREREQUISITE_UNAVAILABLE, Reason.EVIDENCE_UNAVAILABLE):
