@@ -158,7 +158,8 @@ def _archive(meta, access, expected):
             yield issue
 
 
-def _components(policy, expected, evidence, mounts, fallback, trusted_access):
+def _components(policy, expected, evidence, mounts, fallback, trusted_access,
+                *, prefix_count=None):
     archive = policy.archive_directory
     paths = (*reversed(archive.parents), archive)
     if evidence.archive_directory != archive:
@@ -167,10 +168,10 @@ def _components(policy, expected, evidence, mounts, fallback, trusted_access):
     if evidence.acquisition is Acquisition.UNAVAILABLE:
         yield _unknown()
         return
-    if evidence.acquisition is Acquisition.INCOMPLETE:
+    if evidence.acquisition is Acquisition.INCOMPLETE and prefix_count is None:
         yield _unknown()
 
-    chain = evidence.components
+    chain = evidence.components[:prefix_count]
     seen = set()
     if len(chain) > len(paths):
         yield _unknown(Reason.DIRECTORY_EVIDENCE_INVALID, Retry.OPERATOR)
@@ -223,7 +224,7 @@ def _components(policy, expected, evidence, mounts, fallback, trusted_access):
             # Never rely on descendants reached through a rejected ancestor.
             if any(issue.readiness is Readiness.BLOCKED for issue in issues):
                 return
-    if len(chain) < len(paths):
+    if len(chain) < len(paths) and prefix_count is None:
         yield _unknown()
 
 
@@ -231,10 +232,20 @@ def evaluate_directory_safety(policy: DeploymentPolicy, expected_identity: Servi
                               storage: StorageIdentityEvidence,
                               evidence: DirectorySafetyEvidence) -> Report:
     """Bind checks to the same immutable mount evidence used by the identity evaluator."""
-    expected = expected_identity
+    identity = evaluate_storage_identity(policy, storage)
+    checks = _directory_checks(policy, expected_identity, storage, evidence, identity)
+    if identity.readiness is not Readiness.READY:
+        checks.extend(identity.checks)
+    return Report(tuple(checks))
+
+
+def _directory_checks(policy, expected, storage, evidence, identity, *, revalidated_count=None):
+    """Return local findings only. A revalidated prefix never uses stale mounts."""
     checks = []
     if not expected.uid or not expected.gid or 0 in expected.supplementary_gids:
         checks.append(_blocked(Reason.SERVICE_IDENTITY_INVALID))
+    if revalidated_count == 0:
+        return checks
     if evidence.observed_identity is None:
         checks.append(_unknown())
     elif evidence.observed_identity != expected:
@@ -243,16 +254,18 @@ def evaluate_directory_safety(policy: DeploymentPolicy, expected_identity: Servi
         checks.append(_unknown(Reason.ACCESS_UNAVAILABLE))
     trusted_access = not checks
 
-    identity = evaluate_storage_identity(policy, storage)
+    if revalidated_count is not None:
+        checks.extend(_components(policy, expected, evidence, (), False, trusted_access,
+                                  prefix_count=revalidated_count))
+        return checks
+
     fallback = any(c.reason is Reason.MOUNT_ABSENT for c in identity.checks)
-    if identity.readiness is not Readiness.READY:
-        checks.extend(identity.checks)
     # The identity evaluator has already excluded stacked or inconsistent
     # covering paths for both positive cases. Reuse its exact input snapshot.
     mounts = ()
     if fallback or identity.readiness is Readiness.READY:
         mounts = parse_mountinfo(storage.mountinfo)
     checks.extend(_components(policy, expected, evidence, mounts, fallback, trusted_access))
-    return Report(tuple(checks) or (
-        Check(Reason.DIRECTORY_SAFETY_VALID, Readiness.READY, Retry.NONE),
-    ))
+    if not checks and identity.readiness is Readiness.READY:
+        checks.append(Check(Reason.DIRECTORY_SAFETY_VALID, Readiness.READY, Retry.NONE))
+    return checks

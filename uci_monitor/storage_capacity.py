@@ -73,6 +73,11 @@ def evaluate_storage_capacity(policy: DeploymentPolicy, storage: StorageIdentity
     if identity.readiness is not Readiness.READY:
         return identity
 
+    return _capacity_report(policy, storage, evidence)
+
+
+def _capacity_report(policy, storage, evidence):
+    """Caller has verified this exact storage identity."""
     if not evidence.consistent:
         return _unknown(Reason.EVIDENCE_INCONSISTENT)
     if evidence.acquisition is not Acquisition.COMPLETE:

@@ -476,6 +476,71 @@ hard-links the temporary gzip, so both names share its blocks. The observed
 44.97:1 ratio is no guarantee. With originals retained, compression consumes
 additional space and cannot provide emergency capacity recovery.
 
+### Integrated storage readiness
+
+Phase 13.2.2d.1 adds [pure storage evaluation](../uci_monitor/storage_readiness.py).
+`evaluate_storage_readiness(policy, expected_identity, evidence)` returns a
+`Report` for supplied evidence only. A frozen `StorageEvidence` contains one
+identity observation, directory evidence, capacity evidence and an explicit
+`consistent` boolean. Represent unavailable inputs with their acquisition
+status. No new policy fields, native observation or startup authority are
+part of this check.
+
+**Coherent window.** Set `consistent=True` only when the provider can
+establish a common observation window and service namespace. The evaluator
+computes storage identity once and owns its findings. The directory and
+capacity helpers contribute only local results. The standalone functions
+continue to include relevant identity failures in their own reports.
+Preserve repeated independent findings, even identical codes. Existing
+report ordering, readiness and retry precedence apply.
+
+Each subsystem must match the policy path and verified mount and device
+where applicable. A local mismatch with an independently stable identity
+withholds the disputed subsystem's conclusions. For example, an unrelated
+capacity sample cannot establish a shortage or success. A verified
+directory can still pass. A directory ownership violation and an independently
+associated capacity shortage can both be reported. When identity fails,
+withhold capacity and archive leaf conclusions. Retain independent service
+and ancestor findings and check an exposed fallback only on confirmed mount
+absence. Report absence once. A protected fallback permits automatic retry.
+
+**Disputed window.** If the provider cannot isolate a discrepancy, including
+a possible mount replacement, it must set `consistent=False`. This produces
+`EVIDENCE_INCONSISTENT` (unknown, automatic retry) and suppresses all
+snapshot identity conclusions, archive and fallback leaf findings, capacity
+results and successes. An invalid independently supplied expected account
+still requires correction. A complete-looking chain confers no trust.
+
+`revalidated_ancestors` defaults to zero. Only in a disputed window may
+the provider explicitly attest to a positive count of freshly revalidated
+root-first components. This attestation covers their paths, mount and device
+associations, metadata and any service identity, context and access evidence
+used for that prefix. If those facts cannot be independently established,
+shorten the prefix or leave it empty. Construction requires ordered present
+ancestors with mount IDs, excludes the leaf and rejects unavailable chains.
+Evaluation ignores the remaining chain and stale mount table for prefix
+checks. Normal traversal stops still apply. A confirmed violation can
+require operator intervention. A safe prefix never establishes readiness.
+Fresh coherent evidence is evaluated independently on the next call.
+
+### Native storage acquisition plan
+
+Keep separate review gates after the portable evaluator.
+
+- **13.2.2d.2** would acquire Linux mount and filesystem identity evidence.
+  Prefer descriptor mount IDs and device association. `FS_IOC_GETFSUUID`
+  remains a candidate pending target ABI, kernel and service-context tests.
+  No privilege expansion or silent fallback is approved.
+- **13.2.2d.3** would acquire directory metadata and effective access using
+  descriptor-relative no-follow traversal. Independently corroborate
+  administrative denial. A failed access check alone cannot establish it.
+- **13.2.2d.4** would acquire descriptor-based capacity and coordinate
+  revalidation across the observation window. Reusable mount IDs and changes
+  after observation still limit the guarantees.
+- **13.2.2e** requires separately authorized Linux and hardware acceptance.
+  Preserve existing mount rules pending actual observations of both systemd
+  service namespaces, including possible sandbox-created mount boundaries.
+
 ### Contracts for later review
 
 - Persistent administrative inhibition must survive reboot and power loss.
