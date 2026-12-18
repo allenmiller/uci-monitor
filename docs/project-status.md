@@ -14,6 +14,8 @@ Phase 13.2.2d.1 integrated storage evaluation is complete. Synthetic validation
 passed. Native Linux acceptance remains pending.
 Phase 13.2.2d.2a descriptor-associated mount acquisition is complete.
 Synthetic validation passed. Native Linux acceptance remains pending.
+Phase 13.2.2d.2b filesystem UUID acquisition passed synthetic validation
+and awaits review. Target ABI and service-context acceptance remain pending.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -925,7 +927,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2c | [Free space, inode availability and capacity readiness](deployment.md#capacity-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.1 | [Integrated storage readiness evaluation](deployment.md#integrated-storage-readiness) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.2a | [Linux mount acquisition](deployment.md#linux-mount-acquisition) | Complete. Synthetic validation passed. Native Linux acceptance pending |
-| 13.2.2d.2b | [Descriptor-associated filesystem UUID acquisition](deployment.md#native-storage-acquisition-plan) | Next planned increment, pending separate authorization |
+| 13.2.2d.2b | [Descriptor-associated filesystem UUID acquisition](deployment.md#descriptor-associated-filesystem-uuid) | Synthetic validation passed, pending review |
 | 13.2.2d.3 | Directory and effective access acquisition | Pending separate approval |
 | 13.2.2d.4 | Descriptor-based capacity acquisition and consistency coordination | Pending separate approval |
 | 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
@@ -985,6 +987,14 @@ even when its nested evidence is evaluated directly. All **704 synthetic
 tests** passed (604 collector, configuration and deployment tests including
 70 new tests, plus 100 analysis tests with UserWarning treated as an error).
 Actual Linux procfs visibility and service namespace behavior remain unverified.
+
+Phase 13.2.2d.2b queries the borrowed descriptor inside the mount observation
+window. Coherent mount findings survive UUID-only failures. Disputed windows
+discard stale identity evidence. All **739 synthetic tests** passed (639
+collector, configuration and deployment tests including 35 new UUID tests,
+plus 100 analysis tests with UserWarning treated as an error). Actual
+AArch64 ABI, ext4 ioctl and service-account checks remain pending. Identity
+readiness alone cannot authorize startup.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

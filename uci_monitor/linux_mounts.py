@@ -1,15 +1,26 @@
-"""Bounded, descriptor-associated mount observations. No traversal or UUID query."""
+"""Bounded, descriptor-associated mount observations. No traversal or startup authority."""
 
 from dataclasses import dataclass
 import errno
 import os
+from pathlib import Path
 import re
 import stat
+import struct
 import sys
 from typing import Optional, Tuple
+from uuid import UUID
 
-from .deployment import Check, DeploymentPolicy, Readiness, Reason, Retry
-from .storage_identity import Acquisition, StorageIdentityEvidence, parse_mountinfo
+from .deployment import Check, DeploymentPolicy, Readiness, Reason, Report, Retry
+from .storage_identity import (
+    Acquisition, StorageIdentityEvidence, UUIDEvidence, evaluate_storage_identity, parse_mountinfo,
+)
+
+
+# Linux arm64 generic _IOR(0x15, 0, struct fsuuid2). No native padding.
+_FSUUID = struct.Struct("=B16s")
+_GETFSUUID = (2 << 30) | (_FSUUID.size << 16) | (0x15 << 8)
+_UUID_FAILURES = (Reason.NATIVE_FACILITY_UNSUPPORTED, Reason.UUID_INVALID)
 
 
 _MOUNTINFO = "/proc/thread-self/mountinfo"
@@ -23,7 +34,7 @@ _REASONS = (
     Reason.NATIVE_PLATFORM_UNSUPPORTED, Reason.NATIVE_FACILITY_UNSUPPORTED,
     Reason.FDINFO_INVALID, Reason.ACQUISITION_LIMIT_EXCEEDED,
     Reason.ACQUISITION_CLEANUP_FAILED, Reason.EVIDENCE_INCONSISTENT,
-    Reason.EVIDENCE_UNAVAILABLE,
+    Reason.EVIDENCE_UNAVAILABLE, Reason.UUID_INVALID,
 )
 
 
@@ -35,17 +46,33 @@ class IdentityAcquisition:
 
     def __post_init__(self):
         e = self.evidence
-        if (not isinstance(e, StorageIdentityEvidence) or e.uuid is not None
+        if (not isinstance(e, StorageIdentityEvidence)
                 or type(self.consistent) is not bool or type(self.findings) is not tuple
                 or any(not isinstance(c, Check) or c.reason not in _REASONS
                        or c.readiness is not Readiness.UNKNOWN for c in self.findings)):
             raise ValueError("Invalid mount acquisition")
         if self.consistent:
-            if e.acquisition is not Acquisition.COMPLETE or self.findings:
+            if e.acquisition is not Acquisition.COMPLETE:
                 raise ValueError("Contradictory mount acquisition")
-        elif (not self.findings or e.acquisition is Acquisition.COMPLETE
-              or e.mountinfo or e.effective_mount_id is not None):
-            raise ValueError("Untrusted mount acquisition")
+            if self.findings and (len(self.findings) != 1 or e.uuid is not None
+                                  or self.findings[0].reason not in _UUID_FAILURES
+                                  or self.findings[0].retry is not Retry.OPERATOR):
+                raise ValueError("Contradictory UUID finding")
+            if self.findings or e.uuid is not None:
+                _validate_uuid_target(e)
+        else:
+            # A bad UUID response alone cannot dispute the mount observation.
+            if (not self.findings or all(c.reason is Reason.UUID_INVALID for c in self.findings)
+                    or e.acquisition is Acquisition.COMPLETE or e.uuid is not None
+                    or e.mountinfo or e.effective_mount_id is not None):
+                raise ValueError("Untrusted mount acquisition")
+
+    def identity_report(self, policy: DeploymentPolicy) -> Report:
+        """Preserve provider failures alongside independently evaluated mount facts."""
+        if not self.consistent:
+            return Report(self.findings)
+        identity = evaluate_storage_identity(policy, self.evidence)
+        return Report(identity.checks + self.findings)
 
 
 class _Linux:
@@ -58,6 +85,17 @@ class _Linux:
     @staticmethod
     def descriptor_supported():
         return hasattr(os, "O_PATH")
+
+    @staticmethod
+    def uuid_supported():
+        return (os.uname().machine == "aarch64" and struct.calcsize("P") == 8
+                and sys.byteorder == "little")
+
+    @staticmethod
+    def get_uuid(fd, buffer):
+        import fcntl
+
+        return fcntl.ioctl(fd, _GETFSUUID, buffer, True)
 
     @staticmethod
     def namespace():
@@ -173,7 +211,63 @@ def _topology(mounts, archive, mount_id):
     return relevant
 
 
-def _observe(ops, archive, fd, cleanup):
+def _uuid_target(mounts, archive, mount_id):
+    """Limit the query to an unambiguous covering ext4 directory mount."""
+    chain = sorted((m for m in mounts if m.mountpoint == archive or m.mountpoint in archive.parents),
+                   key=lambda m: len(m.mountpoint.parts))
+    if (not chain or chain[0].mountpoint != Path("/")
+            or len({m.mountpoint for m in chain}) != len(chain)
+            or any(child.parent_id != parent.mount_id for parent, child in zip(chain, chain[1:]))):
+        return None
+    root = chain[0]
+    if root.parent_id != root.mount_id and any(m.mount_id == root.parent_id for m in mounts):
+        return None
+    actual = chain[-1]
+    if actual.mount_id == mount_id and actual.filesystem_type == "ext4":
+        return actual
+    return None
+
+
+def _validate_uuid_target(e):
+    if not e.mountinfo.endswith("\n"):
+        raise ValueError("Incomplete UUID association")
+    mount = _uuid_target(parse_mountinfo(e.mountinfo), e.archive_directory, e.effective_mount_id)
+    if mount is None:
+        raise ValueError("Invalid UUID association")
+    if e.uuid is not None:
+        try:
+            parsed = UUID(e.uuid.value)
+        except ValueError:
+            raise ValueError("Invalid observed UUID") from None
+        if not parsed.int or str(parsed) != e.uuid.value or e.uuid.device != mount.device:
+            raise ValueError("Invalid observed UUID")
+
+
+def _query_uuid(ops, fd, device, findings):
+    """Keep UUID-only operator findings separate from mount-window failures."""
+    if not ops.uuid_supported():
+        findings.append(_issue(Reason.NATIVE_FACILITY_UNSUPPORTED))
+        return None
+    buffer = bytearray(_FSUUID.size)
+    try:
+        result = ops.get_uuid(fd, buffer)
+    except OSError as exc:
+        if exc.errno in (errno.EBADF, errno.ESTALE, errno.ENODEV):
+            raise _disputed() from None
+        if exc.errno in (errno.ENOTTY, errno.EOPNOTSUPP, errno.ENOSYS):
+            findings.append(_issue(Reason.NATIVE_FACILITY_UNSUPPORTED))
+        # The existing evaluator reports UUID_UNAVAILABLE for missing values.
+        return None
+    if type(result) is int and result == 0 and len(buffer) == _FSUUID.size:
+        length, raw = _FSUUID.unpack(buffer)
+        if length == 16 and any(raw):
+            return UUIDEvidence(device, str(UUID(bytes=raw)))
+    findings.append(_issue(Reason.UUID_INVALID))
+    return None
+
+
+def _observe(ops, policy, fd, cleanup, uuid_findings):
+    archive = policy.archive_directory
     try:
         namespace = ops.namespace()
         first, before = _table(ops, cleanup)
@@ -181,6 +275,7 @@ def _observe(ops, archive, fd, cleanup):
         raise _Failure(Reason.EVIDENCE_UNAVAILABLE, Retry.AUTOMATIC,
                        Acquisition.UNAVAILABLE) from None
     mount_id = None
+    uuid = None
     if fd is not None and before is not None:
         if not ops.descriptor_supported():
             raise _Failure(Reason.NATIVE_FACILITY_UNSUPPORTED)
@@ -191,6 +286,11 @@ def _observe(ops, archive, fd, cleanup):
             raise _Failure(Reason.EVIDENCE_UNAVAILABLE)
         source = _FDINFO + str(fd)
         mount_id = _mount_id(_read_source(ops, source, _READ_LIMIT, cleanup))
+
+        target = _uuid_target(before, archive, mount_id)
+        if (not cleanup and target is not None and target.mountpoint == policy.mountpoint
+                and target.device == descriptor.device):
+            uuid = _query_uuid(ops, fd, descriptor.device, uuid_findings)
 
     last, after = _table(ops, cleanup)
     if mount_id is not None:
@@ -217,7 +317,7 @@ def _observe(ops, archive, fd, cleanup):
             if (mount not in covering or
                     any(len(m.mountpoint.parts) > len(mount.mountpoint.parts) for m in covering)):
                 raise _disputed()
-    return StorageIdentityEvidence(Acquisition.COMPLETE, archive, first, mount_id)
+    return StorageIdentityEvidence(Acquisition.COMPLETE, archive, first, mount_id, uuid)
 
 
 def acquire_storage_identity(policy: DeploymentPolicy, directory_fd: Optional[int], *,
@@ -229,11 +329,12 @@ def acquire_storage_identity(policy: DeploymentPolicy, directory_fd: Optional[in
     ops = _Linux() if operations is None else operations
     archive = policy.archive_directory
     issues = []
+    uuid_findings = []
     status = Acquisition.INCOMPLETE
     try:
         if not ops.supported():
             raise _Failure(Reason.NATIVE_PLATFORM_UNSUPPORTED, status=Acquisition.UNAVAILABLE)
-        evidence = _observe(ops, archive, directory_fd, issues)
+        evidence = _observe(ops, policy, directory_fd, issues, uuid_findings)
     except _Failure as failure:
         issues.append(failure.issue)
         status = failure.status
@@ -243,5 +344,6 @@ def acquire_storage_identity(policy: DeploymentPolicy, directory_fd: Optional[in
         issues.append(_issue(reason, Retry.AUTOMATIC))
     if issues:
         # Strip stale observations even for callers evaluating the nested value alone.
-        return IdentityAcquisition(StorageIdentityEvidence(status, archive), False, tuple(issues))
-    return IdentityAcquisition(evidence, True)
+        return IdentityAcquisition(StorageIdentityEvidence(status, archive), False,
+                                   tuple(issues + uuid_findings))
+    return IdentityAcquisition(evidence, True, tuple(uuid_findings))

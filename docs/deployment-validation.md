@@ -63,7 +63,15 @@ out of tracked reports. A failed prerequisite stops progression.
   missing descriptors and the absence of positive identity without a UUID.
   Verify wrapper invariants, initial versus final fdinfo failures, root
   parent visibility and topology changes independent of mount options.
-- [ ] Review filesystem UUID acquisition (13.2.2d.2b), directory and
+- [x] Exercise [descriptor-associated UUID acquisition](deployment.md#descriptor-associated-filesystem-uuid)
+  (13.2.2d.2b) using simulated architecture, ioctl buffers, error responses
+  and changing mount observations. Verify the coherent UUID failure retry
+  invariant and composition of independent provider and integrated findings.
+- [ ] Confirm the target UAPI request, response size and layout, kernel ext4
+  support, independent UUID agreement and unprivileged access in both service
+  contexts during separately authorized native acceptance. Synthetic tests
+  cannot establish these properties.
+- [ ] Review directory and
   effective access acquisition (13.2.2d.3), then descriptor capacity and
   observation consistency (13.2.2d.4) separately.
 - [ ] Validate native available counters, quota limitations and policy margins
@@ -101,7 +109,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 604).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 639).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

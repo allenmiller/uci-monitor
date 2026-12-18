@@ -3,15 +3,20 @@
 from contextlib import ExitStack
 from dataclasses import FrozenInstanceError, replace
 import errno
+import fcntl
 from pathlib import Path
 import stat
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from uci_monitor.deployment import Check, DeploymentPolicy, Readiness, Reason, Retry
-from uci_monitor.directory_safety import DirectorySafetyEvidence, ServiceIdentity
-from uci_monitor.linux_mounts import IdentityAcquisition, _Descriptor, acquire_storage_identity
-from uci_monitor.storage_capacity import CapacityEvidence
+from uci_monitor.deployment import Check, DeploymentPolicy, Readiness, Reason, Report, Retry
+from uci_monitor.directory_safety import (
+    Access, ComponentStatus, DirectoryAccess, DirectoryComponent, DirectoryMetadata,
+    DirectorySafetyEvidence, ServiceIdentity,
+)
+from uci_monitor.linux_mounts import IdentityAcquisition, _Descriptor, _Linux, acquire_storage_identity
+from uci_monitor.storage_capacity import CapacityEvidence, CapacityMeasurement
 from uci_monitor.storage_identity import (
     Acquisition, StorageIdentityEvidence, UUIDEvidence, evaluate_storage_identity,
 )
@@ -64,6 +69,13 @@ class Script:
 
     def descriptor_supported(self):
         return self.facility_ok
+
+    def uuid_supported(self):
+        return True
+
+    def get_uuid(self, fd, buffer):
+        # Exercise the original mount-only expectations with a transient failure.
+        raise OSError(errno.EAGAIN, "PRIVATE")
 
     def namespace(self):
         return take(self.namespaces)
@@ -355,12 +367,12 @@ class LinuxMountTests(unittest.TestCase):
         for secret in ("PRIVATE", str(PATH), UUID, "/proc/"):
             self.assertNotIn(secret, repr(result) + repr(result.findings))
 
-    def test_cannot_wrap_stale_or_uuid_evidence(self):
+    def test_cannot_wrap_stale_or_unassociated_uuid_evidence(self):
         valid = StorageIdentityEvidence(Acquisition.COMPLETE, PATH, TABLE.decode(), 20)
         with self.assertRaises(ValueError):
             IdentityAcquisition(valid, False)
         with self.assertRaises(ValueError):
-            IdentityAcquisition(replace(valid, uuid=UUIDEvidence((8, 2), UUID)), True)
+            IdentityAcquisition(replace(valid, uuid=UUIDEvidence((8, 1), UUID)), True)
         with self.assertRaises(ValueError):
             IdentityAcquisition(valid, True, (Check(Reason.CONFIG_VALID, Readiness.READY, Retry.NONE),))
 
@@ -387,9 +399,7 @@ class LinuxMountTests(unittest.TestCase):
             Check(Reason.NATIVE_PLATFORM_UNSUPPORTED, Readiness.UNKNOWN, Retry.OPERATOR),))
 
     def test_linux_adapter_only_uses_read_only_thread_sources(self):
-        import fcntl
         import os
-        from types import SimpleNamespace
         from unittest.mock import call
 
         ns = SimpleNamespace(st_dev=4, st_ino=5)
@@ -408,7 +418,8 @@ class LinuxMountTests(unittest.TestCase):
             mock("os.major", return_value=8)
             mock("os.minor", return_value=2)
             flags = mock("fcntl.fcntl", return_value=os.O_RDONLY)
-            mock("fcntl.ioctl", side_effect=AssertionError)
+            mock("os.uname", return_value=SimpleNamespace(machine="aarch64"))
+            mock("fcntl.ioctl", side_effect=OSError(errno.EAGAIN, "PRIVATE"))
             result = acquire_storage_identity(POLICY, 0)
         self.assert_reason(result, Reason.UUID_UNAVAILABLE)
         self.assertEqual(namespaces.call_args_list, [call("/proc/thread-self/ns/mnt")] * 2)
@@ -518,3 +529,333 @@ class LinuxMountTests(unittest.TestCase):
         ops = Script(descriptors=(OSError(errno.EBADF, "PRIVATE"),))
         self.failure(ops, Reason.EVIDENCE_INCONSISTENT)
         self.assertEqual(ops.borrowed, [7])
+
+
+# Asymmetric bytes catch both UUID field swapping and accidental bytes_le conversion.
+RAW = bytes.fromhex("0123456789abcdef1032547698badcfe")
+CANONICAL = "01234567-89ab-cdef-1032-547698badcfe"
+MATCH = replace(POLICY, filesystem_uuid=CANONICAL)
+RESPONSE = b"\x10" + RAW
+
+
+class UUIDScript(Script):
+    def __init__(self, *args, response=RESPONSE, result=0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.response = response
+        self.result = result
+        self.queries = []
+
+    def get_uuid(self, fd, buffer):
+        self.queries.append((fd, bytes(buffer), tuple(self.paths), tuple(self.borrowed)))
+        if isinstance(self.response, BaseException):
+            raise self.response
+        buffer[:] = self.response
+        return self.result
+
+
+class LinuxUUIDTests(unittest.TestCase):
+    def observe(self, ops, fd=7, policy=MATCH):
+        try:
+            return acquire_storage_identity(policy, fd, operations=ops)
+        finally:
+            self.assertNotIn(fd, ops.closed)
+            self.assertEqual(ops.closed, ops.opened)
+            self.assertLessEqual(len(ops.queries), 1)
+
+    def disputed(self, ops):
+        result = self.observe(ops)
+        self.assertEqual(len(ops.queries), 1)
+        self.assertFalse(result.consistent)
+        self.assertEqual(result.evidence, StorageIdentityEvidence(Acquisition.INCOMPLETE, PATH))
+        self.assertEqual(evaluate_storage_identity(POLICY, result.evidence).readiness,
+                         Readiness.UNKNOWN)
+        self.assertNotIn(Reason.UUID_MISMATCH, [c.reason for c in result.findings])
+        return result
+
+    def uuid_failure(self, ops, reason):
+        result = self.observe(ops)
+        self.assertTrue(result.consistent)
+        self.assertEqual(result.evidence, StorageIdentityEvidence(
+            Acquisition.COMPLETE, PATH, TABLE.decode(), 20))
+        self.assertEqual(result.findings, (Check(reason, Readiness.UNKNOWN, Retry.OPERATOR),))
+        nested = evaluate_storage_identity(MATCH, result.evidence)
+        self.assertEqual(nested.checks, (Check(Reason.UUID_UNAVAILABLE, Readiness.UNKNOWN,
+                                              Retry.AUTOMATIC),))
+        self.assertEqual(result.identity_report(MATCH).retry, Retry.OPERATOR)
+        return result
+
+    def test_ioctl_encoding_mutation_and_same_borrowed_fd(self):
+        def ioctl(fd, request, buffer, mutate):
+            self.assertEqual((fd, request), (0, 0x80111500))
+            self.assertIs(mutate, True)
+            self.assertIsInstance(buffer, bytearray)
+            self.assertEqual(bytes(buffer), bytes(17))
+            buffer[:] = RESPONSE
+            return 0
+
+        ops = UUIDScript()
+        with patch.object(ops, "get_uuid", _Linux.get_uuid), patch.object(
+                fcntl, "ioctl", side_effect=ioctl) as query:
+            result = self.observe(ops, fd=0)
+        query.assert_called_once()
+        self.assertEqual(result.evidence.uuid, UUIDEvidence((8, 2), CANONICAL))
+        self.assertEqual(result.identity_report(MATCH).readiness, Readiness.READY)
+
+    def test_one_query_inside_revalidation_window(self):
+        ops = UUIDScript()
+        result = self.observe(ops, fd=0)
+        self.assertEqual(ops.queries, [(0, bytes(17), (MOUNT, FDINFO + "0"), (0,))])
+        self.assertEqual(ops.borrowed, [0, 0])
+        self.assertEqual(ops.paths, [MOUNT, FDINFO + "0"] * 2)
+        self.assertEqual(result.findings, ())
+        self.assertEqual(result.evidence.uuid.value, CANONICAL)
+
+    def test_aarch64_abi_guard(self):
+        for machine, size, order, supported in (
+            ("aarch64", 8, "little", True), ("x86_64", 8, "little", False),
+            ("aarch64", 4, "little", False), ("aarch64", 8, "big", False),
+        ):
+            with patch("os.uname", return_value=SimpleNamespace(machine=machine)), \
+                    patch("struct.calcsize", return_value=size), patch("sys.byteorder", order):
+                self.assertIs(_Linux.uuid_supported(), supported)
+
+    def test_unsupported_abi_keeps_mount(self):
+        ops = UUIDScript()
+        with patch.object(ops, "uuid_supported", return_value=False):
+            self.uuid_failure(ops, Reason.NATIVE_FACILITY_UNSUPPORTED)
+        self.assertFalse(ops.queries)
+
+    def test_unsupported_platform_skips_ioctl(self):
+        ops = UUIDScript()
+        ops.platform_ok = False
+        result = self.observe(ops)
+        self.assertFalse(ops.queries)
+        self.assertEqual(result.findings[0].reason, Reason.NATIVE_PLATFORM_UNSUPPORTED)
+
+    def test_root_mount_descriptor_association(self):
+        policy = replace(MATCH, mountpoint=Path("/"))
+        ops = UUIDScript((ROOT,), (b"mnt_id: 10\n",), (ROOT_FD,))
+        result = self.observe(ops, policy=policy)
+        self.assertEqual(result.evidence.uuid, UUIDEvidence((8, 1), CANONICAL))
+        self.assertEqual(evaluate_storage_identity(policy, result.evidence).readiness, Readiness.READY)
+
+    def test_policy_mismatch_keeps_observed_value(self):
+        result = self.observe(UUIDScript(), policy=POLICY)
+        self.assertEqual(result.evidence.uuid.value, CANONICAL)
+        self.assertEqual(result.identity_report(POLICY).checks, (
+            Check(Reason.UUID_MISMATCH, Readiness.BLOCKED, Retry.OPERATOR),))
+
+    def test_no_descriptor_or_absent_mount(self):
+        for ops, fd, reason in ((UUIDScript(), None, Reason.EVIDENCE_UNAVAILABLE),
+                                (UUIDScript((ROOT,)), None, Reason.MOUNT_ABSENT),
+                                (UUIDScript((ROOT,), (b"mnt_id: 10\n",), (ROOT_FD,)),
+                                 7, Reason.MOUNT_ABSENT)):
+            result = self.observe(ops, fd)
+            self.assertFalse(ops.queries)
+            self.assertEqual(result.identity_report(MATCH).checks[0].reason, reason)
+
+    def test_wrong_type_ambiguous_mount_and_device_conflict_skip_query(self):
+        for ops in (UUIDScript((TABLE.replace(b"ext4 disk", b"xfs disk"),)),
+                    UUIDScript((TABLE + STACK,)), UUIDScript(descriptors=(ROOT_FD,))):
+            result = self.observe(ops)
+            self.assertFalse(ops.queries)
+            self.assertNotEqual(result.identity_report(MATCH).readiness, Readiness.READY)
+
+    def test_invalid_length_byte(self):
+        for length in (0, 1, 15, 17, 255):
+            self.uuid_failure(UUIDScript(response=bytes([length]) + RAW), Reason.UUID_INVALID)
+
+    def test_nil_response(self):
+        self.uuid_failure(UUIDScript(response=b"\x10" + bytes(16)), Reason.UUID_INVALID)
+
+    def test_malformed_buffer_sizes(self):
+        for response in (b"", RESPONSE[:-1], RESPONSE + b"x"):
+            self.uuid_failure(UUIDScript(response=response), Reason.UUID_INVALID)
+
+    def test_unexpected_ioctl_return(self):
+        for result in (False, 1, -1, b"", None):
+            self.uuid_failure(UUIDScript(result=result), Reason.UUID_INVALID)
+
+    def test_unavailable_ioctl(self):
+        for code in (errno.ENOTTY, errno.EOPNOTSUPP, errno.ENOSYS):
+            self.uuid_failure(UUIDScript(response=OSError(code, "PRIVATE")),
+                              Reason.NATIVE_FACILITY_UNSUPPORTED)
+
+    def test_permission_and_transient_failures_preserve_mount(self):
+        for code in (errno.EPERM, errno.EACCES, errno.EAGAIN, errno.EIO, errno.EINTR, errno.EINVAL):
+            result = self.observe(UUIDScript(response=OSError(code, "PRIVATE")))
+            self.assertTrue(result.consistent)
+            self.assertEqual(result.findings, ())
+            self.assertEqual(result.evidence.effective_mount_id, 20)
+            self.assertEqual(result.identity_report(MATCH).checks, (
+                Check(Reason.UUID_UNAVAILABLE, Readiness.UNKNOWN, Retry.AUTOMATIC),))
+
+    def test_uuid_failure_retains_independent_mount_violation(self):
+        table = TABLE.replace(b"8:2 / ", b"8:2 /subdir ")
+        result = self.observe(UUIDScript((table,), response=OSError(errno.ENOTTY, "PRIVATE")))
+        report = result.identity_report(MATCH)
+        self.assertEqual(report.readiness, Readiness.BLOCKED)
+        self.assertEqual(report.retry, Retry.OPERATOR)
+        self.assertCountEqual([c.reason for c in report.checks], [
+            Reason.MOUNT_SUBDIRECTORY, Reason.UUID_UNAVAILABLE, Reason.NATIVE_FACILITY_UNSUPPORTED])
+
+    def test_descriptor_lifetime_errno(self):
+        for code in (errno.EBADF, errno.ESTALE, errno.ENODEV):
+            result = self.disputed(UUIDScript(response=OSError(code, "PRIVATE")))
+            self.assertEqual(result.findings[0].reason, Reason.EVIDENCE_INCONSISTENT)
+
+    def test_success_then_descriptor_change(self):
+        for changed in (ROOT_FD, replace(FD, inode=42), replace(FD, access_mode=2)):
+            self.disputed(UUIDScript(descriptors=(FD, changed)))
+
+    def test_success_then_namespace_change(self):
+        ops = UUIDScript()
+        ops.namespaces.append((4, 6))
+        self.disputed(ops)
+
+    def test_success_then_mount_replacement_or_absence(self):
+        for table in (ROOT, TABLE + STACK, TABLE.replace(b"8:2", b"8:3")):
+            self.disputed(UUIDScript((TABLE, table)))
+
+    def test_success_then_fdinfo_change(self):
+        self.disputed(UUIDScript(infos=(INFO, b"mnt_id: 10\n")))
+
+    def test_success_then_cleanup_failure(self):
+        ops = UUIDScript()
+        ops.closing_errors.add(103)
+        result = self.disputed(ops)
+        self.assertEqual(result.findings[0].reason, Reason.ACQUISITION_CLEANUP_FAILED)
+
+    def test_operator_finding_survives_revalidation_failure(self):
+        result = self.disputed(UUIDScript((TABLE, ROOT), response=b"bad"))
+        self.assertEqual(result.identity_report(MATCH).retry, Retry.OPERATOR)
+        self.assertCountEqual([c.reason for c in result.findings],
+                              [Reason.EVIDENCE_INCONSISTENT, Reason.UUID_INVALID])
+
+    def test_unexpected_exception_propagates(self):
+        ops = UUIDScript(response=RuntimeError("fixture defect"))
+        with self.assertRaises(RuntimeError):
+            self.observe(ops)
+        self.assertEqual(ops.closed, [100, 101])
+
+    def test_wrapper_rejects_invalid_uuid_associations(self):
+        good = self.observe(UUIDScript()).evidence
+        for bad in (replace(good, effective_mount_id=None), replace(good, effective_mount_id=10),
+                    replace(good, mountinfo=ROOT.decode()), replace(good, mountinfo="bad\n"),
+                    replace(good, mountinfo=good.mountinfo[:-1]),
+                    replace(good, uuid=UUIDEvidence((8, 3), CANONICAL)),
+                    replace(good, uuid=UUIDEvidence((8, 2), CANONICAL.upper())),
+                    replace(good, uuid=UUIDEvidence((8, 2), "PRIVATE")),
+                    replace(good, uuid=UUIDEvidence((8, 2), "00000000-0000-0000-0000-000000000000"))):
+            with self.assertRaises(ValueError):
+                IdentityAcquisition(bad, True)
+
+    def test_wrapper_rejects_mixed_success_and_failure(self):
+        good = self.observe(UUIDScript()).evidence
+        invalid = Check(Reason.UUID_INVALID, Readiness.UNKNOWN, Retry.OPERATOR)
+        with self.assertRaises(ValueError):
+            IdentityAcquisition(good, True, (invalid,))
+        with self.assertRaises(ValueError):
+            IdentityAcquisition(replace(good, uuid=None), True, (invalid, invalid))
+        with self.assertRaises(ValueError):
+            IdentityAcquisition(replace(good, uuid=None, effective_mount_id=None), True, (invalid,))
+
+    def test_coherent_uuid_failure_requires_operator_retry(self):
+        evidence = replace(self.observe(UUIDScript()).evidence, uuid=None)
+        for reason in (Reason.UUID_INVALID, Reason.NATIVE_FACILITY_UNSUPPORTED):
+            finding = Check(reason, Readiness.UNKNOWN, Retry.OPERATOR)
+            IdentityAcquisition(evidence, True, (finding,))
+            # Isolate the wrapper's invariant from Check's own retry validation.
+            with patch.object(Check, "__post_init__", return_value=None):
+                automatic = replace(finding, retry=Retry.AUTOMATIC)
+            with self.assertRaisesRegex(ValueError, "^Contradictory UUID finding$"):
+                IdentityAcquisition(evidence, True, (automatic,))
+
+    def test_unsupported_ioctl_provider_finding_composes_with_integrated_checks(self):
+        service = ServiceIdentity(1234, 1235, ())
+        safe = DirectoryAccess(search=Access.ALLOWED, write=Access.ADMIN_DENIED)
+        full = DirectoryAccess(Access.ALLOWED, Access.ALLOWED, Access.ALLOWED)
+        directory = DirectorySafetyEvidence(Acquisition.COMPLETE, PATH, service, True, (
+            DirectoryComponent(Path("/"), ComponentStatus.PRESENT,
+                               DirectoryMetadata(stat.S_IFDIR | 0o755, 0, 0, (8, 1), 1, 10), safe),
+            DirectoryComponent(PATH.parent, ComponentStatus.PRESENT,
+                               DirectoryMetadata(stat.S_IFDIR | 0o755, 0, 0, (8, 1), 2, 10), safe),
+            DirectoryComponent(PATH, ComponentStatus.PRESENT, DirectoryMetadata(
+                stat.S_IFDIR | 0o700, service.uid, service.gid, FD.device, FD.inode, 20), full),
+        ))
+        capacity = CapacityEvidence(Acquisition.COMPLETE, PATH, True, 20, FD.device,
+                                    CapacityMeasurement(4096, 100, 50, 40, 100, 50, 40))
+        control = StorageEvidence(self.observe(UUIDScript()).evidence, directory, capacity, True)
+        self.assertEqual(evaluate_storage_readiness(MATCH, service, control).readiness,
+                         Readiness.READY)
+
+        result = self.observe(UUIDScript(response=OSError(errno.ENOTTY, "PRIVATE")))
+        nested = evaluate_storage_identity(MATCH, result.evidence)
+        self.assertEqual((nested.readiness, nested.retry), (Readiness.UNKNOWN, Retry.AUTOMATIC))
+        standalone = result.identity_report(MATCH)
+        self.assertEqual((standalone.readiness, standalone.retry), (Readiness.UNKNOWN, Retry.OPERATOR))
+        provider = Check(Reason.NATIVE_FACILITY_UNSUPPORTED, Readiness.UNKNOWN, Retry.OPERATOR)
+        self.assertEqual(result.findings, (provider,))
+        bundle = StorageEvidence(result.evidence, directory, capacity, result.consistent)
+        with patch("uci_monitor.storage_readiness.evaluate_storage_identity",
+                   wraps=evaluate_storage_identity) as identity:
+            integrated = evaluate_storage_readiness(MATCH, service, bundle)
+            self.assertEqual(integrated.checks, nested.checks)
+            self.assertEqual((integrated.readiness, integrated.retry),
+                             (Readiness.UNKNOWN, Retry.AUTOMATIC))
+            combined = Report(integrated.checks + result.findings)
+            identity.assert_called_once_with(MATCH, result.evidence)
+        self.assertCountEqual(combined.checks, (*integrated.checks, provider))
+        self.assertEqual(combined, standalone)
+        self.assertEqual((combined.readiness, combined.retry), (Readiness.UNKNOWN, Retry.OPERATOR))
+
+    def test_integrated_identity_does_not_authorize_other_subsystems(self):
+        result = self.observe(UUIDScript())
+        directory = DirectorySafetyEvidence(Acquisition.UNAVAILABLE, PATH, None, False, ())
+        capacity = CapacityEvidence(Acquisition.UNAVAILABLE, PATH, True)
+        bundle = StorageEvidence(result.evidence, directory, capacity, result.consistent)
+        report = evaluate_storage_readiness(MATCH, ServiceIdentity(1, 2, ()), bundle)
+        self.assertIn(Check(Reason.STORAGE_IDENTITY_VALID, Readiness.READY, Retry.NONE), report.checks)
+        self.assertEqual(report.readiness, Readiness.UNKNOWN)
+
+    def test_privacy(self):
+        for ops in (UUIDScript(), UUIDScript(response=PermissionError(errno.EPERM, "PRIVATE"))):
+            result = self.observe(ops)
+            report = result.identity_report(POLICY)
+            public = repr(result) + repr(result.evidence) + repr(report)
+            for secret in ("PRIVATE", CANONICAL, UUID, str(PATH), "8:2"):
+                self.assertNotIn(secret, public)
+
+    def test_synthetic_isolation(self):
+        with ExitStack() as stack:
+            for target in ("os.open", "os.read", "os.fstat", "os.stat", "os.close", "os.uname",
+                           "fcntl.fcntl", "fcntl.ioctl", "subprocess.Popen", "socket.socket"):
+                stack.enter_context(patch(target, side_effect=AssertionError(target)))
+            self.assertEqual(self.observe(UUIDScript()).identity_report(MATCH).readiness,
+                             Readiness.READY)
+
+    def test_preexisting_cleanup_failure_prevents_query(self):
+        ops = UUIDScript()
+        ops.closing_errors.add(101)
+        result = self.observe(ops)
+        self.assertFalse(ops.queries)
+        self.assertFalse(result.consistent)
+        self.assertIsNone(result.evidence.uuid)
+
+    def test_no_query_for_invalid_parent_chain(self):
+        ops = UUIDScript((TABLE.replace(b"20 10", b"20 9"),))
+        result = self.observe(ops)
+        self.assertFalse(ops.queries)
+        self.assertEqual(result.identity_report(MATCH).checks[0].reason,
+                         Reason.EVIDENCE_INCONSISTENT)
+
+    def test_success_then_failed_read_never_leaks_uuid(self):
+        result = self.disputed(UUIDScript((TABLE, OSError(errno.EIO, "PRIVATE"))))
+        self.assertEqual(result.identity_report(POLICY).readiness, Readiness.UNKNOWN)
+
+    def test_recovery_after_unsupported_uuid(self):
+        ops = UUIDScript(response=OSError(errno.ENOTTY, "PRIVATE"))
+        self.uuid_failure(ops, Reason.NATIVE_FACILITY_UNSUPPORTED)
+        result = self.observe(UUIDScript())
+        self.assertEqual(result.identity_report(MATCH).retry, Retry.NONE)
+        self.assertTrue(result.consistent)

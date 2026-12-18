@@ -530,8 +530,8 @@ Keep separate review gates after the portable evaluator.
 
 - **13.2.2d.2a** acquires descriptor-associated mount evidence. Only
   synthetic validation has been performed.
-- **13.2.2d.2b** would acquire filesystem UUID evidence. `FS_IOC_GETFSUUID`
-  remains a candidate pending target ABI, kernel and service-context tests.
+- **13.2.2d.2b** adds [filesystem UUID acquisition](#descriptor-associated-filesystem-uuid).
+  Target ABI, kernel and service-context tests remain pending.
   No privilege expansion or silent fallback is approved.
 - **13.2.2d.3** would acquire directory metadata and effective access using
   descriptor-relative no-follow traversal. Independently corroborate
@@ -590,12 +590,17 @@ Mount options are outside the identity comparison.
 
 **Result contract.** Frozen `IdentityAcquisition` carries `evidence`,
 `consistent` and a tuple of sanitized acquisition findings. A consistent
-result requires COMPLETE acquisition and no findings. Completeness describes
-the read through EOF. The evaluator still decides mount table syntax validity.
+result requires COMPLETE mount acquisition. Completeness describes the read
+through EOF. The evaluator still decides mount table syntax validity.
+The only permitted finding on a coherent window is one UUID-specific
+operator finding for an associated ext4 mount with no usable UUID.
+The wrapper independently requires `Retry.OPERATOR` for this finding.
+Transient UUID failures leave the UUID absent and add no provider finding.
+Valid UUID evidence requires the matching mount ID and device and no findings.
 A disputed result requires at least one sanitized failure and INCOMPLETE or
 UNAVAILABLE evidence. Retain those findings for retry decisions.
 The standalone evaluator sees only the nested
-evidence and cannot diagnose every provider failure. Acquisition failures
+evidence and cannot diagnose every provider failure. Mount-window failures
 clear the nested table, mount ID and UUID and set consistency false, so
 even direct evaluation cannot infer stale presence, absence or mismatches.
 Propagate a disputed window to the integrated contract. Do not infer a
@@ -615,17 +620,65 @@ trusted prefix here. Independent cleanup failures remain separate findings.
 | Changed namespace, relevant topology, descriptor identity or device disagreement | INCOMPLETE | EVIDENCE_INCONSISTENT, unknown / automatic |
 | Uncertain close | INCOMPLETE | ACQUISITION_CLEANUP_FAILED, unknown / operator |
 | Identical complete but syntactically malformed mount tables | COMPLETE | Evaluator returns MOUNTINFO_INVALID, unknown / operator |
-| Stable valid mount evidence | COMPLETE | Existing evaluator applies mount rules. UUID_UNAVAILABLE prevents positive identity |
+| Stable valid mount evidence | COMPLETE | Existing mount rules apply. Positive identity also requires a matching UUID |
 
 Only final mount ID parsing uses the revalidation classification. Read
 limits, decoding failures and independent close failures retain their
 operator dispositions on either sample.
 
-The UUID field is always absent in this increment. Preserve independent
-mount findings when UUID acquisition is unavailable. There is no device
-lookup, UUID ioctl or privilege escalation. No errno alone establishes
-permanent administrative denial. Unexpected programming exceptions propagate.
-Public diagnostics must use check codes only.
+### Descriptor-associated filesystem UUID
+
+The Linux provider uses the same borrowed readable directory descriptor
+for a single `FS_IOC_GETFSUUID` query after the initial fdinfo and device
+checks and before the second mount table, fdinfo, descriptor and namespace
+checks. Require an unambiguous covering ext4 mount at the configured
+mountpoint. Skip the query for a missing descriptor, exposed fallback,
+contradictory topology or device, or prior cleanup failure. The query
+observes the filesystem UUID independently of the configured UUID.
+
+**ABI.** Initially target little-endian Linux AArch64 with 64-bit pointers.
+The [Linux 6.18 filesystem UAPI](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h)
+defines `struct fsuuid2` as one length byte followed by 16 bytes. The
+[generic ioctl layout](https://github.com/torvalds/linux/blob/v6.18/include/uapi/asm-generic/ioctl.h)
+encodes `_IOR(0x15, 0, struct fsuuid2)` as
+`(2 << 30) | (17 << 16) | (0x15 << 8) = 0x80111500`.
+The [ext4 driver](https://github.com/torvalds/linux/blob/v6.18/fs/ext4/super.c)
+sets the superblock UUID and the [generic ioctl](https://github.com/torvalds/linux/blob/v6.18/fs/ioctl.c)
+copies those bytes to userspace. With a zeroed mutable 17-byte buffer and
+mutation enabled, [Python fcntl.ioctl](https://docs.python.org/3.13/library/fcntl.html#fcntl.ioctl)
+returns the integer status and updates the buffer. Require integer zero,
+exact buffer size, length byte 16 and a non-nil UUID. Preserve byte order
+with `UUID(bytes=...)` and canonical lowercase hyphenated text.
+
+Use `result.identity_report(policy)` for standalone retry decisions. On a
+coherent window it combines the existing evaluator's findings with any
+independent UUID acquisition failure. Nested evidence alone still fails
+closed for missing UUIDs but lacks the operator diagnosis. On a disputed
+window use the sanitized acquisition failures alone. Preserve independent
+operator findings alongside revalidation or cleanup failures.
+
+For Phase 13.2.2d.4, compose `Report(integrated.checks + result.findings)`
+after one integrated evaluation. Do not call `identity_report()` again or
+deduplicate checks. With otherwise valid observations, an unsupported ioctl
+leaves nested identity and integrated evaluation UNKNOWN / AUTOMATIC.
+Including the independent provider finding yields UNKNOWN / OPERATOR.
+
+| UUID observation | Result on an otherwise valid mount |
+|---|---|
+| Associated UUID matches policy | Identity READY only |
+| Associated UUID differs | UUID_MISMATCH, blocked / operator |
+| Unsupported ABI or ENOTTY, EOPNOTSUPP, ENOSYS on the validated descriptor | UUID_UNAVAILABLE plus NATIVE_FACILITY_UNSUPPORTED, unknown / operator |
+| Invalid return, size, length or nil UUID | UUID_UNAVAILABLE plus UUID_INVALID, unknown / operator |
+| Permission denial, interruption, EINVAL or other unresolved I/O failure | UUID_UNAVAILABLE, unknown / automatic |
+| EBADF, ESTALE or ENODEV during query | Discard window, EVIDENCE_INCONSISTENT, unknown / automatic |
+
+No errno alone establishes permanent administrative denial. Unexpected
+programming exceptions propagate. Public diagnostics use check codes only.
+No cached metadata, raw device access, subprocess or privilege fallback
+is used. A single query limits calls and samples one filesystem attribute
+inside the existing window. Repeating it could detect a persistent in-place
+UUID change but would still miss a change that reverted between samples.
+In-place UUID changes after the query can go undetected.
 
 Matching samples cannot exclude intermediate replacement, reused mount IDs
 or a detached descriptor whose former pathname has changed. Directory
