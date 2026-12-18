@@ -1,4 +1,4 @@
-"""Shared TOML and CLI settings. Only load_config reads a file, always by explicit path."""
+"""Shared TOML and CLI settings. Files are always selected explicitly."""
 
 import math
 import re
@@ -157,18 +157,31 @@ def _validate(name, value):
 
 def load_config(path: Path) -> ConfigOverrides:
     """Return sparse, validated overrides keyed by application destination."""
+    selected = _selected_path(path)
+    return parse_config(read_toml(selected), selected.parent)
+
+
+def _selected_path(path):
+    # Keep '..' and symlink components intact, including in the selection.
+    selected = Path(path)
+    if selected.is_absolute():
+        return selected
+    try:
+        return Path.cwd() / selected
+    except OSError:
+        raise ConfigurationError("Unable to read the selected TOML file") from None
+
+
+def read_toml(path: Path) -> dict:
+    """Read a single document with exact decimals and sanitized errors."""
     try:
         import tomllib
     except ImportError:
         raise ConfigurationError("TOML loading requires Python 3.11 or newer") from None
 
     try:
-        # Keep '..' and symlink components intact, including in the selection.
-        selected = Path(path)
-        if not selected.is_absolute():
-            selected = Path.cwd() / selected
-        with selected.open("rb") as source:
-            document = tomllib.load(source, parse_float=Decimal)
+        with path.open("rb") as source:
+            return tomllib.load(source, parse_float=Decimal)
     except tomllib.TOMLDecodeError as exc:
         location = ""
         if hasattr(exc, "lineno") and hasattr(exc, "colno"):
@@ -179,6 +192,9 @@ def load_config(path: Path) -> ConfigOverrides:
     except (ValueError, DecimalException, OverflowError, RecursionError):
         raise ConfigurationError("Invalid or unsupported TOML value") from None
 
+
+def parse_config(document: dict, base: Path) -> ConfigOverrides:
+    """Validate a parsed application document without rereading its source."""
     overrides = {}
     for section, entries in document.items():
         if section not in _SECTIONS:
@@ -191,7 +207,7 @@ def load_config(path: Path) -> ConfigOverrides:
             name = _SECTIONS[section][key]
             checked = _validate(name, value)
             if isinstance(checked, Path):
-                checked = selected.parent / checked
+                checked = base / checked
             overrides[name] = checked
     return MappingProxyType(overrides)
 

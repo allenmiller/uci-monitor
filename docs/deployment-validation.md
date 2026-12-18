@@ -17,6 +17,12 @@ out of tracked reports. A failed prerequisite stops progression.
 
 ### 13.2 — Readiness and health design
 
+- [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
+  with synthetic documents for both roles. Verify explicit paths, missing
+  settings, unlimited collector retries, both enabled watchdogs, sanitized
+  errors and mixed temporary and permanent results.
+  Host readiness and startup authorization remain untested.
+
 - [ ] Specify clock evidence, maximum skew, storage identity and safe behavior
   during unavailable or changing prerequisites. Plan reactivation after a long
   outage and suppression of invalid-configuration restart loops.
@@ -37,7 +43,7 @@ out of tracked reports. A failed prerequisite stops progression.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 338).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 371).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

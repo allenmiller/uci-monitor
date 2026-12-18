@@ -3,11 +3,22 @@
 **Latest reported operational checkpoint** — December 18, 2026 UTC
 
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
+Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection stopped intentionally](#solstice-shutdown). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
 
 **Phase 8 historical compression passed on Solstice with the original retained.** Historical automatic UTC rollover and normal Phase 9 session identity also passed.
+
+Phase 13.2.1 passed **471 synthetic tests** across both suites, including
+371 collector, configuration and deployment tests (338 existing and 33 new)
+and 100 analysis tests. The existing isolated CLI fixture intermittently
+exhausted its retry budget before the successful rerun. Follow-up isolated
+runs passed 20/20 on each of 025e7ae and the refactored parser. Delaying
+the replacement fixture by two seconds reproduced exhaustion on both via
+two idle expirations. The original failure counters were unavailable, so
+the cause remains open. Retain numeric diagnostics on future failures and
+recheck this nonblocking observation during Linux acceptance. No host readiness or service activation was tested.
 
 ## 1. Project objectives
 
@@ -851,7 +862,8 @@ and single-date compression with original retention are the initial policy.
 | Phase | Milestone | Status |
 |---|---|---|
 | 13.1 | Specification, operational procedures and blocked service drafts | Specification complete |
-| 13.2 | Clock, mount identity, sustained retry, archive freshness and capacity requirements | Next design gate |
+| 13.2.1 | [Deployment policy and readiness results](deployment.md#deployment-policy-and-configuration-checks) | Complete, synthetic validation passed |
+| Later 13.2 increments | Storage identity, clock evidence, health checks, launcher and sustained retry | Separate review gates pending |
 | 13.3 | Inventory Lagrange and validate native dependencies | Pending access |
 | 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
 | 13.5 | Provisioning and real transport validation | Separate authorization |

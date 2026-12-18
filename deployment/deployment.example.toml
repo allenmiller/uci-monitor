@@ -1,0 +1,3 @@
+# Illustrative policy only. Replace with the approved absolute archive path.
+[storage]
+archive_directory = "/example/monitor/telemetry"

@@ -73,6 +73,67 @@ architecture, storage, power supply, package sources and supported unit directiv
    systemd and follow the cutover checklist. Leave boot activation off until
    acceptance. The manual compressor has no installation target or timer.
 
+## Deployment policy and configuration checks
+
+Phase 13.2.1 provides a [library](../uci_monitor/deployment.py) for configuration
+consistency only. Provision a separate root-managed policy at
+`/etc/uci-monitor/deployment.toml` (proposed root:uci-monitor, 0640).
+The [fictional example](../deployment/deployment.example.toml) contains the
+entire schema. The sole required string, `storage.archive_directory`, independently
+defines the intended archive location. Unknown sections and keys fail validation.
+Keep application settings in the existing application TOML.
+
+Call `check_configuration(role, config_path, policy_path)` with a `Role` and
+two explicit absolute file names. It reads each selected document once.
+No CLI overrides are applied. Both roles use the shared application parser
+and require explicit `archive.directory` matching the policy. The compressor
+uses its own resolver without requiring collector settings or access to keys.
+Shared field syntax and scalar validation still apply to both roles.
+
+The collector also resolves both applications and requires their effective
+archive paths to agree. Specify `gateway`, `interface`, `port`, `mac` and
+`user` under `capture`, plus `authentication.key_file`. An explicit value
+equal to a default qualifies. Inherited site values do not. Timing and
+compression defaults remain available.
+
+For unattended collection, the resolved `reconnect.max_retries` must be
+zero (unlimited). Both `watchdog.capture_idle_seconds` and
+`watchdog.accepted_record_seconds` must be positive. The defaults satisfy
+all three requirements. Each violation independently blocks collector
+readiness and requires operator correction. These deployment checks leave
+the compressor and ordinary CLI settings unchanged.
+
+Use absolute POSIX paths for selections, archive and collector key. Root,
+empty components, trailing separators, dot and parent components and
+nonprintable characters are rejected. Pass original strings for selections
+to retain spelling that Path objects may already have normalized. The checks
+inspect raw TOML paths before rebasing and compare paths lexically. They
+do not inspect credentials, probe the archive, resolve storage aliases or
+verify ownership, systemd arguments or mount identity. These remain separate
+deployment checks. Ordinary application CLI path rules are unchanged.
+
+Each immutable check carries a stable reason code, readiness and retry
+disposition. Reports retain individual results including duplicates in
+deterministic order. Blocked outranks unknown, then ready. Operator action
+outranks automatic retry, then none. Invalid or unreadable configuration
+requires correction even alongside temporary unavailability. Diagnostics
+omit document values and paths. Ready covers only the checks supplied.
+No process exit mapping or permission to start follows from this report.
+
+### Contracts for later review
+
+- Persistent administrative inhibition must survive reboot and power loss.
+  Only explicit clearance can resume collection. A review deadline may warn
+  but never clears inhibition. Reserve `/run/uci-monitor/` for volatile
+  observations. Losing them cannot establish administrative permission.
+- Distinguish trusted time, bounded holdover, unavailable evidence and
+  significant discontinuities. Inhibit compression whenever eligibility
+  is uncertain. Clock sources, uncertainty bounds, storage identity and
+  collector response to major clock steps await inventory and review.
+- Separate observed archive activity, confirmed successful acceptance
+  and inferred health. Creation or modification time alone cannot prove
+  acceptance. Freshness and capacity require independent assessment.
+
 ## Startup and recovery policy
 
 Review templates for the [collector](../deployment/systemd/uci-monitor.service.in)

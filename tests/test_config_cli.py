@@ -333,7 +333,20 @@ grace_hours = 0
                 [sys.executable, str(ROOT / script), *args], env=env, cwd=work,
                 capture_output=True, text=True, timeout=20,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
+            if result.returncode:
+                # Retry exhaustion alone hides which session failures occurred.
+                # Include only known numeric counters from synthetic stdout.
+                counters = {
+                    "Capture sessions attempted", "Retryable transport failures",
+                    "Capture inactivity failures", "Accepted-record timeouts",
+                    "Reconnection attempts", "Failed", "Records archived",
+                }
+                details = []
+                for line in result.stdout.splitlines():
+                    label, _, value = line.partition(":")
+                    if label in counters and value.strip().isdecimal():
+                        details.append(f"{label}: {value.strip()}")
+                self.fail("\n".join([result.stderr, *details]))
             return result.stdout
 
         relative = "../site file.toml"
