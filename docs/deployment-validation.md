@@ -39,8 +39,19 @@ out of tracked reports. A failed prerequisite stops progression.
 - [x] Exercise [13.2.2a identity checks](deployment.md#storage-identity-evidence)
   with synthetic mount tables for both layouts, ambiguous topology,
   missing devices, incomplete acquisition and device-associated UUIDs.
-- [ ] Review archive directory ownership, permissions and symlinks (13.2.2b),
-  free space and inodes (13.2.2c), then integrated storage checks (13.2.2d).
+- [x] Exercise [13.2.2b directory safety](deployment.md#directory-safety-evidence)
+  using synthetic identities, permissions, denial causes, symlinks, incomplete
+  paths and conflicting mount associations. Distinguish protected, inaccessible,
+  missing and unsafe fallback directories. Require administrative write denial
+  for protection.
+- [ ] Before mounting, record the protected underlying directory's root
+  ownership, restrictive mode and denied service writes. Review a safe
+  independent maintenance check without disturbing the active mount.
+- [ ] Verify actual service identities, supplementary groups, restrictions,
+  traversal and archive access in each native service context. Confirm
+  unsafe paths block and temporary storage absence allows reevaluation.
+- [ ] Review free space and inodes (13.2.2c), then integrated storage checks
+  (13.2.2d).
 - [ ] Under separate authorization validate native Linux evidence in each
   service namespace (13.2.2e). Verify actual path mount ID, UUID association,
   missing and replaced devices and detection of changing evidence.
@@ -72,7 +83,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 406).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 459).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

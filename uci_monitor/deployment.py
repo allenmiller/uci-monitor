@@ -47,6 +47,24 @@ class Reason(Enum):
     FINITE_RETRY_BUDGET = "finite_retry_budget"
     CAPTURE_IDLE_DISABLED = "capture_idle_disabled"
     ACCEPTED_RECORD_DISABLED = "accepted_record_disabled"
+    DIRECTORY_SAFETY_VALID = "directory_safety_valid"
+    SERVICE_IDENTITY_INVALID = "service_identity_invalid"
+    SERVICE_IDENTITY_MISMATCH = "service_identity_mismatch"
+    ARCHIVE_OWNER_MISMATCH = "archive_owner_mismatch"
+    ARCHIVE_GROUP_MISMATCH = "archive_group_mismatch"
+    ARCHIVE_MODE_INVALID = "archive_mode_invalid"
+    ANCESTOR_OWNER_INVALID = "ancestor_owner_invalid"
+    ANCESTOR_WRITABLE = "ancestor_writable"
+    PATH_SYMLINK = "path_symlink"
+    PATH_NOT_DIRECTORY = "path_not_directory"
+    DIRECTORY_MISSING = "directory_missing"
+    FALLBACK_OWNER_INVALID = "fallback_owner_invalid"
+    FALLBACK_WRITABLE = "fallback_writable"
+    ACCESS_UNAVAILABLE = "access_unavailable"
+    ACCESS_DENIED = "access_denied"
+    ADMINISTRATIVE_DENIAL = "administrative_denial"
+    TEMPORARY_RESTRICTION = "temporary_restriction"
+    DIRECTORY_EVIDENCE_INVALID = "directory_evidence_invalid"
     STORAGE_IDENTITY_VALID = "storage_identity_valid"
     MOUNT_ABSENT = "mount_absent"
     MOUNT_UNEXPECTED = "mount_unexpected"
@@ -74,14 +92,17 @@ class Check:
         if not (isinstance(self.reason, Reason) and isinstance(self.readiness, Readiness)
                 and isinstance(self.retry, Retry)):
             raise TypeError("Expected deployment result codes")
-        if self.reason in (Reason.CONFIG_VALID, Reason.POLICY_VALID, Reason.STORAGE_IDENTITY_VALID):
+        if self.reason in (Reason.CONFIG_VALID, Reason.POLICY_VALID,
+                           Reason.STORAGE_IDENTITY_VALID, Reason.DIRECTORY_SAFETY_VALID):
             valid = self.readiness is Readiness.READY and self.retry is Retry.NONE
-        elif self.reason is Reason.MOUNT_ABSENT:
+        elif self.reason in (Reason.MOUNT_ABSENT, Reason.ACCESS_DENIED,
+                             Reason.TEMPORARY_RESTRICTION):
             valid = self.readiness is Readiness.BLOCKED and self.retry is Retry.AUTOMATIC
         elif self.reason in (Reason.MOUNT_AMBIGUOUS, Reason.EVIDENCE_INCONSISTENT,
-                             Reason.UUID_UNAVAILABLE):
+                             Reason.UUID_UNAVAILABLE, Reason.ACCESS_UNAVAILABLE):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.AUTOMATIC
-        elif self.reason in (Reason.MOUNTINFO_INVALID, Reason.UUID_INVALID):
+        elif self.reason in (Reason.MOUNTINFO_INVALID, Reason.UUID_INVALID,
+                             Reason.DIRECTORY_EVIDENCE_INVALID):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.OPERATOR
         elif self.reason in (Reason.PREREQUISITE_UNAVAILABLE, Reason.EVIDENCE_UNAVAILABLE):
             valid = self.readiness is not Readiness.READY and self.retry is not Retry.NONE

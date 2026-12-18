@@ -327,6 +327,98 @@ number reuse can invalidate a check before use. Keep the underlying directory
 protected and review revalidation and service mount lifecycle controls before
 integration. No check pins a mount or removes the time-of-check/time-of-use race.
 
+### Directory safety evidence
+
+Phase 13.2.2b adds a [pure evaluator](../uci_monitor/directory_safety.py).
+Call `evaluate_directory_safety(policy, expected_identity, storage, evidence)`
+with the existing deployment policy, independently established service identity,
+the same immutable storage identity evidence and ordered directory observations.
+No new TOML fields or host queries are involved. Both services use these rules.
+
+**Identity and context.** Resolve the approved account independently of the
+observed archive owner. Reject UID zero, primary GID zero or membership in
+supplementary GID zero. Compare effective UID, primary GID and supplementary
+group membership, ignoring group order and duplicates. Missing identity makes
+access uncertain. A confirmed mismatch requires operator correction.
+
+A future provider must explicitly attest via `context_verified` that access
+evidence represents the intended service execution context. Matching numeric
+IDs alone cannot establish equivalent capabilities, namespaces, ACL behavior,
+security policy or systemd sandbox restrictions. Never substitute a privileged
+observer's access. Keep access unknown if the context cannot be established.
+
+**Path observations.** Supply a frozen tuple in exact order from `/` through
+the configured archive. Each present component carries full file mode, owner,
+group, device major/minor, inode and mount ID where known. Keep missing,
+inaccessible and unavailable observations distinct. Stop at an obstruction
+without following a link. The evaluator ignores descendants of rejected
+components and preserves independent violations from the trustworthy prefix.
+
+| Component | Structural requirements | Effective service access |
+|---|---|---|
+| Ancestor | Root-owned directory, no group or other write bits, even with sticky bit | Search allowed, write denied |
+| Archive on approved filesystem | Directory owned by service UID and primary GID, exactly 0700 including no special bits | Search, read and write allowed |
+| Exposed dedicated mountpoint during confirmed absence | Root-owned directory, no group or other write bits | Write denied |
+
+The exact archive group check is deployment-specific. The existing writer
+continues to check effective UID and mode. Symbolic links and non-directories
+block at any component. Confirmed missing provisioned directories require
+correction. Inspection failure alone cannot prove absence.
+
+**Association.** The evaluator reruns the storage identity check on the supplied
+snapshot. On verified storage or confirmed dedicated mount absence, it compares
+each component's mount ID and device with its covering mount. A device change
+at a mount boundary is expected. Repeated device/inode pairs along the chain
+or conflicting mount evidence prevent readiness. Check this association before
+interpreting a present object's type, ownership or access. Stop at a conflict
+and retry automatically. A purported symlink or unsafe owner on that same
+contradictory component cannot establish an operator fault. Never follow a
+link or inspect descendants through a rejected component. Independently
+confirmed ancestor violations still require correction. With unresolved
+storage identity, withhold all leaf interpretation, including object type.
+The root-to-parent path still has its own safety requirements.
+
+Mount IDs are namespace-local and reusable. The provider must collect both
+observations in the same service mount namespace and consistent time window,
+mark changing evidence incomplete and recheck identity near use. Future
+descriptor-relative traversal should inspect each component without following
+symlinks. These observations do not pin paths or prevent substitution, mount
+disappearance or races between evaluation and subsequent application opens.
+
+**Access and retry.** Each required permission has one explicit observation.
+Mode bits alone cannot establish effective access or explain denial.
+
+| Observation | Readiness | Retry |
+|---|---|---|
+| Unknown or unavailable required access | Unknown | Automatic |
+| Confirmed denial, cause unresolved | Blocked | Automatic |
+| Confirmed administrative denial | Blocked | Operator |
+| Confirmed temporary restriction, such as a transient read-only mount | Blocked | Automatic |
+| Prohibited ancestor or fallback write access allowed | Blocked | Operator |
+
+For prohibited writes to ancestors and exposed fallback directories, only
+an explicit administrative denial establishes protection. Unknown, unexplained
+or temporary denial yields `ACCESS_UNAVAILABLE` (unknown, automatic retry).
+Required archive writes retain the denial classifications above.
+Confirmed unsafe ownership, permissions or types require operator intervention
+even if other evidence is unavailable. Invalid field types fail construction.
+Malformed path ordering requires operator review. Incomplete evidence cannot
+yield ready. Successful checks cover only directory safety at observation time.
+Capacity, actual writes, synchronization and startup authorization remain separate.
+
+**Dedicated mount absence.** Preserve `MOUNT_ABSENT` and automatic retry
+when the exposed directory is protected or cannot be fully inspected. Never
+apply archive UID, GID or mode requirements to that fallback directory.
+A positively missing provisioned mountpoint (`DIRECTORY_MISSING`), unsafe
+fallback protection or unsafe ancestors require operator correction.
+An inaccessible mountpoint is insufficient evidence of absence and retains
+automatic retry. A visible mounted archive cannot establish the state
+of the hidden directory. Verify it before mounting and preserve commissioning
+evidence. For later maintenance, separately review an isolated view of the
+parent filesystem without submounts or mount propagation. Confirm the view
+exposes the underlying device without unmounting active storage. Prior evidence
+can become stale. No such inspection is implemented here.
+
 ### Contracts for later review
 
 - Persistent administrative inhibition must survive reboot and power loss.
