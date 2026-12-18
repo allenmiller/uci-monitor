@@ -1,4 +1,4 @@
-"""Phase 13.2.1 checks use only synthetic configuration and policy documents."""
+"""Deployment checks use only synthetic configuration and policy documents."""
 
 import io
 import itertools
@@ -18,7 +18,14 @@ from uci_monitor.deployment import (
 
 
 ARCHIVE = "/example/monitor/telemetry"
-POLICY = f'[storage]\narchive_directory = "{ARCHIVE}"\n'
+UUID = "12345678-1234-4234-8234-123456789abc"
+POLICY = f"""
+[storage]
+archive_directory = "{ARCHIVE}"
+mountpoint = "{ARCHIVE}"
+filesystem_type = "ext4"
+filesystem_uuid = "{UUID}"
+"""
 SITE = {
     "capture.gateway": "PRIVATE.example.invalid",
     "capture.interface": "fake0",
@@ -78,6 +85,31 @@ class DeploymentTests(unittest.TestCase):
                            POLICY + "PRIVATE='PRIVATE'", POLICY + "[clock]",
                            POLICY + "[storage.extra]", POLICY + "dedicated_mount=true")
 
+    def test_all_storage_fields_required_and_strict(self):
+        for line in POLICY.splitlines():
+            if "=" in line:
+                key = line.split()[0]
+                self.reject_policy(POLICY.replace(line, ""), POLICY.replace(line, f"{key}=true"))
+
+    def test_storage_mountpoint_constraints(self):
+        for path in ("relative", "//", "/example", ARCHIVE + "/", ARCHIVE + "/.",
+                     ARCHIVE + "/..", "/example//monitor/telemetry"):
+            self.reject_policy(POLICY.replace(f'mountpoint = "{ARCHIVE}"',
+                                              f'mountpoint = "{path}"'))
+
+    def test_root_and_uuid_case(self):
+        self.policy.write_text(POLICY.replace(f'mountpoint = "{ARCHIVE}"', 'mountpoint = "/"')
+                               .replace(UUID, UUID.upper()))
+        policy = load_policy(self.policy)
+        self.assertEqual(policy.mountpoint, Path("/"))
+        self.assertEqual(policy.filesystem_uuid, UUID)
+
+    def test_unsupported_storage_identifiers(self):
+        for value in ("PRIVATE", "", UUID.replace("-", ""), "{" + UUID + "}",
+                      "0" * 8 + "-0000-0000-0000-" + "0" * 12, UUID + " "):
+            self.reject_policy(POLICY.replace(UUID, value))
+        self.reject_policy(POLICY.replace("ext4", "xfs"), POLICY.replace("ext4", ""))
+
     def test_wrong_table_and_scalar_types(self):
         self.reject_policy("storage=1", "[[storage]]\narchive_directory='/a'",
                            *("storage.archive_directory=" + x for x in
@@ -98,7 +130,7 @@ class DeploymentTests(unittest.TestCase):
         self.blocked(result, Reason.POLICY_INVALID)
 
     def test_ambiguous_policy_paths(self):
-        self.reject_policy(*(f"storage.archive_directory={json.dumps(path)}" for path in (
+        self.reject_policy(*(POLICY.replace(f'"{ARCHIVE}"', json.dumps(path), 1) for path in (
             "", "/", "relative", "~/archive", "//host/share", "/a//b", "/a/./b",
             "/a/../b", "/a/", "/a\x00b", "/a\nb",
         )))

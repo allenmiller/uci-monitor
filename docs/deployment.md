@@ -214,13 +214,25 @@ storage, power supply, package sources and supported unit directives before inst
 
 ## Deployment policy and configuration checks
 
-Phase 13.2.1 provides a [library](../uci_monitor/deployment.py) for configuration
-consistency only. Provision a separate root-managed policy at
+The [configuration checks](../uci_monitor/deployment.py) validate policy
+and application settings independently of any host observations. Provision a separate root-managed policy at
 `/etc/uci-monitor/deployment.toml` (proposed root:uci-monitor, 0640).
 The [fictional example](../deployment/deployment.example.toml) contains the
-entire schema. The sole required string, `storage.archive_directory`, independently
-defines the intended archive location. Unknown sections and keys fail validation.
-Keep application settings in the existing application TOML.
+entire schema. Phase 13.2.2a replaces the one-field deployment example.
+All four strings under `[storage]` are required. Missing or unknown fields
+and unknown sections fail validation. Application TOML remains unchanged.
+
+| Field | Requirement |
+|---|---|
+| `archive_directory` | Explicit absolute directory matching both application resolvers |
+| `mountpoint` | `/` for explicitly root-backed storage or exactly `archive_directory` for a dedicated mount |
+| `filesystem_type` | Initially only `ext4`, for either layout |
+| `filesystem_uuid` | Nonzero UUID with ASCII hexadecimal groups of 8-4-4-4-12 digits separated by hyphens. Case is normalized to lowercase. |
+
+Use the filesystem UUID of the approved volume. Partition identifiers, device
+paths, arbitrary labels and other UUID encodings are unsupported. Switching
+to root storage requires explicit policy selection and the root filesystem's
+own UUID. There is no automatic fallback.
 
 Call `check_configuration(role, config_path, policy_path)` with a `Role` and
 two explicit absolute file names. It reads each selected document once.
@@ -258,6 +270,62 @@ outranks automatic retry, then none. Invalid or unreadable configuration
 requires correction even alongside temporary unavailability. Diagnostics
 omit document values and paths. Ready covers only the checks supplied.
 No process exit mapping or permission to start follows from this report.
+
+### Storage identity evidence
+
+Phase 13.2.2a provides [synthetic evidence evaluation](../uci_monitor/storage_identity.py).
+`check_configuration()` still reads only the two selected documents.
+Separately, `evaluate_storage_identity(policy, evidence)` returns a report
+for the supplied observation. A ready result covers identity only. It
+cannot authorize startup or establish writability, capacity or safe permissions.
+
+The future provider must collect evidence in the consuming service's mount
+namespace during one consistent observation window. Supply the requested
+archive path, acquisition status, mountinfo text, independently observed
+effective mount ID for the archive path and the filesystem UUID associated
+with that mount's device major/minor pair. Do not derive the effective ID
+by looking up the expected mountpoint. Do not combine observations from
+different namespaces, stale device mappings or changing mounts. Report
+incomplete or inaccessible evidence if consistency cannot be established.
+
+Only declare a table complete after successful acquisition through EOF.
+`parse_mountinfo()` accepts a syntactically valid last record with or without
+a terminating LF. For a nonempty table without final LF,
+`evaluate_storage_identity()` returns unknown with automatic retry, even
+when the last record parses. A final LF alone cannot reveal omitted rows.
+
+The parser reads identity fields, skips optional fields before the separator
+and decodes escaped spaces, tabs, newlines and backslashes once. Both the
+per-mount and superblock option lists must start with `ro` or `rw` and
+contain no empty comma-separated elements. The access flags may differ.
+The parser does not interpret other options or assess writability. Native
+evidence acquisition remains deferred.
+
+Selection follows path components from the namespace root to the archive.
+Each deeper covering mount must name the preceding mount as parent.
+Stacked mounts anywhere on that chain are ambiguous regardless of row order.
+An independently observed effective mount ID must agree with the deepest
+covering mount. The UUID source must match its device before UUID comparison.
+
+| Evidence | Readiness | Retry |
+|---|---|---|
+| Expected mount, filesystem root `/`, type and associated UUID verified | Ready | None |
+| Complete coherent table lacks the exact dedicated mount, even if a parent contains the archive | Blocked | Automatic |
+| Unexpected mount over root-backed storage, mounted subdirectory, wrong type or confirmed wrong UUID | Blocked | Operator |
+| Unavailable, incomplete, truncated, ambiguous or inconsistent observations, including an unrelated UUID source | Unknown | Automatic |
+| Malformed mount records or unsupported observed UUID encoding | Unknown | Operator |
+
+A complete table can establish dedicated mount absence even if the archive
+path cannot be opened. Conflicting observations require reevaluation.
+Independent findings are retained, so a confirmed wrong type remains
+blocking even when the UUID is unavailable. Diagnostics omit paths, device
+numbers, mount text and UUIDs.
+
+Cloned UUIDs and whole-filesystem bind mounts may be indistinguishable.
+Lexical paths cannot establish symlink safety. Mount replacement or device
+number reuse can invalidate a check before use. Keep the underlying directory
+protected and review revalidation and service mount lifecycle controls before
+integration. No check pins a mount or removes the time-of-check/time-of-use race.
 
 ### Contracts for later review
 

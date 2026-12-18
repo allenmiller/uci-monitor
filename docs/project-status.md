@@ -4,6 +4,8 @@
 
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
 Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
+Phase 13.2.2a storage identity evaluation is complete. Synthetic validation
+passed. Native Linux acceptance remains pending.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -890,7 +892,10 @@ and single-date compression with original retention are the initial policy.
 |---|---|---|
 | 13.1 | Specification, operational procedures and blocked service drafts | Specification complete |
 | 13.2.1 | [Deployment policy and readiness results](deployment.md#deployment-policy-and-configuration-checks) | Complete, synthetic validation passed |
-| Later 13.2 increments | Storage identity, clock evidence, health checks, launcher and sustained retry | Separate review gates pending |
+| 13.2.2a | [Storage policy and identity evaluation](deployment.md#storage-identity-evidence) | Complete, synthetic validation passed, native Linux acceptance pending |
+| 13.2.2b | Directory ownership, permissions and symlink protection | Next planned increment |
+| 13.2.2c–e | Capacity, integration and native Linux validation | Separate review gates pending |
+| Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
 | 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
 | 13.5 | Provisioning and real transport validation | Separate authorization |
@@ -909,8 +914,14 @@ On December 17 the operator ordered the DS3231 RTC, Crucial BX500 240 GB
 SSD and StarTech USB 3 adapter. Installation and validation are pending.
 The [resilience plan](deployment.md#hardware-and-resilience-plan) favors a
 1500 VA line-interactive UPS, model undecided. The existing UTR and phone
-have no configured or validated cellular failover. Phase 13.2.2 remains
-the next planned increment.
+have no configured or validated cellular failover.
+
+Phase 13.2.2a extends the deployment policy with an expected mountpoint,
+filesystem type and UUID for dedicated or root-backed ext4 storage. It
+evaluates supplied evidence only. No native mount inspection or startup
+gate is active. All **506 synthetic tests** passed (406 collector,
+configuration and deployment tests including 35 new tests, plus 100 analysis
+tests with plotting warnings treated as errors). Native acceptance is pending.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

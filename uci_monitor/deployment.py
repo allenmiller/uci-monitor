@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Tuple
+from uuid import UUID
 
 from .config import (
     ConfigurationError, parse_config, read_toml,
@@ -46,6 +47,17 @@ class Reason(Enum):
     FINITE_RETRY_BUDGET = "finite_retry_budget"
     CAPTURE_IDLE_DISABLED = "capture_idle_disabled"
     ACCEPTED_RECORD_DISABLED = "accepted_record_disabled"
+    STORAGE_IDENTITY_VALID = "storage_identity_valid"
+    MOUNT_ABSENT = "mount_absent"
+    MOUNT_UNEXPECTED = "mount_unexpected"
+    MOUNT_SUBDIRECTORY = "mount_subdirectory"
+    MOUNT_AMBIGUOUS = "mount_ambiguous"
+    MOUNTINFO_INVALID = "mountinfo_invalid"
+    EVIDENCE_INCONSISTENT = "evidence_inconsistent"
+    FILESYSTEM_TYPE_MISMATCH = "filesystem_type_mismatch"
+    UUID_UNAVAILABLE = "uuid_unavailable"
+    UUID_INVALID = "uuid_invalid"
+    UUID_MISMATCH = "uuid_mismatch"
     PREREQUISITE_UNAVAILABLE = "prerequisite_unavailable"
     EVIDENCE_UNAVAILABLE = "evidence_unavailable"
 
@@ -62,12 +74,19 @@ class Check:
         if not (isinstance(self.reason, Reason) and isinstance(self.readiness, Readiness)
                 and isinstance(self.retry, Retry)):
             raise TypeError("Expected deployment result codes")
-        if self.reason in (Reason.CONFIG_VALID, Reason.POLICY_VALID):
+        if self.reason in (Reason.CONFIG_VALID, Reason.POLICY_VALID, Reason.STORAGE_IDENTITY_VALID):
             valid = self.readiness is Readiness.READY and self.retry is Retry.NONE
+        elif self.reason is Reason.MOUNT_ABSENT:
+            valid = self.readiness is Readiness.BLOCKED and self.retry is Retry.AUTOMATIC
+        elif self.reason in (Reason.MOUNT_AMBIGUOUS, Reason.EVIDENCE_INCONSISTENT,
+                             Reason.UUID_UNAVAILABLE):
+            valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.AUTOMATIC
+        elif self.reason in (Reason.MOUNTINFO_INVALID, Reason.UUID_INVALID):
+            valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.OPERATOR
         elif self.reason in (Reason.PREREQUISITE_UNAVAILABLE, Reason.EVIDENCE_UNAVAILABLE):
             valid = self.readiness is not Readiness.READY and self.retry is not Retry.NONE
         else:
-            # Configuration errors require correction even during a temporary outage.
+            # Configuration errors and confirmed mismatches require correction.
             valid = self.readiness is Readiness.BLOCKED and self.retry is Retry.OPERATOR
         if not valid:
             raise ValueError("Inconsistent readiness result")
@@ -118,15 +137,36 @@ def _absolute(text):
             and all(part not in ("", ".", "..") for part in text[1:].split("/")))
 
 
+def filesystem_uuid(value):
+    """Only non-nil hyphenated hexadecimal UUIDs, independent of UUID version."""
+    if isinstance(value, str) and len(value) == 36 and value.isascii():
+        try:
+            parsed = UUID(value)
+        except ValueError:
+            pass
+        else:
+            if parsed.int and str(parsed) == value.lower():
+                return str(parsed)
+    raise ConfigurationError("Invalid filesystem UUID")
+
+
 @dataclass(frozen=True, repr=False)
 class DeploymentPolicy:
     archive_directory: Path
+    mountpoint: Path
+    filesystem_type: str
+    filesystem_uuid: str
 
     def __post_init__(self):
         if not isinstance(self.archive_directory, Path) or not _absolute(
             str(self.archive_directory)
         ):
             raise ConfigurationError("Invalid deployment archive directory")
+        if self.mountpoint not in (Path("/"), self.archive_directory):
+            raise ConfigurationError("Expected root or the exact archive mountpoint")
+        if self.filesystem_type != "ext4":
+            raise ConfigurationError("Unsupported deployment filesystem type")
+        object.__setattr__(self, "filesystem_uuid", filesystem_uuid(self.filesystem_uuid))
 
 
 def _selection(path):
@@ -141,9 +181,13 @@ def load_policy(path: Path) -> DeploymentPolicy:
     storage = document.get("storage")
     if set(document) != {"storage"} or not isinstance(storage, dict):
         raise ConfigurationError("Expected only the storage table")
-    if set(storage) != {"archive_directory"} or not _absolute(storage["archive_directory"]):
-        raise ConfigurationError("Expected only an absolute storage.archive_directory")
-    return DeploymentPolicy(Path(storage["archive_directory"]))
+    if set(storage) != {"archive_directory", "mountpoint", "filesystem_type", "filesystem_uuid"}:
+        raise ConfigurationError("Invalid deployment storage fields")
+    mount = storage["mountpoint"]
+    if not _absolute(storage["archive_directory"]) or (mount != "/" and not _absolute(mount)):
+        raise ConfigurationError("Invalid deployment storage paths")
+    return DeploymentPolicy(Path(storage["archive_directory"]), Path(mount),
+                            storage["filesystem_type"], storage["filesystem_uuid"])
 
 
 _SITE_FIELDS = {
