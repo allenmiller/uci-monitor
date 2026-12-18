@@ -40,6 +40,8 @@ Maintain compatibility with macOS and Linux.
 - Update project documentation after significant milestones.
 - Explain architectural decisions and tradeoffs.
 - Do not commit or push changes without explicit authorization.
+- Save review patches in the repository root by default. Keep them unstaged
+  and out of commits unless explicitly requested.
 
 ## Testing
 
