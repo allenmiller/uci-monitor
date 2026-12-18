@@ -23,6 +23,11 @@ out of tracked reports. A failed prerequisite stops progression.
   covers only the post-restart observation window. Repeat independently on
   Lagrange during cutover.
 
+- [x] Confirm [overnight Solstice continuity](project-status.md#overnight-solstice-collection)
+  across December 17–18 PST, including session sequence, capture intervals,
+  archive integrity and a subsequent append. This check covers local collection
+  only. Linux acceptance and recovery tests remain pending.
+
 ### 13.2 — Readiness and health design
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)

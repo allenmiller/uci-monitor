@@ -858,6 +858,26 @@ No pre-shutdown snapshot was available to verify byte-for-byte preservation
 across the restart. The earlier day was outside this check, so the full
 invocation byte count and midnight identity continuity remain unverified.
 
+### Overnight Solstice collection
+
+The December 17–18, 2026 overnight review (PST) covered captures from
+02:15:52.692517 to 14:53:19.288186 UTC on December 18, starting with the
+first record after the [planned restart](#solstice-restart). Over **12 h
+37 m 26.596 s**, one collector instance and one capture session produced
+2,054 accepted records numbered consecutively from 1 through 2,054.
+Capture intervals ranged from 20.068 to 24.614 seconds with a median
+of 22.126 seconds. No gap exceeded 60 seconds. Neither capture timestamps
+nor reported modem uptime regressed.
+
+The fixed 36,773,216-byte archive prefix contained 2,067 valid complete
+records, including 13 from before the restart, with no invalid records or
+partial tail. A subsequent valid append added 17,804 bytes and continued
+the same session at sequence 2,055. This check provides no independent
+evidence of Internet availability or latency throughout the window.
+
+See the [periodic T3 observations](analysis.md#overnight-t3-observations)
+and [801 MHz follow-up](findings/2026-12-16-rf-regimes.md#december-18-follow-up).
+
 ### Operational precautions
 
 Solstice was collecting at the last check. Recheck process state before any authorized transition. Do not start or restart a collector without authorization. Do not start a second writer against the same directory. Healthy collection alone cannot demonstrate automatic recovery.
@@ -997,7 +1017,10 @@ passed on Solstice. Raspberry Pi deployment remains pending.
      durations, recovery rates, MTTR or missing-event counts. Revisit
      pairing if more complete event telemetry becomes available.
 2. Investigate RF state classification, generalized regime-dependent analysis
-   and frequency-specific errors, including 465 and 801 MHz.
+   and frequency-specific errors, including 465 and 801 MHz. The
+   [December 16–18 follow-up](analysis.md#deferred-t3-and-rf-analysis)
+   on T3 timing and changing 801 MHz behavior is deferred independently
+   of Phase 13 deployment.
 3. Correlate further incidents with independent latency measurements when
    available. The monitoring service remains deferred as described in section 17.
 

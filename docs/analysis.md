@@ -524,3 +524,33 @@ The [A5.2.2 reports](#a522-structured-statistics-and-timeline) extend
 structured parsing to statistics by code, channel and profile.
 The finding's distinct log-line counts are specific to this investigation.
 Retain the existing multiset method for repeated identical events.
+
+### Overnight T3 observations
+
+Within the [December 17–18 Solstice window](project-status.md#overnight-solstice-collection),
+multiset deduplication yielded **152 T3 timeouts** with reconstructed modem
+event timestamps in the window. Successive timestamps were 293–309 seconds
+apart, with a median of 300 seconds. No T4 timeouts, synchronization loss,
+partial service or CM-STATUS events were observed with timestamps in that
+window. The initial log contained older entries, excluded from these counts.
+
+The physical event may precede the timestamp the modem assigns. The collector
+first observes an entry when a captured log snapshot contains it. The reported
+separations describe modem timestamps only. They do not establish the timing
+of individual ranging attempts or the completeness of the exported log.
+Periodic ranging activity, firmware rate limiting, event aggregation and
+timestamp assignment are possible explanations for the regularity.
+
+### Deferred T3 and RF analysis
+
+This work is independent of Phase 13 deployment.
+
+- Measure recurrence phase stability and drift against a five-minute reference.
+  Compare modem timestamps with first-observation times and estimate observation
+  latency, accounting for clock alignment and capture intervals. Check whether
+  either series tracks the [log refresh cadence](#a523-exported-log-coverage).
+- Locate the transition between frequent observed 801 MHz errors on December 16
+  and [zero observed increments on December 18](findings/2026-12-16-rf-regimes.md#december-18-follow-up).
+  Compare upstream power vectors, downstream channel assignments, received and
+  error counters, and DOCSIS events. Preserve gaps and rejected intervals when
+  bounding the transition.

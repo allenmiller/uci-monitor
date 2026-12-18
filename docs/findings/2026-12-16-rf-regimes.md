@@ -13,6 +13,9 @@ That investigation covered a latency excursion and a burst across 19
 reference frequencies from 387 to 495 MHz. **801 MHz lies outside that
 population.** Continuous user-visible degradation has not been established.
 
+The [December 18 follow-up](#december-18-follow-up) limits how far this
+association can be generalized.
+
 ## Power and counter measurements
 
 The four upstream transmit powers are in dBmV. Labels depend on the frozen
@@ -173,3 +176,25 @@ matching run or matching vector, and compares simultaneous valid pairs.
 It reads slot states and CM-STATUS code, channel and profile from the frozen
 input. All 2,029 distinct CM-STATUS signatures reconcile by time and code
 with the preserved event report. No numerical discrepancies were found.
+
+## December 18 follow-up
+
+The separate [overnight Solstice review](../project-status.md#overnight-solstice-collection)
+found zero observed correctable and zero uncorrectable increments across
+49,581 valid downstream frequency-level comparisons under A4.1 rules.
+At 801 MHz, the received counter advanced by **1,497,619,938** across
+1,559 of 2,053 adjacent intervals (**75.94% coverage**). The other 494
+intervals had zero or invalid frequency observations (370) or missing
+channel observations (124). Error behavior there remains unknown.
+
+Two overnight upstream power vectors matched the December 16 V01 and V03
+values exactly at all four frequencies. Valid 801 MHz comparisons with
+the same vector at both endpoints included 526 V01 matches and 404 V03
+matches. Neither group showed codeword error increments.
+
+**Lower upstream power alone is insufficient to explain the earlier
+801 MHz impairment.** The association in the frozen December 16 dataset
+stands. The windows differ in coverage and received-counter progression,
+so raw counts cannot be compared as normalized rates. The physical cause
+and timing of the change remain unresolved. The reproduction instructions
+above apply only to the original December 16 investigation.
