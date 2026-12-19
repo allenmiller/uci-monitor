@@ -41,9 +41,11 @@ times. No unattended operation pending the independent deployment gates.
 Phase 13.2.2e.2 is in lab preparation. See the [interim report](lab-qualification.md)
 and [reconstruction guide](lab-setup.md). Completed steps are e.2a.1 host
 preflight, e.2a.2 application qualification, e.2a.3a media authentication,
-e.2a.3b inventory and e.2a.4a disconnected base installation. Next proposed
-is [e.2a.4a.1 serial management qualification](lab-setup.md#serial-management)
-(NOT_RUN, separate approval required). Then follow e.2a.4b diagnostics,
+e.2a.3b inventory, e.2a.4a disconnected base installation and
+[e.2a.4a.1 serial management](lab-qualification.md#serial-qualification)
+(PASS within the Kepler scope). Next is
+[e.2a.4b DVD-only diagnostic provisioning](lab-setup.md#resume-at-e2a4b)
+pending separate authorization with conditional installation. Then follow
 e.2a.3c inputs, e.2a.4c application verification
 and e.2a.5 scratch disks and recovery.
 Review each output before authorizing the next activity. The e.2 estimate
@@ -79,11 +81,12 @@ Run native cases locally on each Linux target. Keep transport selection,
 framing and orchestration on the controlling host, outside application
 and test logic. Use small host procedures without a common transport framework.
 
-- Kepler keeps no virtual NIC. Qualify local virtual serial management
-  with graphical recovery. Keep approved inputs on read-only ISO media.
-  Prefer bounded serial results and verified small-file exports. Larger
-  artifacts may justify a dedicated disposable virtual export disk after
-  separate qualification. Never pass through physical host storage.
+- Kepler keeps no virtual NIC. Use [local serial management](lab-setup.md#serial-management)
+  for fixed unprivileged commands and the graphical console for administration
+  and recovery. Keep approved inputs on read-only ISO media. Serial export
+  passed for disposable sources up to 4,096 bytes. Larger artifacts may
+  justify a dedicated disposable export disk after separate qualification.
+  Never pass through physical host storage.
 - Lagrange uses SSH for administration and deployment and SCP/SFTP for
   artifacts. No serial management console is available. SSH loss leaves
   process exit, host shutdown and rollback success unknown. Reconnect and

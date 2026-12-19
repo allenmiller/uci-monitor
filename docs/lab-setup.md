@@ -3,7 +3,7 @@
 Use the [qualification report](lab-qualification.md) for observed versions,
 exceptions and results. These instructions require separate authorization.
 For the existing stopped guest, skip reconstruction and
-[resume with serial management qualification](#serial-management).
+[resume at DVD-only diagnostics](#resume-at-e2a4b) after authorization.
 Never overwrite the existing bundle.
 
 ## Host and records
@@ -185,47 +185,109 @@ with `shasum -a 256 -c`. Preserve preceding manifests unchanged.
 
 ## Serial management
 
-**Phase 13.2.2e.2a.4a.1 — Serial management qualification.** Next proposed
-increment, NOT_RUN. Obtain separate authorization before any configuration
-or execution. The completed application launch trials and graphical guest
-installation did not exercise this path.
+**Phase 13.2.2e.2a.4a.1 passed on Kepler.** The graphical installation
+above came first. Preserve the display and graphical login for administration
+and recovery. See [results and private manifests](lab-qualification.md#serial-qualification).
+These steps describe an authorized reconstruction. Do not add a second port
+to the qualified VM.
 
-1. Reverify the stopped lab, evidence, disk identity and host headroom.
-   Confirm supported UTM configuration for one virtual serial device
-   exposing a local macOS pseudo-TTY. Retain graphical console recovery.
-   No virtual NIC, TCP listener, guest agent or host shell bridge.
-2. Discover the endpoint from supported per-VM information on each launch.
-   Correlate the registered bundle, live launcher, serial configuration
-   and active PTY pair. Check access restrictions and require an unambiguous
-   association before sending input. Never guess by device name or recency.
-   Reject stale paths after disconnect, reboot or endpoint reuse.
-3. From the graphical console identify the corresponding Linux device and
-   verify an authenticated login prompt. Require normal account login
-   without autologin. Let the operator enter credentials with recording
-   and tracing off. Keep secrets out of code, arguments, logs and evidence.
-4. Prefer existing tools and Python standard-library serial I/O and polling.
-   Send fixed, approved guest commands programmatically. Use fresh per-command
-   markers on separate lines and capture the guest exit status immediately.
-   Test echo, prompts, multiline and empty output and a known nonzero exit.
-   Require exact start and end framing, byte limits and finite login, command
-   and idle deadlines. Reject truncated, duplicated or ambiguous frames.
-   Treat guest bytes strictly as data. Never evaluate them as host commands
-   or allow guest-selected paths. Escape control characters for display.
-5. Exercise timeout and disconnect recovery. Close the endpoint, check
-   command state independently via the console, rebind and authenticate
-   before resuming. Never replay an uncertain operation automatically.
-   Export a small approved file as bounded framed base64 to a fresh private
-   host file. Verify decoded byte count and SHA-256 against the guest
-   original before accepting it. Reject incomplete or mismatched transfers.
-6. Recheck isolation and prohibited integrations before and after the trial.
-   Demonstrate normal guest poweroff, stopped state, endpoint release and
-   helper cleanup independently of serial EOF. Preserve sanitized results
-   and review failures before proceeding. See [management boundaries](native-storage-acceptance.md#management-and-transfer).
+### Configure and bind
+
+1. With Kepler stopped, verify the bundle, fixed disk and isolation checks
+   above. Save a private copy of the configuration for comparison. This
+   does not back up the disk. In UTM **Edit → Devices → New → Serial**,
+   choose **Pseudo-TTY Device** and **Automatic Serial Device (max 4)**.
+   Save and require exactly one change from the graphical base, a single
+   serial entry with mode `Ptty` and target `Auto`. Leave TCP, guest tools,
+   shares, USB redirection and custom arguments disabled.
+2. Start the verified VM by registered identity. Repeat launcher and
+   isolation checks. On every launch or reconnect use the running VM's
+   Details and UTM scripting interface. Match its ID, bundle and disk.
+   Require one serial port with interface `ptty`. Read its `address` and
+   match the slave minor to the launcher's PTY master via `lsof`. Require
+   one PTY backend routed to the automatic serial device. Never select a
+   path by name or recency. Discard the binding on reboot or connection loss.
+3. Check the character device, current owner, tty group and mode 0620.
+   Refuse competing clients. Open without following links, compare the
+   descriptor identity to the path, request exclusive access, verify the
+   sole visible PID and descriptor and recheck binding before input.
+   Never change device permissions. Keep privileged host access trusted.
+4. On the graphical console check `cat /sys/class/tty/console/active`,
+   `who`, `ps -t ttyAMA0` and `systemctl is-active serial-getty@ttyAMA0`.
+   Expect the observed `ttyAMA0`, an active getty and no authenticated
+   serial session. Stop on a mismatch. No boot argument or service change
+   was needed. For manual verification only, use `screen` with the freshly
+   verified endpoint at 115200, log in normally, check `tty`, log out
+   and close the client completely before controller access.
+
+### Operate and recover
+
+Verify each source manifest from its stage directory. Copy only verified
+sources and tests into a new owner-only sibling directory at the same depth
+under `tools/kepler-serial/`. Create an empty private `records/` there and
+verify the copy against the original manifest. Run from the copy to keep
+accepted records unchanged.
+Use a foreground host terminal with tracing and recording off. Run
+`python3 -I -B -S serial_lab.py` with the appropriate single argument.
+
+| Private controller under `tools/kepler-serial/` | Qualified mode |
+|---|---|
+| `stage-b-01/` | `trial` runs the fixed checks and intentional timeout. Use `reconnect` only after independent recovery checks. |
+| `stage-c-01/` | `export` runs isolation checks, disposable fixtures and a sanitized report, then repeats the checks and logs out. |
+
+- Enter the ordinary guest password only at the hidden operator prompt.
+  Never put credentials in arguments, logs or evidence. Require fresh
+  authentication, the expected guest, unprivileged account and serial TTY.
+  Use the graphical console for privileged operations.
+- The controller uses raw 115200 serial I/O. Connection budget is 25 s,
+  authentication 70 s with 10 s receive idle and 40 s for password entry.
+  Fixed commands have a 1,024-byte wire limit, 8 s deadline and 3 s idle
+  limit. Require fresh 128-bit identifiers, separate start and end lines,
+  immediate guest exit status and the synchronized prompt. Validate the
+  expected status separately from frame completion. Allow only the exact
+  optional echo and printable ASCII with LF or CRLF, at most 8,192 normalized
+  output bytes. Reject stale, duplicate, malformed or incomplete frames.
+  Treat output as data and escape controls for display.
+- On timeout or disconnect close the descriptor, restore terminal settings
+  where possible and treat the outcome as uncertain. Never auto-replay.
+  Check active sessions and processes independently on the graphical
+  console. Resolve any remaining login before revalidation and fresh
+  authentication. Stop for review on ambiguity.
+- For export, the host chooses fixed sources and destinations. In a fresh
+  private guest directory create the disposable regular file exclusively,
+  verify path and descriptor identity and reject links. The qualified
+  procedure **unlinks only that disposable fixture** and removes its empty
+  directory while the descriptor remains open. Compare two bounded reads
+  with the intended contents. Derive count, SHA-256 and Base64 from the
+  same bytes. Future exports must preserve persistent diagnostics and
+  evidence or operate on explicitly disposable copies.
+- Require the exact C1 envelope and completion, fresh transfer ID, canonical
+  Base64, matching count and digest and at most 4,096 decoded bytes.
+  Reject existing destinations or substitutions. Verify expected bytes
+  before exclusive publication in a fresh private directory, then verify
+  final contents and permissions. Never use guest-selected host paths.
+- Confirm logout, terminal restoration, released descriptor and isolation.
+  Follow [console and shutdown](#console-and-shutdown) and check endpoint
+  disappearance independently. Preserve failures and verify fresh manifests.
+  Keep [management boundaries](native-storage-acceptance.md#management-and-transfer)
+  in force.
 
 ## Resume at e.2a.4b
 
-**After serial qualification, obtain separate approval to begin e.2a.4b.**
-That authorization covers installation without another review only if
+**DVD-only diagnostic provisioning is next, pending separate authorization.**
+Plan for graphical administration. APT operations may exceed the short
+command deadlines and reports may exceed the export limit. Longer execution profiles, larger
+transfers and privileged serial automation remain unqualified.
+Starting e.2a.4b does not require qualifying larger exports.
+
+If complete evidence exceeds the qualified export limit, retain it temporarily
+in the guest. Record its guest location, byte count and guest-reported SHA-256.
+Label it **guest-retained** until independently exported and verified on the
+host. A host manifest can cover the metadata record alone.
+The guest file remains outside its scope. Do not claim independent preservation.
+Keep the original until verified export or explicit disposition.
+
+Once granted, e.2a.4b authorization covers installation without another review only if
 every gate below passes. First reverify the checkpoint index,
 prior manifests, ISO, stopped bundle, disk identity, headroom and isolation.
 Boot the existing system disk disconnected. Repeat console checks and compare

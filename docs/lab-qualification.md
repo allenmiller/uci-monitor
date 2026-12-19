@@ -1,13 +1,14 @@
-# ARM64 laboratory qualification through e.2a.4a
+# ARM64 laboratory qualification through e.2a.4a.1
 
 **Interim checkpoint, 19 December 2026 UTC.** Kepler is stopped and UTM
-has quit. The disconnected base installation is complete with the exceptions
-below. The base installation used the graphical console. The proposed
-[serial qualification](lab-setup.md#serial-management) is NOT_RUN and
-requires separate authorization before e.2a.4b.
+has quit. The disconnected base installation used the graphical console
+and had the exceptions below. Subsequent [serial management](#serial-qualification)
+passed within the laboratory scope. Next is
+[e.2a.4b DVD-only diagnostic provisioning](lab-setup.md#resume-at-e2a4b)
+pending separate authorization.
 The [native storage cases](native-storage-acceptance.md) remain NOT_RUN.
 
-Source revision `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
+The base installation checkpoint at `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
 index and tracked tree. Six untracked review patches were retained. The
 existing 1,258-test baseline (338 application/configuration, 820 deployment,
 100 analysis) was not rerun for this work. No guest regression result exists.
@@ -125,3 +126,118 @@ observations. These checksums exclude the mutable VM disk. No recovery
 baseline, scratch disks, diagnostic provisioning, application environment,
 native execution, target or service qualification, package lifecycle
 acceptance or production authority follows from this result.
+
+## Serial qualification
+
+**13.2.2e.2a.4a.1 — PASS on Kepler.** Stages A–C used repository baseline
+`b7e6b846ab69a9acd6a6cbf2ce97c04ee5ddc238`. The private controllers run
+on Solstice outside the application and native runner. The
+[operating guide](lab-setup.md#serial-management) describes reconstruction.
+
+### A — Connection and login
+
+UTM 5.0.9 build 132 rejected two minimal AppleScript configuration
+requests with error `-1700`. The saved configuration stayed unchanged.
+This workflow required the GUI. Adding one **Pseudo-TTY Device** with
+**Automatic Serial Device** changed only the serial list. Runtime scripting
+worked. The VM's single serial port reported a local address matching
+the PTY master held by the registered guest's QEMU launcher.
+
+The graphical console showed `/dev/ttyAMA0` as the active Linux console
+with its serial getty already running. Operator login via `screen` confirmed
+the same device, bidirectional communication and exit status 1 for
+`false`. The operator confirmed return to the login prompt after logout.
+Closing and reopening the client allowed fresh authentication. An earlier
+tmux/client difficulty remains unexplained.
+
+### B — Programmatic commands and recovery
+
+The Python standard-library controller separates endpoint checks and
+terminal I/O from framing and operator login. It checks the device owner,
+tty group and mode 0620, excludes visible competing clients, requests
+exclusive access and verifies its own PID and descriptor. This cannot
+exclude privileged host interference. Synthetic testing exposed a pending
+input flag on restoration. Flushing pending input during restoration fixed
+the mismatch. The ownership check also needed to account for both fields
+returned by the host's open-file query.
+
+Two early runs stopped after identity validation. The exact rejection
+cause remains unresolved. A separate login timeout was consistent with
+an existing shell observed later. The sequence could not be established.
+Recovery included a guest reboot and manual logout. The revised interface
+check used fixed-format output. No uncertain command was replayed automatically.
+
+The operator entered the password at a hidden local prompt. Each command
+used a fresh 128-bit tag and separate start and completion lines with the
+immediate exit status. The controller limited commands to 1,024 wire bytes
+and output to 8,192 normalized bytes, with an eight-second ordinary deadline
+and three-second idle limit. See the [operating limits](lab-setup.md#operate-and-recover).
+
+The successful trial ran 12 fixed
+unprivileged checks. Identity, isolation, empty and multiline output,
+a deliberate nonzero status, marker-like text and repeated commands all
+matched expectations. A five-second sleep exceeded the two-second trial
+deadline. The controller closed the port and left the result unknown.
+The graphical console showed the login had ended and the getty had returned.
+Fresh discovery and authentication preceded five successful repeat checks
+and clean logout. Controlled disconnection and reconnection passed.
+Unexpected EOF was tested synthetically only.
+
+### C — Bounded evidence export
+
+Each C1 envelope carried a fresh identifier, byte count, SHA-256, canonical
+Base64 and a completion field inside the command frame. The 4,096-byte
+maximum used 5,464 Base64 characters and 5,576 normalized bytes including
+metadata and newline, within the 8,192-byte command output limit.
+The host checked framing, count, digest and expected bytes before publishing
+by exclusive hard link from a private temporary file. Independent readback
+confirmed all five files were regular, single-link and mode 0600 in a new
+0700 directory. No temporary or oversized file remained.
+
+| Disposable input | Bytes | Live result |
+|---|---:|---|
+| Empty | 0 | Matched |
+| Multiline text | 13 | Matched |
+| All possible byte values | 256 | Matched |
+| Maximum binary fixture | 4,096 | Matched |
+| One byte over limit | 4,097 | Rejected with status 42 |
+| Sanitized architecture and Python major version | 22 | Matched |
+
+For each match the guest count and digest agreed with decoded bytes,
+independent host expectations and the final file. This establishes transfer
+integrity without independently authenticating guest claims. The package
+inventory was not exported. The separate **47-test controller baseline**
+passed on the Stage C candidate (23 inherited and 24 export tests).
+It does not change the 1,258-test application baseline.
+
+### Isolation and scope
+
+The launcher showed HVF and no NIC. Before and after export the guest
+reported only loopback, empty main route output and no matches for the
+checked agent processes or shared filesystem types. The dormant channel
+exception remains. Serial logout, terminal restoration and descriptor
+release passed. After graphical poweroff, two stopped checks agreed,
+the launcher and PTY disappeared, UTM quit normally in 0.31 s and the
+helper recheck was clear. Stage C pressure samples were level 1 with
+zero swap. Final free space was 805.72 GiB and lab usage about 5.32 GiB.
+
+Operator authentication remains required. Privileged serial automation,
+long-running command profiles, arbitrary interactive programs, unrestricted
+binary streaming and exports above 4,096 bytes remain unqualified.
+No native storage case or actual service context was qualified.
+Lagrange retains [SSH-only management](native-storage-acceptance.md#management-and-transfer).
+
+### Private evidence
+
+Paths are relative to the private lab root. Source manifests cover the
+controller and tests in their respective stage directories. The preceding
+checkpoint index and all three stages were reverified without rerunning tests.
+
+| Manifest | SHA-256 |
+|---|---|
+| `checksums/kepler-4a-checkpoint-01.sha256` | `77ff09256da3fb2ed324b541ce469433a3f5c5c9eea1f8154b2443102373a483` |
+| `checksums/kepler-serial-A-complete-02.sha256` | `a2ccf275e3e141f3af9f614f339368a43dbe6be93b4cd43266ea9602d0b199f0` |
+| `tools/kepler-serial/stage-b-01/records/source-05.sha256` | `8b5961f6f51cfcdbdeecd4a6c4b81424b96d1ee4e0eda5d2c2ec808da2a3d821` |
+| `checksums/kepler-serial-B-complete-01.sha256` | `e87ce870e97f4c6fb0846621e0a39315d8a59a0f0d007478da961e4d3124a850` |
+| `tools/kepler-serial/stage-c-01/records/source-02.sha256` | `83effc68b1df91637d1aadafa6edb9d12b4052b10bc8d7942172222013efa5af` |
+| `checksums/kepler-serial-C-complete-01.sha256` | `c6990fdeffc158566c5237f18d117ef374afea0f05719eac7b2db3830b2051e5` |
