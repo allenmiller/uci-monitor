@@ -1,7 +1,7 @@
 """Linux structural observations only. No access attestation or pathname revalidation."""
 
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import errno
 import os
 import stat
@@ -25,6 +25,12 @@ _FAILURES = _LOCAL_FAILURES + (
 )
 
 
+class WalkWindow:
+    """Process-local association by identity only. No descriptors or authority."""
+
+    __slots__ = ()
+
+
 @dataclass(frozen=True, repr=False)
 class DirectoryAcquisition:
     """Final result. Consistency refers only to the local descriptor observations."""
@@ -32,10 +38,12 @@ class DirectoryAcquisition:
     evidence: DirectorySafetyEvidence
     consistent: bool
     findings: Tuple[Check, ...]
+    window: WalkWindow = field(default_factory=WalkWindow, compare=False)
 
     def __post_init__(self):
         e = self.evidence
-        if (not isinstance(e, DirectorySafetyEvidence) or type(self.consistent) is not bool
+        if (type(self.window) is not WalkWindow or not isinstance(e, DirectorySafetyEvidence)
+                or type(self.consistent) is not bool
                 or type(self.findings) is not tuple
                 or any(not isinstance(c, Check) or c.reason not in _FAILURES
                        or c.readiness is not Readiness.UNKNOWN for c in self.findings)):
@@ -94,6 +102,7 @@ class DirectoryWalk:
     def __init__(self, policy: DeploymentPolicy, *, operations=None):
         self._archive = policy.archive_directory
         self._ops = _Linux() if operations is None else operations
+        self._window = WalkWindow()
         self._stack = ExitStack()
         self._started = self._live = False
         self._handles = []
@@ -106,6 +115,10 @@ class DirectoryWalk:
         if self._result is None:
             raise RuntimeError("Acquisition has not finalized")
         return self._result
+
+    @property
+    def window(self):
+        return self._window
 
     @property
     def observation(self):
@@ -241,5 +254,5 @@ class DirectoryWalk:
                 issue.reason is Reason.ACQUISITION_CLEANUP_FAILED for issue in self._issues):
             self._discard()
         self._result = DirectoryAcquisition(
-            self._observation, bool(self._observation.components), tuple(self._issues)
+            self._observation, bool(self._observation.components), tuple(self._issues), self._window
         )

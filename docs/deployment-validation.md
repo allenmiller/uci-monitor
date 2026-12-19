@@ -92,8 +92,19 @@ out of tracked reports. A failed prerequisite stops progression.
   Verify the user namespace, parent mapping interpretation and expected
   account ID space independently. Check each relevant mount's ID mapping
   separately before relying on filesystem permission semantics.
-- [ ] Review effective access (13.2.2d.3b.2), then
-  descriptor capacity and coordinated revalidation (13.2.2d.4) separately.
+- [x] Review the AArch64 ABI against published sources and exercise
+  [effective access](deployment.md#effective-access-evidence) using injected
+  calls, synthetic credentials, walk cleanup failures and independent
+  per-component corroboration fixtures (13.2.2d.3b.2). Check walk binding
+  despite metadata reuse, withholding after failed cleanup, corroboration
+  conflicts and invalid expected identity during structural uncertainty.
+- [ ] During authorized Linux acceptance verify target ABI and libc,
+  descriptor-empty-path semantics, syscall filtering and errno behavior in
+  both service contexts. Check ancestor and fallback protection separately
+  from archive access, including ACL masks, identity mappings, read-only
+  restrictions and descriptor association. No privilege expansion or fallback.
+- [ ] Review descriptor capacity and coordinated revalidation (13.2.2d.4)
+  separately.
 - [ ] Validate native available counters, quota limitations and policy margins
   under both services. Verify measurements belong to the approved mount.
 - [ ] In 13.2.4 evaluate warning lead times above the startup floor, including
@@ -129,7 +140,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 786).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 880).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

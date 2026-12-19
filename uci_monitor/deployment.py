@@ -66,6 +66,7 @@ class Reason(Enum):
     DIRECTORY_MISSING = "directory_missing"
     FALLBACK_OWNER_INVALID = "fallback_owner_invalid"
     FALLBACK_WRITABLE = "fallback_writable"
+    ACCESS_RESULT_INVALID = "access_result_invalid"
     ACCESS_UNAVAILABLE = "access_unavailable"
     ACCESS_DENIED = "access_denied"
     ADMINISTRATIVE_DENIAL = "administrative_denial"
@@ -118,6 +119,7 @@ class Check:
                              Reason.FDINFO_INVALID, Reason.ACQUISITION_CLEANUP_FAILED,
                              Reason.ACQUISITION_LIMIT_EXCEEDED, Reason.MOUNTINFO_INVALID,
                              Reason.UUID_INVALID, Reason.CREDENTIAL_EVIDENCE_INVALID,
+                             Reason.ACCESS_RESULT_INVALID,
                              Reason.DIRECTORY_EVIDENCE_INVALID, Reason.CAPACITY_EVIDENCE_INVALID):
             valid = self.readiness is Readiness.UNKNOWN and self.retry is Retry.OPERATOR
         elif self.reason in (Reason.PREREQUISITE_UNAVAILABLE, Reason.EVIDENCE_UNAVAILABLE):

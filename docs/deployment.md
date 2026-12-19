@@ -535,7 +535,7 @@ Keep separate review gates after the portable evaluator.
   No privilege expansion or silent fallback is approved.
 - **13.2.2d.3a** adds [structural directory acquisition](#structural-directory-acquisition).
 - **13.2.2d.3b.1** adds [execution credential evidence](#execution-credential-evidence).
-- **13.2.2d.3b.2** reserves effective access for separate review.
+- **13.2.2d.3b.2** adds [provisional effective access](#effective-access-evidence).
 - **13.2.2d.4** would acquire descriptor-based capacity and coordinate
   revalidation across the observation window. Reusable mount IDs and changes
   after observation still limit the guarantees.
@@ -841,15 +841,103 @@ invocation to its restrictions, namespaces and mapping assurances. Matching
 credentials alone cannot supply this evidence. Defer that authority and its
 validation to coordinator and launcher design. There is no Boolean override.
 
-**Deferred 13.2.2d.3b.2.** The Linux kernel, AArch64 UAPI and glibc source
-review supports descriptor-associated `faccessat2` as the preferred candidate.
-Implementation-specific ABI review and native acceptance remain pending.
-Establish the expected service identity independently. Matching numeric credentials
-and capabilities alone cannot attest to the systemd execution context.
-Corroborate administrative denial using supported permission semantics on
-each directory's own filesystem. Archive identity cannot establish ancestor
-filesystem semantics. No write probes, impersonation, privilege escalation
-or silent fallback.
+### Effective access evidence
+
+Phase 13.2.2d.3b.2 implements `linux_access.acquire_directory_access(walk,
+expected)` for use inside an active `DirectoryWalk`. Neither service calls it.
+Only synthetic tests have run. Target ABI, syscall filtering, filesystem
+semantics and both intended service contexts still require Linux acceptance.
+
+**Reviewed ABI.** The [Linux 6.18 syscall table](https://github.com/torvalds/linux/blob/v6.18/scripts/syscall.tbl)
+assigns 439 to [faccessat2](https://github.com/torvalds/linux/blob/v6.18/fs/open.c#L514-L518).
+For little-endian Linux AArch64 with 64-bit long and pointers and 32-bit int,
+lazily load [libc syscall](https://github.com/bminor/glibc/blob/release/2.41/master/sysdeps/unix/sysv/linux/aarch64/syscall.S)
+with ctypes errno handling. Declare the fixed number and result as C long.
+Pass explicit variadic C int fd, non-null pointer to an empty C string,
+C int mode and C int [flags](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fcntl.h)
+0x1200 (AT_EMPTY_PATH and AT_EACCESS). Capture errno immediately.
+[Empty-path access](https://man7.org/linux/man-pages/man2/access.2.html)
+uses the borrowed O_PATH descriptor. AT_EACCESS keeps current credentials,
+so filesystem IDs matter. No reconstructed paths, emulation or write probes.
+
+**Local window.** Validate the independent expected identity even when
+the walk is unavailable. Retain invalid expected identity and structural
+unavailability together without native credential reads. Require a clean
+credential profile before probing. Recheck an initially rejected observed
+profile without probing. A changed profile cannot establish a stable mismatch.
+Compare the entire credential acquisition
+again afterwards, including thread, namespace, ID maps and privilege sets.
+Check O_PATH, full metadata and mount ID on each borrowed descriptor before
+and after its requests. No descriptor survives in the output. Never close
+a borrowed descriptor. Stop at missing, unsafe or non-directory components.
+Probe ancestor search and write separately. Stop before descendants if
+search fails or ancestor write succeeds or is uncertain. An unresolved
+write denial permits further observation without proving protection.
+
+For a structurally valid leaf collect separate search, read and write
+observations even when the readable conversion was unavailable. Its role
+is unresolved. Only a verified archive needs all three permissions.
+Confirmed exposed fallback uses only write protection. Unidentified
+storage cannot support a leaf policy conclusion.
+
+| Native result | Provisional interpretation |
+|---|---|
+| Zero | ALLOWED, ignore stale errno |
+| EACCES | DENIED, cause unresolved |
+| EROFS on write | DENIED, retain read-only distinction without inferring duration |
+| EPERM, ENOENT, EINTR, resource or other uncertain errors | UNKNOWN, no inference of absence |
+| ENOSYS or EINVAL on fixed invocation | NATIVE_FACILITY_UNSUPPORTED, unknown / operator |
+| Malformed response | ACCESS_RESULT_INVALID, unknown / operator |
+| EBADF, ESTALE or changed association | EVIDENCE_INCONSISTENT, unknown / automatic |
+
+Disputed windows discard dependent observations. Preserve independent
+acquisition failures. The access result includes credential findings once.
+Successful checks cannot guarantee subsequent operations or authorize startup.
+
+**Finalization boundary.** Each single-use walk creates one immutable
+process-local marker shared by its final result, access sample and component
+observations. Compare markers by identity even when values compare equal.
+The marker carries no descriptors, authority or guarantee of continued
+filesystem consistency. It cannot authenticate a caller.
+
+Use `part.provisional.write` only for provisional inspection. The pure
+`classify_write` rule returns UNKNOWN for every outcome without a consistent
+finalized walk from the same window, including after uncertain cleanup.
+Check the exact metadata object and leaf position as well. Mixed samples,
+component or role conflicts and explicit disputes also withhold the result.
+With successful local finalization and no dispute, a denial lacking sufficient
+corroboration remains DENIED. Local ALLOWED or DENIED still requires the
+coordinator's independent context and association checks before policy use.
+
+**Independent interpretation.** Only synthetic fixtures supply typed
+`WriteEvidence` here. The future authority and coordinator must bind all
+facts to the exact sample, finalized walk, component, role and coordinated
+window. FINAL_ASSOCIATION must establish those relationships, including
+confirmed dedicated mount absence and exposure for FALLBACK. A pathname
+or root owner cannot identify that role. Withhold disputed observations
+or supply CONFLICT, never treat a disputed association as merely absent
+corroboration. SERVICE_CONTEXT requires independent execution assurance.
+ID_MAPPING and POSIX_ACL apply to the observed directory and its own
+filesystem in that namespace.
+
+TEMPORARY_WRITE_RESTRICTION must explain this specific denied write.
+An unrelated temporary condition cannot qualify. A conflicting assertion
+against an allowed write yields UNKNOWN. ADMIN_DENIED requires EACCES on
+a protected ancestor or exposed fallback, root ownership, clear group and
+other write bits, and independently verified POSIX permission and ACL semantics.
+Under [POSIX ACL mask rules](https://man7.org/linux/man-pages/man5/acl.5.html)
+the group bits bound named user and group access when a mask is present.
+Archive identity cannot establish ancestor permissions on another mount.
+EROFS, unresolved or temporary denial never establishes durable protection.
+
+**Deferred coordination.** Phase 13.2.2d.4 must bind the observations to
+one revalidated credential, namespace, path, mount, UUID and capacity window.
+Account for final walk cleanup before trusting any dependent results.
+Invalidate disputed observations except independently revalidated ancestor
+prefixes under the existing contract. Evaluate identity once via integrated
+readiness and append independent provider findings once per source without
+generic deduplication. Same-value replacement between checks can escape
+detection. This increment performs no coordinated validation.
 
 ### Contracts for later review
 
