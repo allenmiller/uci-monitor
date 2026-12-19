@@ -39,11 +39,14 @@ require separate authorization at each increment.
 - [x] [Lab preparation through e.2a.4a](lab-qualification.md) including
   disconnected base boot and post-correction checks.
 - [x] [e.2a.4a.1 serial management](lab-qualification.md#serial-qualification)
-  passed on Kepler with authenticated recovery and bounded exports.
-  Native cases and actual service contexts remain unverified.
-- [ ] Next, [e.2a.4b DVD-only diagnostic provisioning](lab-setup.md#resume-at-e2a4b) under
-  separate approval with conditional installation and offline venv checks, then
-  e.2a.3c inputs, e.2a.4c guest regressions and e.2a.5 recovery.
+  passed through Stage D. Apply the [operator effort requirements](native-storage-acceptance.md#management-and-transfer)
+  to Kepler work and Lagrange deployment planning.
+- [x] [e.2a.4b DVD-only diagnostics](lab-qualification.md#dvd-only-diagnostics)
+  passed on Kepler, including offline venv verification and evidence export.
+- [ ] Next, [e.2a.3c supplementary dependency acquisition](lab-setup.md#later-inputs)
+  requires separate authorization. e.2a.4c application verification and
+  e.2a.5 scratch storage and recovery remain pending. Native storage cases
+  remain NOT_RUN. No production deployment is authorized.
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
   with synthetic documents for both roles. Verify explicit paths, missing

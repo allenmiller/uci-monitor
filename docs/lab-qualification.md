@@ -1,11 +1,9 @@
-# ARM64 laboratory qualification through e.2a.4a.1
+# ARM64 laboratory qualification through e.2a.4b
 
 **Interim checkpoint, 19 December 2026 UTC.** Kepler is stopped and UTM
-has quit. The disconnected base installation used the graphical console
-and had the exceptions below. Subsequent [serial management](#serial-qualification)
-passed within the laboratory scope. Next is
-[e.2a.4b DVD-only diagnostic provisioning](lab-setup.md#resume-at-e2a4b)
-pending separate authorization.
+has quit. [Stage D](#stage-d-results) and [DVD-only diagnostics](#dvd-only-diagnostics)
+passed. Next is [e.2a.3c supplementary dependency acquisition](lab-setup.md#later-inputs)
+pending separate authorization. No recoverable baseline has been established.
 The [native storage cases](native-storage-acceptance.md) remain NOT_RUN.
 
 The base installation checkpoint at `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
@@ -120,12 +118,14 @@ helpers cleared. Pressure returned to level 1, with 827.11 GiB free, about
 5.32 GiB used by the lab and 1.30 GiB by the VM. Concurrent sustained load
 and collector continuity were not measured.
 
-The 53-entry final Kepler manifest and preceding evidence were verified
-privately. The separate checkpoint index links host records to operator
-observations. These checksums exclude the mutable VM disk. No recovery
-baseline, scratch disks, diagnostic provisioning, application environment,
+At the original base installation checkpoint, the 53-entry Kepler manifest
+and preceding evidence were verified privately. The separate checkpoint
+index links host records to operator observations. These checksums exclude
+the mutable VM disk. No recovery baseline, scratch disks, diagnostic
+provisioning, application environment,
 native execution, target or service qualification, package lifecycle
-acceptance or production authority follows from this result.
+acceptance or production authority follows from this result. See the later
+[e.2a.4b diagnostic provisioning results](#dvd-only-diagnostics).
 
 ## Serial qualification
 
@@ -171,7 +171,7 @@ The operator entered the password at a hidden local prompt. Each command
 used a fresh 128-bit tag and separate start and completion lines with the
 immediate exit status. The controller limited commands to 1,024 wire bytes
 and output to 8,192 normalized bytes, with an eight-second ordinary deadline
-and three-second idle limit. See the [operating limits](lab-setup.md#operate-and-recover).
+and three-second idle limit. See the [operating limits](lab-setup.md#historical-stage-b-and-c-procedures).
 
 The successful trial ran 12 fixed
 unprivileged checks. Identity, isolation, empty and multiline output,
@@ -205,12 +205,14 @@ confirmed all five files were regular, single-link and mode 0600 in a new
 
 For each match the guest count and digest agreed with decoded bytes,
 independent host expectations and the final file. This establishes transfer
-integrity without independently authenticating guest claims. The package
-inventory was not exported. The separate **47-test controller baseline**
-passed on the Stage C candidate (23 inherited and 24 export tests).
+integrity without independently authenticating guest claims. Stage C did
+not export the complete original package inventory. [Stage D](#stage-d-results)
+subsequently exported and independently verified it. The separate
+**47-test controller baseline** passed on the Stage C candidate
+(23 inherited and 24 export tests).
 It does not change the 1,258-test application baseline.
 
-### Isolation and scope
+### Stage C isolation and scope
 
 The launcher showed HVF and no NIC. Before and after export the guest
 reported only loopback, empty main route output and no matches for the
@@ -221,17 +223,98 @@ the launcher and PTY disappeared, UTM quit normally in 0.31 s and the
 helper recheck was clear. Stage C pressure samples were level 1 with
 zero swap. Final free space was 805.72 GiB and lab usage about 5.32 GiB.
 
-Operator authentication remains required. Privileged serial automation,
-long-running command profiles, arbitrary interactive programs, unrestricted
-binary streaming and exports above 4,096 bytes remain unqualified.
-No native storage case or actual service context was qualified.
+The 4,096-byte limit applies to Stage C. Arbitrary interactive programs
+and unrestricted streaming remain outside qualification.
+
+### Stage D results
+
+**PASS for bounded authenticated serial administration.** Stage D and
+e.2a.4b used repository baseline `42607d20672c05efc026be0c28d366ef4c5b321e`.
+The [routine procedure](lab-setup.md#routine-stage-d-operation) retains
+exclusive local serial access, operator authentication and the dormant
+guest-agent channel exception. All 70 controller tests passed (47 inherited,
+23 new), separate from the 1,258 application tests.
+
+The successful integrated session required two password entries, for login
+and sudo. It verified identity and isolation, transferred a synthetic script
+and confirmed root ownership of the package database with protected execution.
+A five-second silent command completed and a deliberate exit status of 7
+was reported correctly. Both exports verified. Logout, terminal restoration,
+endpoint release, normal shutdown and independent cleanup checks passed.
+
+An earlier privileged identity probe returned a control byte that failed
+frame validation. Its exit status remains **unknown**. Independent inspection
+confirmed an idle shell, unchanged inventory and no running privileged
+operation. The probe was never replayed. The ownership check was a separate
+operation.
+
+| Live transfer | Bytes | Chunks | Elapsed | KiB/s |
+|---|---:|---:|---:|---:|
+| Script upload | 2,211 | 5 | 90 ms | 23.9 |
+| Synthetic report export | 24,576 | 5 | 205 ms | 117.3 |
+| Package inventory export | 15,872 | 3 | 115 ms | 135.4 |
+
+Chunk round trips averaged 18 ms up and 38–41 ms down including
+acknowledgement, framing and resource checks. Uploads use 480-byte chunks
+and a 64 KiB script limit. Exports use 5,400-byte chunks with a 1 MiB file
+limit and 8 MiB session limit. Maximum-size coverage was synthetic only.
+Absolute and idle deadlines in seconds are 8/3 for short commands,
+120/120 for quiet operations, 900/900 for package transactions and 15/15
+per chunk. Each file’s chunk loop has a 300-second absolute deadline.
+The sudo profile declares 90/60 seconds. Its authentication path enforces
+the 90-second overall deadline with a 10-second serial idle limit. Guest
+login has a 70-second deadline and the same serial idle limit. Both allow
+up to 45 seconds for hidden input within the remaining deadline.
+
+## DVD-only diagnostics
+
+**13.2.2e.2a.4b — PASS.** One Stage D session required two password
+entries. Three brief UTM media operations cleared the drive before boot,
+inserted the authenticated DVD and detached it after use. APT retained its
+source and trust settings. The privileged preview matched both preserved
+simulations exactly. All five payloads came from the verified read-only
+DVD with zero network acquisition.
+
+| Package | Architecture | Version |
+|---|---|---|
+| `acl` | arm64 | `2.3.2-2+b1` |
+| `python3-venv` | arm64 | `3.13.5-1` |
+| `python3.13-venv` | arm64 | `3.13.5-2+deb13u5` |
+| `python3-pip-whl` | all | `25.1.1+dfsg-1` |
+| `python3-setuptools-whl` | all | `78.1.1-0.1` |
+
+The inventory grew from 313 to 318 packages with zero upgrades, downgrades
+or removals. Storage increased by 3.27 MiB. The package profile returned
+status 0 in 0.680 seconds including checks, too short to exercise its extended
+deadline. `dpkg --audit`, `apt-get check` and bounded utility checks passed,
+including ACL, capability, namespace, filesystem and process tools.
+
+The ordinary account created a disposable Python 3.13.5 environment and
+bootstrapped pip 25.1.1 offline. The interpreter and pip belonged to that
+environment. System site packages were excluded. The environment was removed
+and no supplementary Python packages were installed.
+
+Eight exports totaling 48,700 bytes verified independently on Solstice.
+They comprise both inventories, two simulations, transaction and diagnostic
+reports and both statuses. Guest originals remain intact. Guest-only scripts,
+shutdown output and earlier unexported records remain outside host manifest
+coverage. The DVD was unmounted before detachment and both media hashes
+matched afterward. Checks found only loopback, no routes, prohibited agents
+or shares. Normal shutdown, PTY disappearance, launcher exit, UTM termination
+and helper cleanup were verified. Native cases remain NOT_RUN and production
+deployment remains unauthorized. Actual service contexts remain unverified.
 Lagrange retains [SSH-only management](native-storage-acceptance.md#management-and-transfer).
 
-### Private evidence
+## Private evidence
 
-Paths are relative to the private lab root. Source manifests cover the
-controller and tests in their respective stage directories. The preceding
-checkpoint index and all three stages were reverified without rerunning tests.
+Paths are relative to the private lab root. Verify each source or workflow
+manifest from its controller directory. The inventory digests below identify
+the independently exported files in the provisioning evidence manifest.
+
+| Inventory | SHA-256 |
+|---|---|
+| Before (313) | `de15ad26fbe8e829ce922c3a928332da11fb2d17fa8866a25ecf90c88b1c1a2a` |
+| After (318) | `8e149a93134e081bef2bd80b974a0da0a82f53fe2272f72b438182a7dd8b0fe9` |
 
 | Manifest | SHA-256 |
 |---|---|
@@ -241,3 +324,8 @@ checkpoint index and all three stages were reverified without rerunning tests.
 | `checksums/kepler-serial-B-complete-01.sha256` | `e87ce870e97f4c6fb0846621e0a39315d8a59a0f0d007478da961e4d3124a850` |
 | `tools/kepler-serial/stage-c-01/records/source-02.sha256` | `83effc68b1df91637d1aadafa6edb9d12b4052b10bc8d7942172222013efa5af` |
 | `checksums/kepler-serial-C-complete-01.sha256` | `c6990fdeffc158566c5237f18d117ef374afea0f05719eac7b2db3830b2051e5` |
+| `tools/kepler-serial/stage-d-01/records/source5.sha256` | `b2632e4e30dff8473f0c97186fe3b3af8fb6923a3ee270cfc567a58b08478761` |
+| `tools/kepler-serial/stage-d-01/evidence.sha256` | `e32d08a27d581f1f3c14907535b76c30b103dc3548d15ea231b14781c2559571` |
+| `records/kepler-4b-01/pause-01/manifest.sha256` | `3cf3cc25f54aa482c09f55bc716d85b6d37982185e03636f6509a39d4d9a5dd3` |
+| `tools/kepler-serial/diagnostics-4b-02/records/workflow.sha256` | `602411da46637531418efb010b2bc2c6a106a51e42df163aadbd5f5491e4490c` |
+| `tools/kepler-serial/diagnostics-4b-02/evidence.sha256` | `a4d6652de6b121a31ba1f9e5e627a6ab442d74f98e3a9a4e431c9479e0afbfcb` |

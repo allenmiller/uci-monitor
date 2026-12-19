@@ -3,7 +3,7 @@
 Use the [qualification report](lab-qualification.md) for observed versions,
 exceptions and results. These instructions require separate authorization.
 For the existing stopped guest, skip reconstruction and
-[resume at DVD-only diagnostics](#resume-at-e2a4b) after authorization.
+[resume at supplementary dependency acquisition](#later-inputs) after authorization.
 Never overwrite the existing bundle.
 
 ## Host and records
@@ -185,11 +185,11 @@ with `shasum -a 256 -c`. Preserve preceding manifests unchanged.
 
 ## Serial management
 
-**Phase 13.2.2e.2a.4a.1 passed on Kepler.** The graphical installation
-above came first. Preserve the display and graphical login for administration
-and recovery. See [results and private manifests](lab-qualification.md#serial-qualification).
-These steps describe an authorized reconstruction. Do not add a second port
-to the qualified VM.
+**Phase 13.2.2e.2a.4a.1 passed on Kepler.** Use Stage D for routine
+administration. Keep the graphical console available for exceptional recovery.
+See [qualification results](lab-qualification.md#serial-qualification).
+The port setup below is for authorized reconstruction only. Do not add a
+second port to Kepler.
 
 ### Configure and bind
 
@@ -220,13 +220,52 @@ to the qualified VM.
    verified endpoint at 115200, log in normally, check `tty`, log out
    and close the client completely before controller access.
 
-### Operate and recover
+### Routine Stage D operation
 
 Verify each source manifest from its stage directory. Copy only verified
 sources and tests into a new owner-only sibling directory at the same depth
 under `tools/kepler-serial/`. Create an empty private `records/` there and
 verify the copy against the original manifest. Run from the copy to keep
 accepted records unchanged.
+
+1. Prepare the complete authorized workflow and verify its scripts on
+   Solstice before requesting credentials. Use the private Python standard
+   library controller outside the application and native runner. Preserve
+   accepted stages A–C. Never rerun a qualification or installation script
+   as a way to open a session.
+2. Launch the prepared `.command` file with `open -a Terminal`. Require
+   a user-owned foreground TTY with tracing and recording off. Keep existing
+   UTM automation permissions. The optional System Events investigation for
+   DVD controls was unnecessary, outside Stage D and discontinued after
+   permission denial. Routine management requires neither System Events
+   nor Accessibility automation. Use brief manual media changes when needed.
+3. Rediscover and bind the verified PTY exclusively. Stop on competing
+   clients. Authenticate the normal guest account and verify identity and
+   isolation. Accept passwords only at hidden foreground prompts. Use
+   normal sudo authentication and existing policy, without extending its
+   lifetime. Never store credentials, grant additional privileges, enable
+   passwordless sudo or install permanent privileged helpers.
+4. Transfer only reviewed scripts in ordered chunks to private staging.
+   Verify byte count and SHA-256 against the host source before atomic
+   publication. For privileged execution, read bounded input into immutable
+   bytes, verify length and digest again inside the privileged interpreter
+   and execute those exact bytes without reopening a writable path.
+5. Select the [bounded profile](lab-qualification.md#stage-d-results)
+   for each operation. Persist the operation ID, start, completion and
+   exit status. On disconnect or missing completion, preserve the unknown
+   outcome. Never replay automatically. Independently check sessions and
+   processes, then use fresh endpoint discovery and read-only reconciliation
+   of locks, inventories, logs and artifacts before deciding how to proceed.
+6. Export evidence in ordered, strictly decoded chunks within individual
+   and aggregate limits. Recheck the source and verify full size and SHA-256
+   before atomic publication to a host-selected private path. Verify the
+   final file and retain guest originals. Repeat isolation checks, log out,
+   restore the terminal and release the descriptor. Verify shutdown and
+   endpoint disappearance independently.
+
+### Historical Stage B and C procedures
+
+These instructions describe the earlier qualification scope only.
 Use a foreground host terminal with tracing and recording off. Run
 `python3 -I -B -S serial_lab.py` with the appropriate single argument.
 
@@ -238,7 +277,7 @@ Use a foreground host terminal with tracing and recording off. Run
 - Enter the ordinary guest password only at the hidden operator prompt.
   Never put credentials in arguments, logs or evidence. Require fresh
   authentication, the expected guest, unprivileged account and serial TTY.
-  Use the graphical console for privileged operations.
+  Stages B and C reserved privileged operations for the graphical console.
 - The controller uses raw 115200 serial I/O. Connection budget is 25 s,
   authentication 70 s with 10 s receive idle and 40 s for password entry.
   Fixed commands have a 1,024-byte wire limit, 8 s deadline and 3 s idle
@@ -272,13 +311,11 @@ Use a foreground host terminal with tracing and recording off. Run
   Keep [management boundaries](native-storage-acceptance.md#management-and-transfer)
   in force.
 
-## Resume at e.2a.4b
+## DVD-only diagnostic reconstruction
 
-**DVD-only diagnostic provisioning is next, pending separate authorization.**
-Plan for graphical administration. APT operations may exceed the short
-command deadlines and reports may exceed the export limit. Longer execution profiles, larger
-transfers and privileged serial automation remain unqualified.
-Starting e.2a.4b does not require qualifying larger exports.
+**e.2a.4b passed.** See the [diagnostic results](lab-qualification.md#dvd-only-diagnostics).
+Do not repeat the transaction on the provisioned guest. For an authorized
+reconstruction, use Stage D and the checks below.
 
 If complete evidence exceeds the qualified export limit, retain it temporarily
 in the guest. Record its guest location, byte count and guest-reported SHA-256.
@@ -287,11 +324,10 @@ host. A host manifest can cover the metadata record alone.
 The guest file remains outside its scope. Do not claim independent preservation.
 Keep the original until verified export or explicit disposition.
 
-Once granted, e.2a.4b authorization covers installation without another review only if
-every gate below passes. First reverify the checkpoint index,
-prior manifests, ISO, stopped bundle, disk identity, headroom and isolation.
-Boot the existing system disk disconnected. Repeat console checks and compare
-the saved inventory hash and current installed versions before any change.
+Reverify the checkpoint index, prior manifests, ISO, stopped bundle,
+disk identity, headroom and isolation. Boot the existing system disk
+disconnected. Repeat identity checks and compare the saved inventory hash
+and current installed versions before any change.
 
 1. Inspect APT sources, pins, holds, architecture, available space and
    package database health. Reattach only the verified read-only DVD to
@@ -339,7 +375,8 @@ the saved inventory hash and current installed versions before any change.
 
 ## Later inputs
 
-- **e.2a.3c** follows 4b. Review any gaps using Debian archive keys
+- **e.2a.3c supplementary dependency acquisition** is next, pending separate
+  authorization. Review any gaps using Debian archive keys
   independently of CD signing, fresh signed Release metadata, index
   hashes and exact package hashes. Stop on version drift or expired
   metadata. Recheck guest tags and PyPI metadata before acquiring
