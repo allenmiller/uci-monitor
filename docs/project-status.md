@@ -24,7 +24,9 @@ Phase 13.2.2d.3b.2 is complete and published. Synthetic validation of provisiona
 effective access passed. Native Linux and service-context acceptance
 remain pending. Phase 13.2.2d.4a is complete and published. Synthetic validation
 passed. Native Linux and service-context acceptance remain pending.
-Coordinated revalidation (13.2.2d.4b) requires separate authorization.
+Coordinated observation and revalidation (13.2.2d.4b) is complete and published.
+Synthetic validation passed. Native Linux and service-context acceptance
+remain pending. Evidence assembly (13.2.2d.4c) requires separate authorization.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -941,7 +943,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.3b.1 | [Execution credentials and service identity](deployment.md#execution-credential-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.3b.2 | [Effective access acquisition and denial classification](deployment.md#effective-access-evidence) | Complete and published. Synthetic validation passed. Native Linux and service-context acceptance pending |
 | 13.2.2d.4a | [Descriptor capacity acquisition](deployment.md#descriptor-capacity-acquisition) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
-| 13.2.2d.4b | Coordinated observation and revalidation | Pending separate authorization |
+| 13.2.2d.4b | [Coordinated observation and revalidation](deployment.md#coordinated-storage-observation) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4c | Evidence assembly, assurance interfaces and integrated reporting | Pending separate authorization |
 | 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
@@ -1034,6 +1036,17 @@ read-only evidence. All **1,038 tests** passed (338 application and
 configuration, 600 deployment and 100 analysis with UserWarning treated
 as an error). Native observations and coordinated archive association
 remain unvalidated. No production readiness decision is available.
+
+Phase 13.2.2d.4b coordinates two structural walks with credential,
+mount, UUID, access and capacity observations. All **1,159 tests** passed
+(338 application and configuration, 721 deployment including 121 coordinator
+tests, and 100 analysis with UserWarning treated as an error). The 27
+refinement tests cover mount association, exposed fallback, finalized result
+integrity, ancestor preservation and ordinary filesystem activity.
+Injected operations exercised association and cleanup. Production context
+assurance, integrated reporting and native Linux acceptance remain pending.
+Verify mount and superblock restrictions against `ST_RDONLY` in both the
+collector and compressor service contexts during native acceptance.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

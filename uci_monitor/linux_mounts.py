@@ -1,6 +1,6 @@
 """Bounded, descriptor-associated mount observations. No traversal or startup authority."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import errno
 import os
 from pathlib import Path
@@ -39,13 +39,35 @@ _REASONS = (
 
 
 @dataclass(frozen=True, repr=False)
+class _MountTrace:
+    """Local association retained for coordination. Contains no live handles."""
+
+    namespace: Tuple[int, int]
+    inode: Optional[int]
+    final_table: str
+    window: object
+
+    def __post_init__(self):
+        # DirectoryWalk itself imports the bounded fdinfo reader.
+        from .linux_directory import WalkWindow
+        if (type(self.window) is not WalkWindow or type(self.namespace) is not tuple or len(self.namespace) != 2
+                or any(type(n) is not int or not 0 <= n < 1 << 64 for n in self.namespace)
+                or not self.namespace[1] or type(self.final_table) is not str
+                or (self.inode is not None and (type(self.inode) is not int or self.inode <= 0))):
+            raise ValueError("Invalid mount trace")
+
+
+@dataclass(frozen=True, repr=False)
 class IdentityAcquisition:
     evidence: StorageIdentityEvidence
     consistent: bool
     findings: Tuple[Check, ...] = ()
+    trace: Optional[_MountTrace] = field(default=None, compare=False)
 
     def __post_init__(self):
         e = self.evidence
+        if (self.trace is not None and (type(self.trace) is not _MountTrace or not self.consistent)):
+            raise ValueError("Untrusted mount trace")
         if (not isinstance(e, StorageIdentityEvidence)
                 or type(self.consistent) is not bool or type(self.findings) is not tuple
                 or any(not isinstance(c, Check) or c.reason not in _REASONS
@@ -271,7 +293,7 @@ def _query_uuid(ops, fd, device, findings):
     return None
 
 
-def _observe(ops, policy, fd, cleanup, uuid_findings):
+def _observe(ops, policy, fd, cleanup, uuid_findings, window):
     archive = policy.archive_directory
     try:
         namespace = ops.namespace()
@@ -301,7 +323,8 @@ def _observe(ops, policy, fd, cleanup, uuid_findings):
         final_id = _descriptor_mount_id(ops, fd, cleanup, revalidating=True)
         if final_id != mount_id or ops.descriptor(fd) != descriptor:
             raise _disputed()
-    if namespace != ops.namespace():
+    end_namespace = ops.namespace()
+    if namespace != end_namespace:
         raise _disputed()
     if before is None or after is None:
         if first != last:
@@ -321,11 +344,20 @@ def _observe(ops, policy, fd, cleanup, uuid_findings):
             if (mount not in covering or
                     any(len(m.mountpoint.parts) > len(mount.mountpoint.parts) for m in covering)):
                 raise _disputed()
-    return StorageIdentityEvidence(Acquisition.COMPLETE, archive, first, mount_id, uuid)
+    trace = None
+    if window is not None:
+        inode = descriptor.inode if mount_id is not None else None
+        try:
+            trace = _MountTrace(namespace, inode, last, window)
+            # Python compares True equal to 1. Validate both raw pairs.
+            _MountTrace(end_namespace, inode, last, window)
+        except ValueError:
+            raise _disputed() from None
+    return StorageIdentityEvidence(Acquisition.COMPLETE, archive, first, mount_id, uuid), trace
 
 
 def acquire_storage_identity(policy: DeploymentPolicy, directory_fd: Optional[int], *,
-                             operations=None) -> IdentityAcquisition:
+                             operations=None, _window=None) -> IdentityAcquisition:
     """Borrow a stable directory fd in one thread. None requests topology only."""
     if directory_fd is not None and (type(directory_fd) is not int
                                      or not 0 <= directory_fd <= 0x7fffffff):
@@ -338,7 +370,7 @@ def acquire_storage_identity(policy: DeploymentPolicy, directory_fd: Optional[in
     try:
         if not ops.supported():
             raise _Failure(Reason.NATIVE_PLATFORM_UNSUPPORTED, status=Acquisition.UNAVAILABLE)
-        evidence = _observe(ops, policy, directory_fd, issues, uuid_findings)
+        evidence, trace = _observe(ops, policy, directory_fd, issues, uuid_findings, _window)
     except _Failure as failure:
         issues.append(failure.issue)
         status = failure.status
@@ -350,4 +382,4 @@ def acquire_storage_identity(policy: DeploymentPolicy, directory_fd: Optional[in
         # Strip stale observations even for callers evaluating the nested value alone.
         return IdentityAcquisition(StorageIdentityEvidence(status, archive), False,
                                    tuple(issues + uuid_findings))
-    return IdentityAcquisition(evidence, True, tuple(uuid_findings))
+    return IdentityAcquisition(evidence, True, tuple(uuid_findings), trace)

@@ -106,8 +106,16 @@ out of tracked reports. A failed prerequisite stops progression.
 - [x] Exercise provisional [descriptor capacity](deployment.md#descriptor-capacity-acquisition)
   with 58 synthetic tests (13.2.2d.4a), including borrowed descriptor zero,
   changed associations, failed finalization, read-only flags and exact counters.
-- [ ] Verify coordinated revalidation (13.2.2d.4b), including a second walk,
-  UUID and read-only state. Allow ordinary allocation counter movement.
+- [x] Exercise [coordinated revalidation](deployment.md#coordinated-storage-observation)
+  (13.2.2d.4b) in 121 synthetic tests. Cover independent walks, both UUID
+  observations, namespace and mapping drift, restriction changes, partial
+  data, retained ancestors, repeated failures and cleanup. Check positive
+  coverage, fallback absence, result substitution and ordinary simulated
+  changes in allocation and timestamps. Native behavior remains unverified.
+- [ ] During separate native acceptance verify the descriptor budget,
+  procfs view, mount and superblock flags against ST_RDONLY, remounts,
+  replacement and device loss in each service context. Confirm that normal
+  allocation changes do not invalidate observations.
 - [ ] Verify final evidence and reporting (13.2.2d.4c), including independent
   failure precedence and suppression of unverified archive observations.
 - [ ] Validate native available counters, quota limitations and policy margins
@@ -145,7 +153,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 938).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 1,059).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

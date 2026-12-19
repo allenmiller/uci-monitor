@@ -537,7 +537,7 @@ Keep separate review gates after the portable evaluator.
 - **13.2.2d.3b.1** adds [execution credential evidence](#execution-credential-evidence).
 - **13.2.2d.3b.2** adds [provisional effective access](#effective-access-evidence).
 - **13.2.2d.4a** adds [provisional capacity](#descriptor-capacity-acquisition).
-- **13.2.2d.4b** will coordinate observations and revalidate associations.
+- **13.2.2d.4b** adds [coordinated observation](#coordinated-storage-observation).
 - **13.2.2d.4c** will assemble evidence, assurance interfaces and reports.
 - **13.2.2e** requires separately authorized Linux and hardware acceptance.
   Preserve existing mount rules pending actual observations of both systemd
@@ -598,13 +598,100 @@ the same token and leaf object. Further association is mandatory even
 after that check. Exposed fallback capacity and unidentified filesystems
 cannot establish intended archive readiness.
 
-**Deferred coordination (d.4b).** Independently repeat the root-to-leaf walk
-and UUID observation. Revalidate read-only state, potentially without a
-second full measurement. Ordinary counter changes are expected. Distinguish
-incomplete evidence from disputed association. Initially salvage only
-independently revalidated structural ancestors, excluding the leaf.
-Reusable mount IDs, intermediate replacement and changes after sampling
-limit these checks.
+### Coordinated storage observation
+
+Phase 13.2.2d.4b adds `linux_storage.acquire_storage_observation(policy,
+role, expected)`. Only synthetic tests have exercised the coordinator.
+It returns a frozen `StorageObservation` for the supplied deployment policy,
+service role and independent expected identity. Neither application calls it.
+
+1. Sample execution credentials and open the primary structural walk W0.
+   Borrow its readable directory handle for mount and UUID observation I0.
+   If unavailable, request topology only. Observe access on pinned path
+   components between credential samples. Take one capacity sample on
+   the readable descriptor when available.
+2. Keep W0 pinned and open W1 independently from root. Repeat mount and
+   UUID acquisition I1 on W1, subject to the same ext4 and mount guards.
+   Recheck the original readable descriptor and take final credentials.
+3. Exit W1, then W0. Only then reconcile finalized records. Each walk owns
+   its descriptors exclusively. Unexpected exceptions unwind both scopes.
+   Close failures survive independently and ambiguous closes are never
+   retried. A walk retains at most 32 path descriptors and one readable
+   descriptor. Two walks plus one transient provider descriptor require
+   at most 67 explicit descriptors beyond the process baseline. Kernel
+   calls can block despite bounded traversal and procfs reads.
+
+**Association.** Compare full credential records including native thread,
+mount and user namespaces, both mappings, filesystem IDs, groups, capability
+sets and NoNewPrivs. Compare mount namespace pairs across I0, I1 and capacity
+when supplied. A coordinator-only mount trace binds the walk token, raw
+namespace pair, observed inode and closing mount table. Compare distinct
+walks by root-first path, status, full mode including type, UID, GID,
+filesystem device, inode and mount ID. For access and capacity require
+the exact W0 token and original metadata objects. Equal values from a
+different window cannot substitute. No descriptor escapes either walk.
+
+Only finalized reconciliation constructs a result. A private initialization
+guard prevents accidental direct assembly or replacement of the policy,
+role, expected identity, findings, state or window-bound payloads. It is
+a programming safeguard with no service authority. COHERENT requires a
+complete primary structural acquisition. Reconciliation checks the retained
+capacity flag against mount restrictions before finalization. Unknown
+findings are limited to acquisition diagnostics. The coordinator preserves
+provider retry dispositions and multiplicity, including operator review
+for unsupported procfs encoding and automatic retry for ordinary missing
+observations.
+
+**Mount and restriction checks.** Compare relevant covering mounts and their
+parents across both opening and closing tables of I0 and I1. Ignore table
+order, unrelated activity and option noise. For each relevant record track
+the leading ro/rw indicators of the per-mount and superblock lists separately.
+Either ro indicator on the effective mount implies an expected ST_RDONLY
+observation. A transition in either indicator or a contradictory sampled
+flag disputes the observation. No second counter sample is needed. Allocation
+counters, timestamps and directory sizes do not establish object identity.
+The flag relationship still needs Linux acceptance under the actual services.
+
+| State | Retained observations |
+| --- | --- |
+| COHERENT | Complete locally associated observations. A stable wrong UUID, low space or read-only filesystem can still be coherent. |
+| INCOMPLETE | Useful associated evidence remains. For example, capacity failure alone preserves mount and structural observations. A missing UUID at either end withholds the UUID and capacity. |
+| DISPUTED | Contradiction. Drop dependent evidence. At most retain a separately revalidated structural ancestor prefix. |
+| UNAVAILABLE | Insufficient evidence for a usable window, including failed finalization without an established contradiction. No dependent payload. |
+
+Each retained component with metadata requires a unique covering mount
+with matching mount ID and filesystem device. Missing or ambiguous coverage
+withholds the chain. A demonstrated conflict disputes it, even if another
+component has no coverage. A confirmed absence followed by presence (or the
+reverse) differs from inspection failure. A stable obstruction can remain
+visible.
+
+For the supported dedicated layout, fallback access requires a present
+leaf, no record at the configured mountpoint and unambiguous root coverage
+in all four snapshots. A missing or inaccessible leaf, intervening mount,
+stacked mount, unexpected filesystem at the target or missing UUID cannot
+by itself establish exposed fallback. A protected fallback can still be
+observed when opening a readable descriptor fails. It contributes no
+intended archive capacity. Verified partial
+access observations can preserve a stopping ancestor. All probes remain
+provisional. No service-context assurance follows from stable credentials.
+
+A disputed prefix begins at root, ends before the archive leaf and stops
+at the first differing, absent or ambiguously associated component. Each
+retained component must agree with both walks and its covering mount in
+all four snapshots. It carries no access or identity assurance. Only
+localized disputes established during reconciliation can retain this prefix.
+A provider inconsistency, disputed execution context or failed cleanup
+suppresses it. In particular, discarded capacity namespace evidence cannot
+establish namespace agreement. Preserve invalid expected identity independently. Recompute
+observed profile findings only for surviving credential associations.
+Retain independent provider failures in order, including repeated codes.
+Use the coordinator findings once when composing future reports.
+
+Pinned descriptors establish continued object access while the second walk
+checks pathname reachability. Neither makes the observations atomic. Mount
+ID reuse, cloned UUIDs, changes reversed between samples, in-place updates
+and replacement after the final check can escape detection.
 
 **Deferred assembly (d.4c).** Bind shared identity results to the exact
 policy, immutable identity evidence and consistency state. Only after
@@ -1000,14 +1087,10 @@ the group bits bound named user and group access when a mask is present.
 Archive identity cannot establish ancestor permissions on another mount.
 EROFS, unresolved or temporary denial never establishes durable protection.
 
-**Deferred coordination.** Phase 13.2.2d.4 must bind the observations to
-one revalidated credential, namespace, path, mount, UUID and capacity window.
-Account for final walk cleanup before trusting any dependent results.
-Invalidate disputed observations except independently revalidated ancestor
-prefixes under the existing contract. Evaluate identity once via integrated
-readiness and append independent provider findings once per source without
-generic deduplication. Same-value replacement between checks can escape
-detection. This increment performs no coordinated validation.
+**Coordination and reporting.** The [coordinator](#coordinated-storage-observation)
+checks association after both walks finalize. Phase 13.2.2d.4c still needs
+to evaluate identity once and compose independent findings without generic
+deduplication. Direct access samples alone cannot establish service trust.
 
 ### Contracts for later review
 
