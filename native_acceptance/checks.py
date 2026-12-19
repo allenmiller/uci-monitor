@@ -1,0 +1,643 @@
+"""Synthetic only. No execution adapter, admin operation or actual Linux provider calls."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+from dataclasses import replace
+import errno
+import unittest
+from unittest.mock import Mock, patch
+from uuid import UUID
+
+from . import contract as c, matrix, fixtures, observe
+from .__main__ import main
+
+
+def ticket(case="C1.valid"):
+    p = dict(case=case, environment="V", role="collector", run="sample", deadline=15,
+             uid=1001, gid=1002, boot=str(UUID(int=99)), namespace=6, initial_namespace=4,
+             user_namespace=1, application="a"*40, runner="b"*40,
+             approval=f"P/sample/{case}/collector")
+    for name in ("provenance", "regression", "headers", "application_sha", "runner_sha",
+                 "uid_map", "gid_map"):
+        p[name] = c.digest(name.encode())
+    for i, key in enumerate(("system", "a", "b"), 1):
+        p[key] = dict(node="vd" + chr(96+i), serial="test" + str(i),
+                      uuid=str(UUID(int=i)), device="9:" + str(i))
+    return p
+
+
+def load(p):
+    raw = json.dumps(p).encode()
+    return c.load(raw, c.digest(raw))
+
+
+class Inventory(unittest.TestCase):
+    def test_inventory(self):
+        families = {key.split(".")[0].replace("F5S", "F5") for key in matrix.CASES}
+        self.assertEqual(families, {letter + str(i+1) for letter, n in zip("ABCDEFGH", [5,5,4,4,3,6,5,6])
+                                    for i in range(n)})
+        self.assertEqual(len(matrix.CASES), 123)
+        self.assertEqual(len(matrix.CASES), sum(len(line.split())-3 for line in
+                         matrix.ROWS.strip().splitlines()) +
+                         sum(len(v.split()) for v in matrix.SYNTHETIC.values()))
+
+    def test_default(self):
+        with patch("native_acceptance.__main__.execute") as execute, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main([]), 0)
+            execute.assert_not_called()
+            self.assertEqual(out.getvalue().count("NOT_RUN"), len(matrix.CASES))
+
+    def test_environment(self):
+        for name, (scope, privilege) in matrix.CASES.items():
+            for env in ("V", "T", "S", "Y", "VT", ""):
+                for role in ("collector", "compressor"):
+                    if env == "V" and "V" in scope and name not in ("F5.withdrawal", "D4.unexplained"):
+                        self.assertEqual(matrix.select(name, env, role), privilege)
+                    else:
+                        with self.assertRaises(ValueError):
+                            matrix.select(name, env, role)
+
+    def test_barriers(self):
+        self.assertTrue(all(matrix.CASES[x] == ("VTS", "P") or x == "B5.churn"
+                            for x in fixtures.CHANGES))
+
+    def test_privilege(self):
+        with self.assertRaises(c.Blocked):
+            load(ticket("A1.platform"))
+
+    def test_missing_argument(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["execute"])
+
+
+class Requests(unittest.TestCase):
+    def test_exact(self):
+        self.assertEqual(load(ticket()), ticket())
+
+    def test_pin(self):
+        with self.assertRaises(c.Blocked):
+            c.load(b"{}", "0"*64)
+
+    def test_duplicate(self):
+        raw = b'{"case":1,"case":1}'
+        with self.assertRaises(c.Blocked):
+            c.load(raw, c.digest(raw))
+
+    def test_missing(self):
+        for name in ticket():
+            p = ticket()
+            del p[name]
+            with self.assertRaises(c.Blocked):
+                load(p)
+
+    def test_extra_target(self):
+        with self.assertRaises(c.Blocked):
+            load(dict(ticket(), path="/unexpected"))
+
+    def test_wrong_inputs(self):
+        for field, bad in (("namespace", 4), ("uid", 0), ("gid", True), ("run", "../outside"),
+                           ("approval", "P"), ("runner_sha", "invalid"), ("application", "main"),
+                           ("role", "root"), ("case", "*"), ("environment", "T"),
+                           ("deadline", 0), ("deadline", 91), ("deadline", True)):
+            with self.subTest(field=field), self.assertRaises((ValueError, KeyError, c.Blocked)):
+                load(dict(ticket(), **{field: bad}))
+
+    def test_conflict(self):
+        for field in ticket()["system"]:
+            p = ticket()
+            p["a"][field] = p["system"][field]
+            with self.assertRaises(c.Blocked):
+                load(p)
+
+    def test_device(self):
+        for value in ("/dev/vdb", "../disk", "sda", "vd*", "vda1"):
+            p = ticket()
+            p["a"]["node"] = value
+            with self.assertRaises(c.Blocked):
+                load(p)
+
+    def test_no_system_bind(self):
+        f = fixtures.Fixture()
+        f.run_id = "sample"
+        with patch.object(fixtures, "tool") as tool, self.assertRaises(c.Blocked):
+            f.bind(Path("/"), fixtures.A)
+        tool.assert_not_called()
+
+    def test_no_transition_replay(self):
+        f = fixtures.Fixture()
+        f.bound, f.case = True, "F2.mount"
+        with self.assertRaises(c.Blocked):
+            f.transition()
+
+    def test_source_change(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "fake.py"
+            path.write_text("first")
+            before = c.source_hash(path.parent)
+            path.write_text("second")
+            self.assertNotEqual(before, c.source_hash(path.parent))
+
+
+class Results(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.directory = Path(tmp.name).resolve()
+        self.p = load(ticket())
+        self.target = c.reserve(self.directory, self.p)
+        self.actor = Mock()
+
+    def result(self):
+        return c.run(self.p, "a"*64, self.target, self.actor)
+
+    def test_verified(self):
+        r = self.result()
+        self.assertEqual((r["execution"], r["cleanup"], r["status"]), ("PASS",)*3)
+        private = self.target / "private.json"
+        summary = json.loads((self.target / "summary.json").read_text())
+        self.assertEqual(summary["sha256"], c.digest(private.read_bytes()))
+        self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+
+    def test_no_overwrite(self):
+        self.result()
+        with self.assertRaises(FileExistsError):
+            self.result()
+        self.actor.prepare.assert_called_once()
+
+    def test_collision(self):
+        with self.assertRaises(FileExistsError):
+            c.reserve(self.directory, self.p)
+
+    def test_reject_public(self):
+        self.directory.chmod(0o755)
+        with self.assertRaises(c.Blocked):
+            c.reserve(self.directory, self.p)
+
+    def test_preflight(self):
+        self.actor.prepare.side_effect = c.Blocked
+        r = self.result()
+        self.assertEqual((r["execution"], r["status"]), ("NOT_RUN", "BLOCKED"))
+        self.actor.observe.assert_not_called()
+
+    def test_contradiction(self):
+        self.actor.observe.side_effect = c.Failed
+        self.assertEqual(self.result()["status"], "FAIL")
+        self.actor.cleanup.assert_not_called()
+
+    def test_interrupted(self):
+        self.actor.observe.side_effect = KeyboardInterrupt
+        r = self.result()
+        self.assertEqual((r["execution"], r["status"]), ("uncertain", "BLOCKED"))
+
+    def test_deadline(self):
+        with patch.object(c.time, "monotonic", side_effect=[0, 15, 16]):
+            self.assertEqual(self.result()["status"], "BLOCKED")
+        self.actor.observe.assert_not_called()
+
+    def test_cleanup_failure(self):
+        self.actor.cleanup.side_effect = OSError
+        r = self.result()
+        self.assertEqual((r["execution"], r["cleanup"], r["status"]), ("PASS", "FAIL", "FAIL"))
+
+    def test_cleanup_uncertain(self):
+        self.actor.cleanup.side_effect = KeyboardInterrupt
+        r = self.result()
+        self.assertEqual((r["execution"], r["cleanup"], r["status"]), ("PASS", "uncertain", "BLOCKED"))
+
+    def test_private_checkpoint(self):
+        def mismatch(p, end, record):
+            record["observations"]["iteration"] = 2
+            c.check(False, "stable.repeat")
+        self.actor.observe.side_effect = mismatch
+        summary = self.result()
+        private = json.loads((self.target / "private.json").read_text())
+        self.assertEqual(private["checkpoint"], "stable.repeat")
+        self.assertEqual(private["observations"]["iteration"], 2)
+        self.assertNotIn("checkpoint", summary)
+        self.assertEqual(summary["status"], "FAIL")
+
+    def test_cleanup_checkpoint(self):
+        self.actor.cleanup.side_effect = lambda *args: c.check(False, "object.parked")
+        self.result()
+        private = json.loads((self.target / "private.json").read_text())
+        self.assertEqual(private["checkpoint"], "object.parked")
+        self.assertEqual(private["cleanup"], "FAIL")
+
+    def test_exception_redaction(self):
+        self.actor.observe.side_effect = RuntimeError("private-test-value")
+        self.assertEqual(self.result()["status"], "BLOCKED")
+        for path in self.target.iterdir():
+            self.assertNotIn("private-test-value", path.read_text())
+
+    def test_summary_redaction(self):
+        self.actor.observe.side_effect = lambda p, end, record: record.update(observations=p)
+        self.result()
+        summary = (self.target / "summary.json").read_text()
+        for value in (self.p["a"]["uuid"], self.p["a"]["serial"], "namespace", "provenance"):
+            self.assertNotIn(value, summary)
+
+
+class Integration(unittest.TestCase):
+    def sample(self, change=lambda script: None, **policy):
+        from tests.test_linux_storage import Script, POLICY, EXPECTED, Role
+        script = Script()
+        role = Role.COLLECTOR
+        change(script)
+        request = replace(POLICY, **policy)
+        obs = observe.linux_storage.acquire_storage_observation(request, role, EXPECTED, operations=script)
+        result = observe.assess_storage(request, role, EXPECTED, obs)
+        trace = observe.Trace(POLICY.archive_directory, None)
+        trace.walks = [[[*script.metadata[i][:3], os.makedev(*script.metadata[i][3]),
+                         script.metadata[i][4], script.mounts[i]] for i in range(3)]] * 2
+        trace.calls = [[mode, *script.answers.get((fd, mode), (0, 0))] for fd, mode in script.calls]
+        trace.access_indices = [fd for fd, _ in script.calls]
+        return result, trace
+
+    def test_default_authority(self):
+        result, trace = self.sample()
+        facts = {}
+        observe.evaluate("G1.untrusted", result, trace, facts)
+        self.assertFalse(result.evidence.directory.context_verified)
+        self.assertIn("access_unavailable", str(facts["checks"]))
+
+    def test_capacity_floors(self):
+        for variant in ("equal", "bytes", "inodes", "both"):
+            result, trace = self.sample(
+                minimum_available_bytes=4096*80 + int(variant in ("bytes", "both")),
+                minimum_available_inodes=30 + int(variant in ("inodes", "both")))
+            observe.evaluate("E2." + variant, result, trace, {})
+
+    def test_wrong_uuid(self):
+        result, trace = self.sample(filesystem_uuid=str(UUID(int=4)))
+        observe.evaluate("B2.wrong-uuid", result, trace, {})
+
+    def test_readonly(self):
+        def remount(script):
+            script.flags = 1
+            script.tables = [t.replace("fake rw", "fake ro") for t in script.tables]
+        result, trace = self.sample(remount)
+        observe.evaluate("G3.super-ro", result, trace, {})
+        with self.assertRaises(c.Failed):
+            observe.evaluate("G3.writable", result, trace, {})
+
+    def test_filtered(self):
+        result, trace = self.sample(lambda s: s.answers.update({(0, os.X_OK): (-1, errno.ENOSYS)}))
+        observe.evaluate("A5.filtered", result, trace, {})
+
+    def test_access(self):
+        result, trace = self.sample()
+        observe.evaluate("D3.allowed", result, trace, {})
+        trace.calls.pop()
+        with self.assertRaises(c.Failed):
+            observe.evaluate("D3.allowed", result, trace, {})
+
+    def test_absent(self):
+        from tests.test_linux_directory import ROOT
+        def fallback(script):
+            script.tables = [ROOT] * 4
+            for fd in (2, 3, 12, 13):
+                script.metadata[fd] = (0o40755, 0, 0, (8, 1), 4)
+                script.mounts[fd] = 10
+            script.answers[2, os.W_OK] = (-1, errno.EACCES)
+        result, trace = self.sample(fallback)
+        observe.evaluate("C3.protected", result, trace, {})
+
+    def test_combined(self):
+        def wrong_owner(script):
+            for fd in (2, 3, 12, 13):
+                script.metadata[fd] = (0o40750, 0, *script.metadata[fd][2:])
+        result, trace = self.sample(wrong_owner, minimum_available_bytes=4096*81,
+                                    minimum_available_inodes=31)
+        observe.evaluate("G2.owner-low", result, trace, {})
+
+    def test_wrong_oracle(self):
+        result, trace = self.sample()
+        with self.assertRaises(c.Failed):
+            observe.evaluate("F2.object", result, trace, {})
+
+    def test_over_budget(self):
+        result, trace = self.sample()
+        trace.peak = 68
+        with self.assertRaises(c.Failed):
+            observe.evaluate("G1.untrusted", result, trace, {})
+
+    def test_duplicate_capacity(self):
+        result, trace = self.sample()
+        trace.samples = [[], []]
+        with self.assertRaises(c.Failed):
+            observe.evaluate("E1.accounting", result, trace, {})
+
+    def test_leak(self):
+        result, trace = self.sample()
+        trace.live.add(3)
+        with self.assertRaises(c.Failed):
+            observe.evaluate("G1.untrusted", result, trace, {})
+
+
+class Proofs(unittest.TestCase):
+    def setUp(self):
+        self.p = ticket()
+        flags = "disposable private_backing isolated no_passthrough protected_system exclusive " \
+                "markers_verified recovery_ready watchdog proc_verified mapping_verified no_quota"
+        self.proofs = dict(provenance=dict(self.p, inventory="a"*64,
+                                          **dict.fromkeys(flags.split(), True)),
+                           regression=dict(application=self.p["application"], status="PASS", record="b"*64),
+                           headers=dict(abi="aarch64", faccessat2=439, flags=0x1200,
+                                        getfsuuid=0x80111500, fstatfs=44, record="c"*64))
+
+    def test_match(self):
+        c.compare_proofs(self.p, self.proofs)
+
+    def test_ambiguous_backing(self):
+        for flag in ("private_backing", "protected_system", "exclusive", "watchdog", "recovery_ready"):
+            with patch.dict(self.proofs["provenance"], {flag: 1}), self.assertRaises(c.Blocked):
+                c.compare_proofs(self.p, self.proofs)
+
+    def test_stale_identity(self):
+        self.proofs["provenance"]["system"] = self.p["b"]
+        with self.assertRaises(c.Blocked):
+            c.compare_proofs(self.p, self.proofs)
+
+    def test_unverified_revision(self):
+        self.proofs["regression"]["application"] = "d"*40
+        with self.assertRaises(c.Blocked):
+            c.compare_proofs(self.p, self.proofs)
+
+    def test_wrong_header(self):
+        self.proofs["headers"]["flags"] = 0
+        with self.assertRaises(c.Blocked):
+            c.compare_proofs(self.p, self.proofs)
+
+    def test_no_stale_reuse(self):
+        self.p["case"] = "F3.namespace"
+        self.proofs["provenance"].update(prior_record="a"*64, prior_namespace=self.p["namespace"])
+        with self.assertRaises(c.Blocked):
+            c.compare_proofs(self.p, self.proofs)
+
+    def test_budget(self):
+        opts = dict(elapsed=0, payload=0, metadata=0, device_bytes=0, pending=0,
+                    extra_payload=8*2**30, extra_metadata=8, overhead=2**30, healthy=True)
+        self.assertTrue(matrix.h4_budget(**opts))
+        for field, bad in (("elapsed", 14400), ("extra_payload", 16*2**30+1),
+                           ("extra_metadata", 2001), ("pending", 1), ("device_bytes", None),
+                           ("device_bytes", 11*2**30), ("overhead", 0), ("healthy", False)):
+            with self.subTest(field=field):
+                self.assertFalse(matrix.h4_budget(**dict(opts, **{field: bad})))
+
+    def test_unknown_transition(self):
+        fixture = fixtures.Fixture()
+        fixture.case = "F5.withdrawal"
+        with self.assertRaises(c.Blocked):
+            fixture.transition()
+
+    def test_descriptor_replacement(self):
+        f = fixtures.Fixture()
+        f.case = "F2.mount"
+        f.before = {fixtures.A: (1, 2)}
+        with patch.object(fixtures, "identity", return_value=(2, 3)), \
+                patch.object(fixtures, "tool") as tool, self.assertRaises(c.Blocked):
+            f.transition()
+        tool.assert_not_called()
+
+
+class FixtureReview(unittest.TestCase):
+    def object_trial(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        for name in ("a", "b"):
+            (root / name).mkdir()
+        owners = {}
+        real_identity = fixtures.identity
+
+        def identity(path):
+            dev, ino, mode, *_ = real_identity(path)
+            return dev, ino, mode, *owners.get(ino, (0, 0))
+
+        def change_mode(path, uid, gid, mode):
+            owners[path.stat().st_ino] = uid, gid
+            path.chmod(mode)
+
+        fixture = fixtures.Fixture()
+        record = {}
+        mocks = contextlib.ExitStack()
+        self.addCleanup(mocks.close)
+        mocks.enter_context(patch.multiple(fixtures, ROOT=root, A=root/"a", B=root/"b",
+                                          identity=identity, validate=Mock(), mount=Mock(return_value=[])))
+        mocks.enter_context(patch.multiple(os, getuid=lambda: 0, geteuid=lambda: 0))
+        mocks.enter_context(patch.object(Path, "read_bytes", return_value=b"layout"))
+        mocks.enter_context(patch.object(Path, "read_text", return_value=""))
+        mocks.enter_context(patch.object(os, "listdir", return_value=[]))
+        mocks.enter_context(patch.object(fixtures.Fixture, "facts", return_value={}))
+        fixture.mode = change_mode
+        fixture.prepare(ticket("F2.object"), float("inf"), record)
+        fixture.transition()
+        return fixture, record["objects"]
+
+    def test_object_sequence(self):
+        f, ids = self.object_trial()
+        self.assertNotEqual(ids["original"], ids["prepared"])
+        self.assertEqual(ids["original"][:2], ids["prepared"][:2])
+        self.assertNotEqual(ids["prepared"][:2], ids["replacement"][:2])
+        f.restore()
+        self.assertEqual(ids["restored"], ids["original"])
+        self.assertFalse(f.base.exists())
+
+    def test_parked_change_retained(self):
+        f, ids = self.object_trial()
+        (f.other / "initial").chmod(0o750)
+        with self.assertRaises(c.Failed) as exc:
+            f.restore()
+        self.assertEqual(exc.exception.checkpoint, "object.parked")
+        self.assertTrue(f.path.exists())
+        self.assertNotIn("restored", ids)
+
+    def test_replacement_change_retained(self):
+        f, _ = self.object_trial()
+        f.path.chmod(0o755)
+        with self.assertRaises(c.Failed) as exc:
+            f.restore()
+        self.assertEqual(exc.exception.checkpoint, "object.remove")
+        self.assertTrue(f.path.exists())
+
+    def stack(self):
+        f = fixtures.Fixture()
+        f.end = 100
+        f.layout = b"original"
+        path = Path("/example")
+        root = ((1, 7, 1, "8:1", "/", "ext4"), 1, 10)
+        lower = ((2, 89, 7, "8:2", "/", "ext4"), 2, 2)
+        upper = ((2, 23, 89, "8:3", "/", "ext4"), 3, 2)
+        with patch.object(fixtures, "visible", side_effect=[lower, upper]):
+            f.own_mount(path, root)
+            f.own_mount(path, lower)
+        return f, path, root, lower, upper
+
+    def test_visible_fd_beats_sort(self):
+        _, path, root, lower, upper = self.stack()
+        from types import SimpleNamespace
+        with patch.object(os, "O_PATH", 0, create=True), patch.object(os, "open", return_value=8), \
+                patch.object(os, "close"), patch.object(os, "fstat", return_value=SimpleNamespace(
+                    st_dev=os.makedev(8, 3), st_ino=2)), patch.object(fixtures, "mount_id", return_value=23), \
+                patch.object(fixtures, "mount", return_value=[root[0], upper[0], lower[0]]):
+            self.assertEqual(fixtures.visible(path)[0], upper[0])
+
+    def test_decreasing_ids_unwind(self):
+        f, path, root, lower, upper = self.stack()
+        with patch.object(Path, "resolve", return_value=path), patch.object(Path, "read_bytes", return_value=f.layout), \
+                patch.object(fixtures, "visible", side_effect=[upper, lower, lower, root]), \
+                patch.object(fixtures, "tool") as tool:
+            f.unmount_owned()
+            self.assertEqual(tool.call_count, 2)
+            self.assertFalse(f.stack)
+
+    def test_foreign_top_refused(self):
+        f, path, _, _, upper = self.stack()
+        with patch.object(Path, "resolve", return_value=path), patch.object(fixtures, "visible",
+                return_value=(upper[0], 5, 2)), patch.object(fixtures, "tool") as tool:
+            with self.assertRaises(c.Failed):
+                f.unmount_owned()
+            tool.assert_not_called()
+
+    def test_wrong_lower_stops_teardown(self):
+        f, path, root, _, upper = self.stack()
+        with patch.object(Path, "resolve", return_value=path), patch.object(fixtures, "visible",
+                side_effect=[upper, root]), patch.object(fixtures, "tool") as tool:
+            with self.assertRaises(c.Failed):
+                f.unmount_owned()
+            tool.assert_called_once()
+
+
+class ComparisonReview(unittest.TestCase):
+    sample = Integration.sample
+
+    def test_access_profiles(self):
+        for case, mode in (("A3.permit", 0o700), ("A3.deny", 0o500), ("D3.denied", 0o100)):
+            def profile(script):
+                if mode != 0o700:
+                    script.answers[2, os.W_OK] = (-1, errno.EACCES)
+            result, trace = self.sample(profile)
+            trace.walks[0][-1][0] = 0o40000 | mode
+            if mode != 0o700:
+                trace.calls[-1][1:] = [-1, errno.EACCES]
+            if mode == 0o100:
+                trace.calls[-2][1:] = [-1, errno.EACCES]
+            observe.control(case, result.observation, trace)
+            trace.calls[-1][1:] = [-1, errno.EPERM]
+            with self.assertRaises(c.Failed):
+                observe.control(case, result.observation, trace)
+
+    def test_ancestor_denial_insufficient(self):
+        result, trace = self.sample()
+        trace.walks[0][-1][0] = 0o40500
+        with self.assertRaises(c.Failed):
+            observe.control("A3.deny", result.observation, trace)
+        trace.access_indices[-1] = 1
+        with self.assertRaises(c.Failed):
+            observe.control("A3.deny", result.observation, trace)
+
+    def test_unexplained_closed(self):
+        with self.assertRaises(ValueError):
+            matrix.select("D4.unexplained", "V", "collector")
+
+    def test_missing_filter_proof(self):
+        proof = Proofs()
+        proof.setUp()
+        proof.p["case"] = "A3.deny"
+        with self.assertRaises(c.Blocked):
+            c.compare_proofs(proof.p, proof.proofs)
+
+    def test_no_trace_reads_under_pressure(self):
+        trace = observe.Trace(Path("/example"), None, pressure=True)
+        with patch.object(observe.linux_storage._Linux, "open_path", return_value=7), \
+                patch.object(observe, "descriptor") as descriptor:
+            self.assertEqual(trace.open_path("/", None), 7)
+            descriptor.assert_not_called()
+            self.assertFalse(trace.exhaustion)
+
+    def test_trace_emfile_blocks(self):
+        trace = observe.Trace(Path("/example"), None)
+        with patch.object(observe.linux_storage._Linux, "open_path", return_value=7), \
+                patch.object(observe.linux_storage._Linux, "close"), \
+                patch.object(observe, "descriptor", side_effect=OSError(errno.EMFILE, "private")):
+            with self.assertRaises(c.Blocked):
+                trace.open_path("/", None)
+            self.assertFalse(trace.exhaustion)
+            self.assertFalse(trace.live)
+
+    def test_application_emfile_required(self):
+        result, trace = self.sample(lambda s: s.errors.update(sample=OSError(errno.EIO, "private")))
+        trace.pressure = True
+        with self.assertRaises(c.Blocked):
+            observe.evaluate("F4.pressure", result, trace, {})
+
+        def open_path():
+            raise OSError(errno.EMFILE, "private")
+
+        with self.assertRaises(OSError):
+            trace.application_open(open_path)
+        self.assertEqual(trace.exhaustion, ["open_path"])
+
+    def test_walk_length_both_directions(self):
+        result, trace = self.sample()
+        parts = result.observation.directory.evidence.components
+        for delta in (-1, 1):
+            w = trace.walks[0]
+            with self.assertRaises(c.Failed):
+                observe.compare_components(parts, w[:len(w)+delta] + w[:max(delta, 0)],
+                                           result.observation.policy.archive_directory, "C1.valid")
+
+    def test_terminal_obstruction(self):
+        from uci_monitor.directory_safety import ComponentStatus, DirectoryComponent
+        result, trace = self.sample()
+        parts = result.observation.directory.evidence.components
+        for status in (ComponentStatus.MISSING, ComponentStatus.INACCESSIBLE):
+            chain = (*parts[:-1], DirectoryComponent(parts[-1].path, status))
+            observe.compare_components(chain, trace.walks[0][:-1], parts[-1].path, "C2." + status.value)
+            with self.assertRaises(c.Failed):
+                observe.compare_components(chain, trace.walks[0], parts[-1].path, "C2." + status.value)
+
+    def test_conversion_evidence(self):
+        result, trace = self.sample()
+        with self.assertRaises(c.Failed):
+            observe.evaluate("A2.directory", result, trace, {})
+        trace.conversions = [(i, 2, w[-1], w[-1]) for i, w in enumerate(trace.walks, 1)]
+        observe.evaluate("A2.directory", result, trace, {})
+        trace.conversions[-1] = (2, 2, trace.walks[1][-1], trace.walks[1][0])
+        with self.assertRaises(c.Failed):
+            observe.evaluate("A2.directory", result, trace, {})
+
+    def test_quiet_repeats(self):
+        facts = dict(before=[], checks=[])
+        for i in range(3):
+            result, trace = self.sample()
+            trace.uuid = [[0, 17, 16, result.observation.identity.evidence.uuid.value]]
+            trace.samples = [[i]]
+            if i == 2:
+                trace.walks[0][-1][4] += 1
+                with self.assertRaises(c.Failed):
+                    observe.compare_stable(facts, result.observation, trace, [])
+            else:
+                observe.compare_stable(facts, result.observation, trace, [])
+        self.assertEqual(len(facts["stable_samples"]), 3)
+
+    def test_churn_incoherent(self):
+        result, trace = self.sample(lambda s: s.errors.update(sample=OSError(errno.EIO, "private")))
+        with self.assertRaises(c.Failed) as exc:
+            observe.compare_stable(dict(before=[]), result.observation, trace, [])
+        self.assertEqual(exc.exception.checkpoint, "stable.coherence")
+
+    def test_churn_wrong_uuid(self):
+        result, trace = self.sample()
+        trace.uuid = [[0, 17, 16, str(UUID(int=4))]]
+        with self.assertRaises(c.Failed) as exc:
+            observe.compare_stable(dict(before=[]), result.observation, trace, [])
+        self.assertEqual(exc.exception.checkpoint, "stable.storage")
+
+    def test_churn_changed_topology(self):
+        result, trace = self.sample()
+        with self.assertRaises(c.Failed):
+            observe.compare_stable(dict(before=[]), result.observation, trace, [1])

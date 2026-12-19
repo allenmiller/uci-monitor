@@ -2,9 +2,8 @@
 
 **19 December 2026 UTC — e.2a complete.** Kepler and UTM are stopped.
 [Local three-disk recovery](#local-cold-recovery) passed on the tested
-UTM installation with the firmware limitation below. Next is
-[e.2b runner development](native-storage-acceptance.md#internal-e2-gates)
-pending separate authorization. All native storage cases remain NOT_RUN.
+UTM installation with the firmware limitation below. The
+[e.2b implementation](native-runner.md) is complete and published. All native storage cases remain NOT_RUN.
 
 The base installation checkpoint at `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
 index and tracked tree. Six untracked review patches were retained. The

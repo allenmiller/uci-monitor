@@ -22,7 +22,7 @@ a reviewed record and separate authorization for the next execution.
 | Gate | Entry and completion decision | Hands-on | Unattended |
 | --- | --- | ---: | ---: |
 | e.1 design | Complete. Matrix, environments, evidence handling and safety limits approved for planning | 1–2 | 0 |
-| e.2 isolated Linux | Lab preparation complete with local firmware limitation. Separately authorize runner development and review rollback before execution. Require applicable guest cases, clean teardown and explicit disposition of guest limitations | 7–11 | 2–4 |
+| e.2 isolated Linux | Lab preparation complete with local firmware limitation. Runner published. Review rollback before separate execution approval. Require applicable guest cases, clean teardown and explicit disposition of guest limitations | 7–11 | 2–4 |
 | e.3 Lagrange | Review e.2 results and target inventory delta. Separately approve destructive steps. Require commissioning record, target repeats, persistent mount and protected absence across boots | 3–5 | 4–12 |
 | e.4 actual services | After e.3 and reviewed launcher, units and independent assurance design, require separate passing records for both final service contexts and verified rollback | 3–5 | 1–2 |
 
@@ -44,21 +44,21 @@ Phase 13.2.2e.2a laboratory preparation is complete. See the
 tested installation with the [firmware limitation](lab-qualification.md#local-cold-recovery).
 The 1,158 primary tests on Kepler cover application regression only.
 All native cases remain NOT_RUN. Lagrange hardware and actual service
-contexts remain pending. Next is e.2b runner development, pending separate
-authorization. Native invocation requires a later execution approval.
+contexts remain pending. The [e.2b implementation](native-runner.md) is complete and published.
+Native invocation requires separate e.2c approval.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
 
 1. **e.2a — Lab preparation, complete.** Recheck the
    [platform](#virtualization-selection), isolation and storage headroom
    before using a disposable copy. Preserve the disconnected baseline.
-2. **e.2b — Runner and fixtures.** Deliver a version-controlled, opt-in native
-   acceptance runner and reproducible recipes outside both unittest trees.
-   Specify pinned inputs, fixture-only allowlists, explicit case selection,
+2. **e.2b — Runner and fixtures, complete and published.** A version-controlled, opt-in native
+   acceptance runner and reproducible recipes reside outside both unittest trees.
+   They specify pinned inputs, fixture-only allowlists, explicit case selection,
    role separation, barriers, limits, abort and cleanup paths and redaction.
    Import and ordinary discovery must never set up fixtures or run native
    experiments. Review synthetic driver tests, isolation and rollback before
-   authorizing any native invocation. No runner is implemented here.
+   authorizing any native invocation. See the [runner contract](native-runner.md#execution-contract).
 3. **e.2c — Execution.** Authorize named variants on a disconnected disposable
    clone. Run ordinary regressions separately. Capture the recipe and runner
    revisions, per-case records and teardown evidence. Stop on isolation loss.

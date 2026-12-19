@@ -51,8 +51,8 @@ require separate authorization at each increment.
   passed all ten host cycles and local three-disk recovery with the
   [firmware limitation](lab-qualification.md#local-cold-recovery). This
   completes e.2a laboratory preparation.
-- [ ] Next, [e.2b native acceptance runner development](native-storage-acceptance.md#internal-e2-gates)
-  requires separate authorization. All native cases remain NOT_RUN.
+- [x] [e.2b runner and fixtures](native-runner.md) complete and published with 73 passing synthetic runner tests.
+- [ ] Review rollback before separately authorizing e.2c. All native cases remain NOT_RUN.
   Lagrange hardware and actual service contexts remain pending.
   Production startup remains prohibited.
 

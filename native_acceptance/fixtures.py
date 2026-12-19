@@ -1,0 +1,422 @@
+"""One disposable private mount namespace. Never open a block device for writing."""
+from contextlib import contextmanager
+import ctypes
+import json
+import socket
+import os
+from pathlib import Path
+import stat
+import subprocess
+import time
+
+from .contract import ROOT, Failed, checkpoint, require, check, digest, inspect_guest
+from .matrix import select
+from .observe import mount, counters, mount_id
+
+A, B = ROOT / "a", ROOT / "b"
+CHANGES = {"F1.allocation", "F2.object", "F2.mount", "F2.restriction",
+           "G3.disputed", "G4.prefix", "B5.churn"}
+ABSENT = {"B3.absent", "D3.fallback", "D4.fallback", "G3.absent"}
+ROOTED = {"B1.root", "F2.object"}
+
+
+def tool(end, name, *args):
+    remaining = end - time.monotonic()
+    require(remaining > 0)
+    return subprocess.run(["/usr/bin/" + name, *args], check=True, timeout=min(5, remaining),
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, env={"LC_ALL": "C", "PATH": "/usr/bin:/usr/sbin"}).stdout
+
+
+def identity(path):
+    s = path.lstat()
+    return s.st_dev, s.st_ino, s.st_mode, s.st_uid, s.st_gid
+
+
+def secure(path):
+    require(path.resolve(strict=True) == path)
+    for part in (path, *path.parents):
+        item = part.lstat()
+        require(stat.S_ISDIR(item.st_mode) and item.st_uid == 0 and not item.st_mode & 0o022)
+
+
+def validate(p):
+    inspect_guest(p)
+    secure(ROOT)
+    require(not os.listxattr(ROOT))
+    require([line.split()[4] for line in Path("/proc/self/mountinfo").read_text().splitlines()
+             if line.split()[4].startswith(str(ROOT) + "/")] in
+            ([str(A), str(B)], [str(B), str(A)]))
+    require(not any(row.split()[2] in (p["a"]["device"], p["b"]["device"])
+                    for row in Path("/proc/1/mountinfo").read_text().splitlines()))
+    require(mount(ROOT) == mount(Path("/")))
+    require(sorted(x.name for x in ROOT.iterdir()) == ["a", "b"])
+    require(set(x.name for x in Path("/sys/class/block").glob("vd?")
+                if len(x.name) == 3) == {p[k]["node"] for k in ("a", "b", "system")})
+    for key, path in (("a", A), ("b", B)):
+        secure(path)
+        rows = mount(path)
+        require(len(rows) == 2 and rows[-1][0] == len(path.parts))
+        require(rows[-1][3:] == (p[key]["device"], "/", "ext4", "rw", "rw"))
+        require(path.stat().st_ino == 2 and path.stat().st_gid == 0)
+        require(not os.listxattr(path))
+        lines = Path("/proc/self/mountinfo").read_text().splitlines()
+        row, = [r.split() for r in lines if r.split()[2] == p[key]["device"]]
+        require({"nodev", "nosuid", "noexec"} <= set(row[5].split(",")))
+        require(not any(r.split()[4].startswith(str(path) + "/") for r in lines))
+    root = Path("/dev/disk/by-uuid", p["system"]["uuid"]).resolve(strict=True).stat()
+    require(stat.S_ISBLK(root.st_mode) and root.st_rdev == ROOT.stat().st_dev)
+    require(all(str(ROOT) not in line for line in Path("/proc/swaps").read_text().splitlines()))
+    require(os.statvfs(A).f_bavail > 4096 and os.statvfs(B).f_bavail > 4096)
+
+
+def restrict(p):
+    libc = ctypes.CDLL(None)
+    for cap in range(int(Path("/proc/sys/kernel/cap_last_cap").read_text()) + 1):
+        require(libc.prctl(24, cap, 0, 0, 0) == 0)
+    require(libc.prctl(38, 1, 0, 0, 0) == 0)
+    os.setgroups([])
+    os.setresgid(*([p["gid"]] * 3))
+    os.setresuid(*([p["uid"]] * 3))
+
+
+def visible(path):
+    fd = os.open(path, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        mid = mount_id(fd)
+        rows = [r for r in mount(path) if r[1] == mid]
+        check(len(rows) == 1 and rows[0][3] == f"{os.major(info.st_dev)}:{os.minor(info.st_dev)}",
+              "mount.visible-device")
+        return rows[0][:6], info.st_dev, info.st_ino
+    finally:
+        os.close(fd)
+
+
+class Fixture:
+    def __init__(self):
+        self.layers = []
+        self.stack = []
+        self.created = []
+        self.changed = {}
+        self.bound = False
+
+    def remember(self, path):
+        self.created.append((path, identity(path)[:2]))
+
+    def directory(self, path):
+        path.mkdir(mode=0o755)
+        self.remember(path)
+        path.chmod(0o755)
+
+    def mode(self, path, uid, gid, mode):
+        if path in (A, B):
+            self.changed.setdefault(path, identity(path))
+        os.chown(path, uid, gid, follow_symlinks=False)
+        path.chmod(mode)
+
+    def bind(self, source, target):
+        require(source in (A, B, A / self.run_id))
+        root = B if source == B else A
+        require(identity(root)[:2] == self.before[root][:2])
+        require(target in (self.path, self.parent, self.other))
+        require(not target.is_symlink() and target.is_dir())
+        previous = visible(target)
+        tool(self.end, "mount", "-n", "--bind", source, target)
+        check(os.path.samefile(source, target))
+        self.own_mount(target, previous)
+
+    def own_mount(self, target, previous):
+        current = visible(target)
+        row = current[0]
+        check(row[0] == len(target.parts) and row[2] == previous[0][1]
+              and row[1] != previous[0][1], "mount.new-layer")
+        self.stack.append((target, current, previous))
+        self.layers.append(dict(covered=previous, mounted=current))
+
+    def readonly(self):
+        tool(self.end, "mount", "-n", "-o", "remount,bind,ro,nodev,nosuid,noexec", self.path)
+        check(mount(self.path)[-1][-2:] == ("ro", "rw"))
+
+    def prepare(self, p, end, record, *, stable=False):
+        require(os.getuid() == os.geteuid() == 0)
+        validate(p)
+        self.end = end
+        require(time.monotonic() < end)
+        self.run_id = p["run"]
+        self.descriptors = len(os.listdir("/proc/self/fd"))
+        self.children = Path("/proc/thread-self/children").read_text()
+        require(not self.children.strip())
+        self.before = {x: identity(x) for x in (A, B, ROOT)}
+        self.layers = record["layers"] = []
+        self.layout = Path("/proc/self/mountinfo").read_bytes()
+        self.case = c = "C1.valid" if stable else p["case"]
+        self.uid, self.gid = uid, gid = p["uid"], p["gid"]
+        self.base = ROOT / self.run_id
+        self.parent = self.base / "parent"
+        self.other = self.base / "other"
+        self.path = self.parent / ("test leaf" if c == "B1.escaped" else "leaf")
+        record.update(setup=select(c, "V", p["role"]), phase="setup",
+                      expected=c, cleanup="uncertain", fixture=digest(self.layout))
+        require(not os.path.lexists(self.base))
+        require(time.monotonic() < end)
+        self.directory(self.base)
+        self.directory(self.other)
+        if c == "F4.deep":
+            while len(self.path.parts) < 32:
+                self.directory(self.parent)
+                self.parent /= "d"
+                self.path = self.parent / "leaf"
+        node = self.parent if c.startswith("C2.parent-") else self.path
+        if node != self.parent:
+            self.directory(self.parent)
+        if c.endswith((".link", "-link")):
+            node.symlink_to("unused")
+        elif c.endswith("-file"):
+            node.touch(exist_ok=False)
+        elif c == "A2.fifo":
+            os.mkfifo(node)
+        elif c.endswith(".missing"):
+            pass
+        else:
+            self.directory(node)
+        if node.is_symlink() or c.endswith(("-file", ".fifo")):
+            self.remember(node)
+        self.fallback = identity(self.path) if self.path.is_dir() else None
+        dedicated = not (c in ABSENT | ROOTED or c.startswith(("C2.", "C3."))
+                         or c in ("A2.link", "A2.fifo", "B4.intervening"))
+        if c in ROOTED:
+            self.mode(self.path, uid, gid, 0o700)
+            if c == "F2.object":
+                self.objects = record["objects"] = dict(original=self.fallback, prepared=identity(self.path))
+                check(self.objects["prepared"] == (*self.fallback[:2], stat.S_IFDIR | 0o700, uid, gid),
+                      "object.prepared")
+        if c == "B4.intervening":
+            self.directory(B / "leaf")
+            self.bind(B, self.parent)
+        if c in ("C3.writable", "C3.unreadable"):
+            self.path.chmod(0o777 if c == "C3.writable" else 0o111)
+        if c.endswith(".inaccessible"):
+            self.parent.chmod(0o700)
+        source = B if c == "B2.other-volume" else A
+        if dedicated:
+            if c == "B2.wrong-type":
+                previous = visible(self.path)
+                tool(end, "mount", "-n", "-t", "tmpfs", "-o", "size=1m,nodev,nosuid,noexec",
+                     "tmpfs", self.path)
+                self.own_mount(self.path, previous)
+            else:
+                if c == "B2.sub-bind":
+                    source = A / self.run_id
+                    self.directory(source)
+                if c == "B3.restored":
+                    require(self.fallback and self.fallback[3] == 0
+                            and not self.fallback[2] & 0o022 and len(mount(self.path)) == 1)
+                    record["before_restore"] = self.fallback
+                self.mode(source, uid, gid, 0o700)
+                self.bind(source, self.path)
+                if c == "B5.stack":
+                    self.bind(B, self.path)
+                if c in ("C1.uid", "G2.owner-low"):
+                    self.mode(A, 0, gid, 0o750 if c == "G2.owner-low" else 0o700)
+                if c in ("C1.gid", "G2.unavailable"):
+                    self.mode(A, uid, 0, 0o700)
+                if c == "C1.mode":
+                    A.chmod(0o710)
+                if c == "D3.denied":
+                    A.chmod(0o100)
+                if c.startswith("C4."):
+                    self.mode(A, 0, 0, 0o700)
+                    entry = f"u:{uid}" if ".user" in c else f"g:{gid}"
+                    mask = "rwx" if c.endswith("allow") else "r-x"
+                    tool(end, "setfacl", "-m", f"{entry}:rwx,m::{mask}", A)
+                    acl = tool(end, "getfacl", "-ncp", A)
+                    named = ("user:" + str(uid) if ".user" in c else "group:" + str(gid)) + ":rwx"
+                    check(("mask::" + mask).encode() in acl and named.encode() in acl)
+                    record["acl"] = acl.decode()
+                if c.endswith(("bind-ro", ".readonly", ".wrong")):
+                    self.readonly()
+                if c.endswith("super-ro"):
+                    self.superblock("ro")
+        if c == "C1.owner":
+            self.mode(self.parent, uid, gid, 0o755)
+        if c in ("C1.group", "G4.prefix", "C1.other"):
+            self.parent.chmod(0o757 if c == "C1.other" else 0o775)
+        self.reference = self.facts(source, dedicated)
+        if node.is_symlink() or node.is_file() or c == "A2.fifo":
+            self.reference["terminal"] = identity(node)
+        if c == "B5.stack":
+            self.reference["visible"] = visible(self.path)[0][1]
+            check(self.reference["visible"] == self.stack[-1][1][0][1], "mount.stack-owner")
+        record["reference"] = self.reference
+
+    def superblock(self, flag):
+        tool(self.end, "mount", "-n", "-o", "remount," + flag + ",nodev,nosuid,noexec", A)
+        check(mount(A)[-1][-1] == flag)
+
+    def facts(self, source, dedicated):
+        c = self.case
+        rows = mount(self.path)
+        valid = (dedicated or c in ROOTED) and c not in {
+            "B2.wrong-type", "B2.sub-bind", "B2.wrong-uuid", "B2.other-volume", "B5.stack",
+            "C1.uid", "C1.owner", "C1.group", "C1.other", "D3.denied", "D4.unexplained",
+            "F2.object", "F2.mount", "F2.restriction", "F4.pressure", "G2.invalid",
+            "G3.wrong", "G3.disputed", "G4.prefix"}
+        return dict(source="system" if c in ROOTED else "b" if source == B else "a",
+                    mounts=rows, valid=valid, counters=counters(os.statvfs(source)),
+                    leaf=identity(self.path) if self.path.is_symlink() or self.path.exists() else None)
+
+    def transition(self):
+        require(self.case in CHANGES and not self.bound)
+        self.bound = True
+        require(identity(A)[:2] == self.before[A][:2] and identity(B)[:2] == self.before[B][:2], "fixtures.transition-source")
+        old = mount(self.path)
+        if self.case == "F2.object":
+            check(identity(self.path) == self.objects["prepared"] and
+                  not os.path.lexists(self.other / "initial"), "object.before-rename")
+            self.path.rename(self.other / "initial")
+            self.directory(self.path)
+            self.mode(self.path, self.uid, self.gid, 0o700)
+            replacement = self.objects["replacement"] = identity(self.path)
+            check(replacement[:2] != self.fallback[:2] and
+                  replacement[2:] == self.objects["prepared"][2:], "object.replacement")
+        elif self.case in ("F2.mount", "G4.prefix"):
+            self.bind(B, self.path)
+            check(mount(self.path) != old, "fixtures.mount-change")
+        elif self.case in ("F2.restriction", "G3.disputed"):
+            self.readonly()
+        elif self.case == "B5.churn":
+            self.bind(B, self.other)
+            check(mount(self.other)[-1][3] == mount(B)[-1][3], "fixtures.unrelated-bind")
+        else:
+            require(os.path.samefile(A, self.path))
+            extra = A / self.run_id
+            with extra.open("xb") as f:
+                self.remember(extra)
+                f.write(bytes(65536))
+                f.flush()
+                os.fsync(f.fileno())
+                check(os.fstat(f.fileno()).st_blocks > 0)
+            check(identity(extra)[:2] == self.created[-1][1])
+            extra.unlink()
+            self.created.pop()
+
+    def observe(self, p, end, record):
+        self.child(p, record, self.case in CHANGES)
+
+    def child(self, p, record, change):
+        from .observe import observe
+        with channel() as pair:
+            parent, child = pair
+            supervisor = os.getpid()
+            pid = os.fork()
+            if pid == 0:
+                evidence = {}
+                try:
+                    parent.close()
+                    restrict(p)
+                    require(ctypes.CDLL(None).prctl(1, 9, 0, 0, 0) == 0 and os.getppid() == supervisor, "fixtures.supervisor")
+                    require(time.monotonic() < self.end)
+
+                    def barrier():
+                        child.send(b"change")
+                        require(child.recv(8) == b"held", "fixtures.barrier-ack")
+
+                    result = observe(p, self.path, barrier if change else None, self.end, self.reference, evidence)
+                    child.send(json.dumps(result).encode())
+                    os._exit(0)
+                except BaseException as exc:
+                    evidence["checkpoint"] = checkpoint(exc, "observer.exception")
+                    try:
+                        child.send(json.dumps(evidence).encode())
+                    finally:
+                        os._exit(2 if isinstance(exc, Failed) else 3)
+            child.close()
+            parent.settimeout(max(0.001, self.end - time.monotonic()))
+            raw = parent.recv(65537)
+            if raw == b"change":
+                require(change)
+                self.transition()
+                record["barrier"] = ["W0", "change", "held"]
+                parent.send(b"held")
+                raw = parent.recv(65537)
+            _, status = os.waitpid(pid, 0)
+            if raw and raw != b"change":
+                record["observations"] = json.loads(raw)
+            record["child_exit"] = os.waitstatus_to_exitcode(status)
+            code = record.get("observations", {}).get("checkpoint", "observer.exit")
+            check(os.waitstatus_to_exitcode(status) != 2, code)
+            require(status == 0 and 0 < len(raw) <= 65536, code)
+            check(not change or self.bound, "fixtures.barrier-missing")
+            if self.case == "F2.object":
+                raw = record["observations"]["walks"][1][-1]
+                check((raw[3], raw[4], *raw[:3]) == self.objects["replacement"], "object.observed")
+            if change:
+                record["barrier"].append("W1-finalized")
+
+    def restore(self):
+        check(identity(A)[:2] == self.before[A][:2] and identity(B)[:2] == self.before[B][:2], "fixtures.cleanup-source")
+        if self.case.endswith("super-ro"):
+            self.superblock("rw")
+        self.unmount_owned()
+        self.restore_objects()
+
+    def unmount_owned(self):
+        while self.stack:
+            path, current, previous = self.stack[-1]
+            check(path.resolve(strict=True) == path and visible(path) == current, "mount.before-unmount")
+            tool(self.end, "umount", "-n", path)
+            exposed = visible(path)
+            self.layers[len(self.stack)-1]["exposed"] = exposed
+            check(exposed == previous, "mount.after-unmount")
+            self.stack.pop()
+        check(self.layout == Path("/proc/self/mountinfo").read_bytes(), "mount.final-layout")
+
+    def restore_objects(self):
+        if self.case == "F2.object":
+            check(identity(self.other / "initial") == self.objects["prepared"], "object.parked")
+            check(identity(self.path) == self.objects["replacement"] and
+                  self.created[-1] == (self.path, self.objects["replacement"][:2]), "object.remove")
+            self.path.rmdir()
+            self.created.pop()
+            (self.other / "initial").rename(self.path)
+            check(identity(self.path) == self.objects["prepared"], "object.returned")
+        if self.fallback is not None:
+            check(identity(self.path)[:2] == self.fallback[:2], "fixtures.fallback")
+            self.mode(self.path, 0, 0, 0o755)
+            restored = identity(self.path)
+            if self.case == "F2.object":
+                self.objects["restored"] = restored
+            check(restored == self.fallback, "object.restored")
+        for path, previous in self.changed.items():
+            check(identity(path)[:2] == previous[:2], "fixtures.scratch-root")
+            if self.case.startswith("C4."):
+                tool(self.end, "setfacl", "-b", path)
+            self.mode(path, previous[3], previous[4], stat.S_IMODE(previous[2]))
+        for path, key in reversed(self.created):
+            check(path.parent.resolve(strict=True) == path.parent and identity(path)[:2] == key, "fixtures.created-object")
+            if stat.S_ISDIR(path.lstat().st_mode):
+                path.rmdir()
+            else:
+                path.unlink()
+        check(all(identity(x) == item for x, item in self.before.items()), "fixtures.final-layout")
+
+    def cleanup(self, p, end, record):
+        self.restore()
+        validate(p)
+        stable = Fixture()
+        details = record["control"] = {"observations": {}}
+        stable.prepare(p, end, details, stable=True)
+        stable.observe(dict(p, case="C1.valid"), end, details)
+        stable.restore()
+        validate(p)
+        check(len(os.listdir("/proc/self/fd")) == self.descriptors, "fixtures.descriptors")
+        check(Path("/proc/thread-self/children").read_text() == self.children, "fixtures.children")
+        record["stable"] = details["observations"]["state"]
+
+
+@contextmanager
+def channel():
+    a, b = socket.socketpair(type=socket.SOCK_SEQPACKET)
+    with a, b:
+        yield a, b

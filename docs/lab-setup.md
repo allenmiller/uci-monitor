@@ -2,8 +2,8 @@
 
 Use the [qualification report](lab-qualification.md) for observed versions,
 exceptions and results. These instructions require separate authorization.
-Laboratory preparation is complete. [e.2b runner development](native-storage-acceptance.md#internal-e2-gates)
-is next, pending separate authorization. Keep Kepler stopped and the
+Laboratory preparation is complete. The [e.2b implementation](native-runner.md)
+is complete and published. Execution requires separate e.2c authorization. Keep Kepler stopped and the
 [local recovery baseline](#local-recovery) unregistered.
 Never overwrite the existing bundle.
 

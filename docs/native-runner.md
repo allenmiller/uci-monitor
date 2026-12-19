@@ -1,0 +1,351 @@
+# Native storage acceptance runner
+
+**13.2.2e.2b complete and published. Every native case is NOT_RUN.**
+[e.1](native-storage-acceptance.md) remains authoritative. Lab preparation
+is complete with the [local firmware limitation](lab-qualification.md#local-cold-recovery).
+No e.2c invocation, deployment, production authority or device action is approved.
+
+## Files and inspection
+
+Under [native_acceptance](../native_acceptance/), the package initializer is
+inert. [The entry point](../native_acceptance/__main__.py) lists the
+[inventory](../native_acceptance/matrix.py) unless explicitly armed.
+[The contract](../native_acceptance/contract.py) validates tickets and handles
+results. [Fixtures](../native_acceptance/fixtures.py) implement the disposable
+guest administrator and barrier. [The observer](../native_acceptance/observe.py)
+calls the real acquisition and assessment APIs. [Synthetic checks](../native_acceptance/checks.py)
+are outside both application suites. No service, management or transport dependency.
+
+Safe inspection and synthetic verification on Solstice from the checkout root
+
+```sh
+.venv/bin/python -B -m native_acceptance
+.venv/bin/python -B -m unittest -v native_acceptance.checks
+```
+
+## Execution contract
+
+For later authorized V execution only. One reviewed ticket binds one
+case.variant, environment and role to one boot and namespace. No wildcards,
+default targets, fallback search, retry, automatic rollback or arbitrary
+shell input. The only role values are collector and compressor. Run each
+separately. U requires an already restricted observer. P requires a separate
+administrator and drops supplementary groups, bounding capabilities, GIDs
+and UIDs with NoNewPrivs before observing in a child. The observer checks all
+four ID positions, empty groups and five zero capability sets. Neither role
+starts an application command. The coordinator uses the exact policy, role
+and ServiceIdentity again in assess_storage with no authority. A passing
+negative control can have a BLOCKED application report. READY is never expected.
+
+Use a fresh root-owned 0755 directory `/run/storage-acceptance` on tmpfs.
+Create private 0700 admin and observer subdirectories owned by root and the
+restricted UID respectively. Prepare four root-owned regular JSON files,
+readable by the intended caller and never group or other writable. Have the
+external supervisor check every file and source before loading Python.
+Use a trusted immutable release tree, no links, shadow packages, bytecode
+caches or user-writable ancestors. Keep Python, tools and environment pinned.
+The ticket and separate approval string prevent accidental execution.
+They cannot authenticate a dishonest administrator.
+
+- `request.json` contains exactly the fields in `contract.FIELDS`. Use
+  environment V, a fresh 3–32 character lowercase run name beginning with a
+  letter, digits and hyphens allowed, UID and GID 1000–59999 for a dedicated
+  otherwise idle account, and integer deadline seconds up to 90 or 900 for
+  F4.cycles. Set approval to `P/run/case.variant/role` or its U equivalent.
+  For P the authorization must cover the named mutation, restoration and
+  C1.valid repeat. Require individual destructive approval for F2–F5.
+- Pin application and runner Git revisions separately as 40 lowercase hex
+  digits. For application_sha and runner_sha use source_hash on uci_monitor
+  and native_acceptance separately. Hash sorted relative Python filenames,
+  each followed by NUL, lowercase file SHA-256 and LF, as one SHA-256 stream.
+  Verify complete offline inputs independently, including non-Python files.
+- Pin boot UUID, initial_namespace and namespace mount inode numbers,
+  user_namespace inode and raw self uid_map and gid_map SHA-256 values.
+  Pin system, a and b as distinct objects with node (whole VirtIO basename),
+  serial, uuid (filesystem) and device (partition major:minor). System means
+  the disk containing root. Match independent provisioning records and
+  live kernel identities. Never derive approval from the discovered values.
+- provenance, headers and regression are lowercase SHA-256 pins for the
+  other three files named after those fields with suffix `.json`.
+  [compare_proofs](../native_acceptance/contract.py) specifies required
+  fields. Provenance repeats the independent identity, revision, account
+  and approval bindings, inventory digest and all safety attestations.
+  Include prior_record for B3.restored, F3 and D2.translated and the earlier
+  UID or namespace for the F3 comparison. Headers require the reviewed
+  AArch64 syscall numbers, flags, ioctl request and reference record digest.
+  Regression requires application revision, PASS and record digest.
+  Privately verify referenced records including filtered execution policy,
+  header provenance, mount mappings, dependencies and quota status before
+  issuing proofs. Claims about the host cannot be established inside a guest.
+
+Example **only after separate authorization**, with the reviewed package
+and application directories under the same root. Run under an independent
+process-group supervisor. Use the digest of the exact request bytes
+supplied through the approved management path.
+
+```sh
+"$PYTHON" -I -B -S -c 'import sys,runpy; sys.path.insert(0,"/opt/storage-review"); runpy.run_module("native_acceptance",run_name="__main__")' execute "$REQUEST_SHA256" P/trial-001/C1.valid/collector
+```
+
+The invocation is local to the guest. Use an empty environment except
+trusted system PATH and C locale, no inherited descriptors beyond standard
+streams, a private session and single-threaded supervisor. Require external
+CPU, memory, task, evidence and elapsed limits. Suggested starting limits
+are 1 CPU, 256 MiB, 16 processes and 1 MiB evidence per run. Review against
+the 3 GiB guest and live headroom. Bound management independently.
+The runner limits command waits to five seconds each, uses a monotonic
+deadline, alarm and bounded result size. Hard expiry may leave only a start
+record. Treat signal death, stalled kernel I/O, missing final records,
+management loss, mismatched digests or incomplete cleanup as uncertain.
+Stop, retain and reconcile independently. Never replay. A hung kernel may
+require separately approved offline recovery.
+
+## Coverage
+
+Each row inherits the exact [approved comparisons](native-storage-acceptance.md#matrix-conventions)
+and teardown. The list command expands variants. The table shows native scope
+and setup, with exceptions in the last column. Y entries remain in the
+corresponding application synthetic suites. T and S repeats are inventory
+only until platform adapters, authority and recovery have been reviewed.
+The e.2b entry point rejects them. F5S is a repeat, giving 38 families.
+
+| Family | Scope | Variants and evidence or remaining gate |
+|---|---|---|
+| A1 | VT U | platform. ABI widths, byte order, libc, interpreter and kernel. Require separate pinned headers, imports and regression evidence |
+| A2 | VTS P | directory, link, fifo. Match both pinned walks to the fixture. Require two distinct readable conversions matching type, device, inode and fdinfo mount ID for directories and none for link or FIFO |
+| A3 | VTS U | permit, deny. Filter permits syscall 439. Verify leaf X/R/W on 0700 versus X/R with W returning EACCES on 0500. Bind probes to component indices |
+| A4 | VTS U | uuid. Two real 17-byte ioctl responses, length 16, independent filesystem bytes and descriptor reuse |
+| A5 | V P | filtered. Child-only ENOSYS filter. Y errno, buffer, abi |
+| B1 | VTS P | dedicated, root, escaped (V only). Run selected layout later on T/S. Parent chain, device and UUID |
+| B2 | VTS P | wrong-uuid, other-volume. V also wrong-type and sub-bind. A whole bind or duplicate UUID alone cannot identify backing |
+| B3 | VTS P | absent then restored in a new run. Independently pair the records |
+| B4 | VTS P | intervening. No fallback bundle under another covering filesystem |
+| B5 | V P | stack, churn. Corroborate visible layer by fdinfo and unwind verified layers. Require coherence and unchanged associated storage through unrelated bind |
+| C1 | VTS P | valid, uid, gid, mode, owner, group, other. Wrong UID at 0700 can prevent readable conversion. Retain obstruction and withhold unresolved leaf interpretation |
+| C2 | VTS P | parent-link, parent-file, leaf-link, leaf-file, missing, inaccessible. Stop at first obstruction |
+| C3 | VTS P | protected, writable, missing, inaccessible, unreadable. Root-backed mountpoint only, no archive write |
+| C4 | VTS P | user-allow, user-mask, group-allow, group-mask. Named ACL, primary group, effective mask and syscall comparison |
+| D1 | VTS P | profile and V-only mismatch. Vary expectation alone |
+| D2 | VTS P | baseline and V-only translated where supported. Independently establish proc, PID and per-mount mappings. Withhold if inaccessible |
+| D3 | VTS P | allowed, denied, fallback. For denied require a 0100 observer-owned leaf with X allowed and both R and W returning EACCES. Ancestor denial alone cannot pass |
+| D4 | VTS P | ancestor, fallback, readonly. Gate unexplained pending an independent fixture for a denial without a known cause. A mode-based denial belongs to D3. Y temporary, unresolved |
+| E1 | VTS P | accounting. Independent quiescent statvfs and borrowed fstatvfs, reserved delta and inode counters |
+| E2 | VT U | equal, bytes, inodes, both. Floors relative to available values. Y huge, malformed |
+| E3 | VTS P | writable, bind-ro, super-ro. Compare mount, superblock and ST_RDONLY |
+| F1 | VTS P | quiet twice with both samples retained and compared across walks, UUID, topology, probes and findings. Counter drift alone is permitted. For allocation, allocate, sync and release 64 KiB on scratch across the barrier |
+| F2 | VTS P | object, mount, restriction. Record original, observer-owned prepared, replacement and restored identities. Check parked identity before removal and original identity after mode and owner restoration |
+| F3 | V P | namespace, profile in separate reviewed environments. Y credentials, transition, disputes. No unsafe within-window switch |
+| F4 | VTS P | cycles (1,000), V-only deep (32 components, 67 explicit descriptors maximum) and pressure. Counts, RSS and timing. Pressure disables trace-only descriptor opens and requires EMFILE from an application open, unavailable evidence and no coherent success |
+| F5 | VT P | withdrawal disabled. Needs reviewed virtual withdrawal protocol, offline recovery and later separate expendable physical USB test |
+| F5S | S P | sandbox-withdrawal disabled. Requires both final invocations and isolated loss visibility without physical removal |
+| F6 | Y | close, cleanup, unwind, limits |
+| G1 | VTS U | untrusted. Coherent mechanism observation with access withheld and no READY |
+| G2 | VTS P | owner-low with group-readable wrong UID, invalid, unavailable via child fstatfs filter with wrong GID. Y provider |
+| G3 | VTS P | writable, bind-ro, super-ro, wrong, absent, disputed. Retain read-only reason only for associated storage |
+| G4 | VTS P | prefix. Unsafe ancestor with downstream mount dispute. Y namespace, credentials, cleanup |
+| G5 | Y | request, assurance, empty, stop, profile, duplicates, retry, evaluation, discard |
+| H1 | T U | inventory. Pending actual Pi, transport and power baseline |
+| H2 | T P | identification. Pending independent device identity and SD ancestry exclusion |
+| H3 | T P | provision. No formatting path. Requires separately approved empty device and geometry |
+| H4 | T P | qualification, discard, abrupt, power. Budget arithmetic only. Each optional experiment separately gated |
+| H5 | T P | present, absent, restored, wrong. Boot and management recovery pending |
+| H6 | T P | release. Requires reviewed target evidence and fixture retirement |
+
+## Later execution procedure
+
+1. **Prepare and review offline.** Follow [local recovery](lab-setup.md#local-recovery)
+   including the firmware comparison, 128 GiB limit, 200 GiB reserve, stopped
+   original, independent three-disk backing and new disposable VM identity.
+   Do not register the cold copy. Require marker, package, system and both
+   scratch disk checks before any mutation. Verify the exact serial, partition,
+   UUID, extent, mount, holder, swap and signature inventory from trusted
+   records through to the running clone. Verify no shared writable storage,
+   physical passthrough, agents, forwarding, routes or production inputs.
+   A cloned filesystem can repeat an original UUID. Guest proofs alone
+   cannot distinguish the original. Keep it stopped and inaccessible.
+2. **Pin the release.** The [preserved guest payload](lab-qualification.md#offline-application-verification)
+   came from `99f03235a8ac4d40f1e648c524a1c4a6b3903ba6`.
+   Its uci_monitor tree matches the e.2b development base
+   `eaca1e7cfb5ba3e74eb8525e2c3ce769ebfcfd4b` in Git. Verify bytes again
+   in the clone. Select the actual later reviewed runner commit independently.
+   Assemble allowlisted regular files on read-only offline media, no repository
+   metadata or private inputs. Verify both manifests and import origins after
+   transfer. Use the pinned venv, verify approved native imports and run the
+   primary regression separately. Review native headers against the exact
+   guest ABI offline. Missing evidence or utilities block applicable runs.
+   Eject media and recheck isolation.
+3. **Prepare the supervisor.** Require a private mount namespace with
+   recursively private propagation, genuine procfs, known user and PID
+   namespaces and reviewed self and per-mount mapping evidence. Record
+   kernel, libc, systemd, package versions, interpreter and clock confidence
+   separately. Require a trusted exclusive administrative session, no other
+   observer processes, no external users of scratch, no competing namespace
+   changes and no privilege-bearing inherited descriptors. Use an external
+   deadline and record process exit even when the inner runner dies.
+   Verify Python standard library, mount, umount, getfacl, setfacl, unshare,
+   setpriv, stat, findmnt, lsblk, blkid and independent recovery access.
+4. **Establish the allowlist.** Under a new root-owned 0755
+   `/var/lib/storage-acceptance` on ext4 root, use only preverified empty
+   protected directories a and b. Test denied observer writes by access
+   inspection, never a trial write. Mount the exact approved scratch partitions
+   there in the private namespace, ext4 rw,nodev,nosuid,noexec, no additional
+   binds, ACLs, quota or aliases. Check disk A and B root inode 2, root
+   ownership and original modes. No reformatting. Keep existing markers
+   untouched. The external supervisor owns these initial mounts and the
+   final unmount and underlying checks. All system-disk fixture changes
+   are limited to this disposable subtree. Evidence is in tmpfs.
+5. **Issue one ticket.** For U only, prepare a stable A root owned by the
+   dedicated UID and GID with mode 0700 before dropping privileges, except
+   0500 for A3.deny. Independently verify ordinary DAC, no ACL overrides
+   and a writable mount. For A3 require a reviewed filter that admits
+   faccessat2 with the approved flags. Bind its digest as filter_record
+   and attest filter_allows_faccessat2 in provenance. Seccomp mode alone
+   is insufficient. Repeat the deny control before supervisor restoration,
+   then confirm the ordinary 0700 stable control externally. Keep B
+   protected. Run without groups or capabilities, with NoNewPrivs and for A3
+   a separately verified syscall filter. Preserve the original mounted-root
+   metadata for restoration by the supervisor after U. For P start with
+   protected scratch roots. The parent creates only the named run subtree,
+   transient binds and explicitly scoped scratch changes. B1.root and
+   F2.object use dedicated disposable system-disk test directories.
+   C3 never provisions an archive on exposed storage. Stop immediately on
+   namespace, mount, privilege, marker, resource or backing disagreement.
+6. **Order.** Start with A1 and stable controls for both roles, then A2–A4,
+   B1, C1.valid, D1–D3 baseline, E1–E2 and G1. Review before negative
+   structure, access, capacity and identity variants. Pair B3 absence with
+   a new restoration observation. Isolate filtered controls, translated
+   namespace and profile comparisons, read-only superblock and all F/G
+   transitions. D2.translated requires independently prepared nonidentity
+   UID and GID maps and retained visibility for validation. Do not grant
+   capabilities to the observer to overcome a limitation. Run quiet F1 and
+   F4 before destructive barriers. Use fresh disposable clones for destructive
+   variants and after any uncertainty, resource fault or drift. No F5 until
+   a separate approved withdrawal and offline recovery mechanism exists.
+7. **Barrier and teardown.** The second root open pauses after the first
+   walk and acquisition. The administrator receives a single packet, performs
+   the selected operation, checks it and acknowledges. Changed state persists
+   through final observation except the intentional allocate/release pair.
+   No timed sleeps. A failed or uncertain run stops without automatic repair.
+   On success unwind only recorded mounts and created identities, restore
+   ACLs and modes, check layout and counts and repeat the stable observation.
+   Then the external supervisor verifies child exit, namespace and limit
+   restoration, sync, clean unmount, underlying protection and unchanged
+   marker hashes. Require review of both records before case acceptance.
+8. **Export before shutdown.** Use [Stage D](lab-setup.md#routine-stage-d-operation)
+   within qualified limits, verify guest and host byte counts and SHA-256,
+   publish exclusively and index privately. Never lose a tmpfs record on
+   shutdown. On export failure stop and arrange separately authorized
+   preservation before powering down. Preserve ambiguous environments,
+   avoid replay, and follow the stopped-clone identity and disposal procedure.
+   Confirm the original and cold copy still match. Automate preparation and
+   group authenticated work. Human input is limited to credentials, significant
+   approvals and unavoidable GUI operations. In the next authorized private
+   controller copy distinguish login and sudo prompts, confirm login before
+   requesting elevation, and confirm elevation. No controller change here.
+
+**Lagrange.** Follow [target commissioning](native-storage-acceptance.md#target-commissioning)
+with a local operator, independent SD recovery, stable power, reviewed
+SSH management and separate evidence transfer. Replace the V-only identity
+and mount setup with a reviewed physical target adapter before T. Require
+actual service invocation and independently reviewed authority before S.
+Keep both startup interlocks. Neither a VM nor a shell can certify those gates.
+
+H4 remains disabled. The planning helper checks a four-hour ceiling, 16 GiB
+cumulative payload including rewrites, 2,000 mutations, no outstanding
+flush and strictly less than 20 GiB dedicated-device writes including a
+positive overhead allowance. Begin with 8 GiB checksum-known payload, then
+bounded bursts and idle monitoring only under later approval. Payload cannot
+substitute for measured total writes. Stop before approaching limits, on
+unreliable accounting, mismatch, reset, I/O or flush failure, undervoltage,
+unsafe temperature or unstable power. Require file and directory flushes,
+remount readback and health comparisons. Quarantine failures. No fill,
+endurance, discard, abrupt loss or power experiment is authorized.
+
+## Records and verification
+
+The fresh directory name is run-environment-case.variant-role. Schema 1
+uses started.json, private.json and summary.json with exclusive publication
+and 0600 files. The request and proof hashes bind private versions, fixture
+identity and expected variant to the matrix and runner revision. Keep those
+inputs with the records. Private output includes UTC with confidence
+unverified, elapsed seconds, phase, preconditions, observed metadata, ordered
+checks including duplicates, timing and resource samples where obtained,
+execution and cleanup outcomes, retention and reason. Keep barrier, reference
+and supervisor evidence separately identifiable. Verify summary digest against
+the exact private bytes. A partial record cannot establish success.
+
+Private failures include a stable checkpoint such as control.probe-results,
+pressure.no-application-emfile, walk.count, stable.repeat or object.parked.
+Keep the observed component sequence, terminal obstruction, conversions,
+probe indices, pressure source, child exit and mount layers when available.
+The terminal missing or inaccessible component alone lacks an open descriptor.
+All other component and trace counts must match. Each unmount checks the
+visible layer against the recorded device, inode, mount ID and topology,
+then verifies the layer exposed. Numeric ID order conveys no ownership.
+The summary omits checkpoint details and exception text. Incomplete records
+and abrupt supervisor loss still require independent reconciliation.
+
+Illustrative synthetic summary with a placeholder digest
+
+```json
+{"case":"C1.valid","environment":"V","role":"collector","execution":"PASS",
+ "cleanup":"FAIL","status":"FAIL","reason":"contradiction","sha256":"<64 hex digits>"}
+```
+
+Only the fixed summary fields are candidates for publication after review.
+Never publish raw records, UUIDs, serials, device numbers, credentials,
+unrelated host details or telemetry. FAIL denotes contradiction or cleanup
+failure. BLOCKED denotes missing prerequisites or uncertain completion.
+Invalid tickets and missing records require supervisor reconciliation.
+NOT_RUN means no attempt. Only an independent reviewed applicability
+disposition can assign NOT_APPLICABLE. The runner never assigns it.
+Runner PASS covers only the scoped comparison and local cleanup. A failed
+outer cleanup invalidates acceptance even with a passing inner record.
+
+**Solstice verification.** On the development base, 1,158 primary tests
+passed in 3.382 s and 100 analysis tests passed in 5.267 s. Commands were
+`.venv/bin/python -m unittest discover -s tests -v` and
+`MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`.
+All 73 separate synthetic runner tests passed. Coverage includes selection, pins, proof and
+budget rejection, barriers, deadlines, interruptions, evidence integrity,
+redaction, cleanup and scripted application integration. The prior ARM64
+1,158 result and controller results (70 original, 88 phase-specific with
+70 inherited) remain separate. No native mechanism has been executed.
+
+## Proposed e.2c pilot and batches
+
+After separate e.2c authorization, start with A1.platform,
+C1.valid and G1.untrusted for both roles on a disposable clone. Review
+all six records, the stable repeats, supervisor cleanup, export verification,
+session duration, peak resources and actual operator effort before scaling.
+This pilot excludes fault injection and device withdrawal.
+
+Plan a reviewed list of individually authorized tickets. Group compatible
+U controls and P fixtures separately by namespace, profile and risk.
+Automate ticket preparation, command entry, export and reconciliation in
+the external management workflow. Reuse one authenticated Stage D session
+for compatible serial commands. No per-case login or manual transcription.
+For each ticket use a fresh process, isolated layout, unique output, deadline,
+stable repeat and teardown. Verify the inner and outer results and preserve
+evidence before advancing. Stop the batch on any discrepancy or uncertainty.
+Retain separate approval and fresh-clone boundaries for destructive work.
+
+Use the [qualified Stage D limits](lab-qualification.md#serial-qualification).
+Fit each quiet command including overhead within 120 seconds, scripts within
+64 KiB, exports within 1 MiB per file and 8 MiB per session. Do not borrow
+the package transaction deadline for F4. If a long case cannot fit a
+qualified profile, leave it blocked pending a reviewed solution. Size batches
+from pilot measurements and leave headroom. Do not extend controller limits.
+
+Planning ranges for 81 selectable V variants and 162 role records before
+repeats, excluding D4.unexplained and F5.withdrawal, are provisional.
+
+| Effort | Estimate | Included work |
+|---|---|---|
+| Codex active | 6–10 hours | Offline preparation, execution management, evidence verification and reporting |
+| Unattended guest | 3–6 hours | Separate regression, automated cases, repeats, teardown and transfers |
+| Human operator | 30–60 minutes | Pilot review, significant approvals, grouped login and sudo prompts, unavoidable GUI work |
+
+These are effort categories with possible overlap. Reforecast from pilot
+session counts and timing. Exclude discrepancy resolution, additional
+qualification and hardware or service work. All native cases remain NOT_RUN.
