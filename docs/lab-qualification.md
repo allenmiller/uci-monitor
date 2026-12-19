@@ -1,11 +1,10 @@
-# ARM64 laboratory qualification through e.2a.4c
+# ARM64 laboratory qualification through e.2a.5
 
-**Interim checkpoint, 19 December 2026 UTC.** Kepler is stopped and UTM
-has quit. [Supplementary wheels](#supplementary-wheels) and
-[offline application verification](#offline-application-verification) passed.
-Next is [e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
-pending separate authorization. No recoverable baseline has been established.
-The [native storage cases](native-storage-acceptance.md) remain NOT_RUN.
+**19 December 2026 UTC — e.2a complete.** Kepler and UTM are stopped.
+[Local three-disk recovery](#local-cold-recovery) passed on the tested
+UTM installation with the firmware limitation below. Next is
+[e.2b runner development](native-storage-acceptance.md#internal-e2-gates)
+pending separate authorization. All native storage cases remain NOT_RUN.
 
 The base installation checkpoint at `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
 index and tracked tree. Six untracked review patches were retained. The
@@ -39,7 +38,8 @@ installed UTM 5.0.9 build 132 passed signature and Gatekeeper checks
   Earlier inconclusive quit observations were excluded. A transient
   `(UTM)` process name during exit permitted bounded observation only under
   the [termination rule](lab-setup.md#application-controls). It proved
-  neither exit nor identity on its own. VM cold-start reliability remains open.
+  neither exit nor identity on its own. VM starts were tested later in
+  [e.2a.5](#vm-lifecycle).
 
 ## e.2a.3a — Authentication
 
@@ -393,6 +393,162 @@ channel exception remains in effect. Media unmount, detachment and rehash passed
 logout and terminal restoration completed. Normal shutdown, PTY removal,
 launcher exit, UTM termination and helper cleanup were verified.
 
+## Scratch storage and recovery
+
+**13.2.2e.2a.5 — PASS with the [firmware limitation](#local-cold-recovery).**
+The original Stage D discovery code pinned the single-disk configuration
+digest and Kepler’s name, UUID, bundle and system disk. Adding drives would
+invalidate the digest and neither clone could satisfy the original identity.
+
+Before modification, the separately approved copy in
+`tools/kepler-serial/storage-5-01/` matched the accepted source manifest. The original Stage D implementation,
+70-test baseline and evidence remain unchanged. Only identity and discovery
+were extended for these VMs. Stage D still handles authentication, framing,
+protected execution, deadlines, reconciliation, exports and terminal cleanup.
+
+- After checking each intended configuration change against its trusted
+  predecessor, the workflow pinned the exact configuration hash,
+  VM name, UUID, canonical bundle and disk roles, paths, file identities,
+  sizes, formats and backing constraints. The cold baseline has no executable
+  profile. Changed or ambiguous identities stop discovery without enrollment.
+- Each connection rediscovered the sole launcher and checked its owner,
+  PID and start time, HVF, isolation, drive arguments, serial master and
+  exclusive PTY association. Live checks initially counted the UUID in both
+  the SPICE address and VM argument, and matched the VirtIO serial controller
+  as a serial argument. Matching the specific arguments resolved both.
+- The private copy passed 70 inherited and 18 new synthetic tests. All
+  **88 passed again** after the corrections and before authenticated
+  provisioning. This result applies only to the phase-specific extension.
+
+### Scratch filesystems
+
+UTM required its supported `update configuration` command after rejecting
+a direct property assignment. The stopped system disk and EFI hashes
+were unchanged by attachment. Each new independent 4 GiB QCOW2 v3
+VirtIO disk had one Linux GPT partition starting at sector 2048 with
+512-byte sectors. Both ext4 filesystems had distinct UUIDs.
+
+| Role | Observed device | Label | Private mount |
+|---|---|---|---|
+| A | `/dev/vdb` | `K5-A` | `/var/lib/kepler-5-01/A` |
+| B | `/dev/vdc` | `K5-B` | `/var/lib/kepler-5-01/B` |
+
+Before writing, the workflow matched each host image to its QEMU drive and
+VirtIO serial, then to guest sysfs and by-id records. It excluded the root
+disk and checked topology, capacity, holders, mounts, swap and signatures.
+Device names above are observations only. A read-only `wipefs` option error
+stopped the first check before partitioning. After confirming the images
+were untouched, the corrected `--output` check passed on both disks.
+
+Each root-owned filesystem reported 4,141,580,288 bytes of capacity and
+3,909,091,328 bytes available. Mount source, ownership, read/write operation,
+`nosuid,nodev,noexec`, marker readback, sync and clean unmount passed.
+No persistent mounts or production paths were introduced.
+
+### VM lifecycle
+
+All five cold and five warm cycles began with Kepler stopped and UTM closed. Cold starts used
+`utmctl start` directly. Warm cycles opened UTM and confirmed Kepler stopped
+before starting the VM. Startup includes running-state and identity checks.
+Total elapsed time includes preparation, a 16-second observation interval
+and cleanup. Times are seconds, rounded to milliseconds.
+
+| Cycle | Startup | Shutdown | Total | Result |
+|---|---:|---:|---:|---|
+| Cold 1 | 2.335 | 1.632 | 21.406 | PASS |
+| Cold 2 | 2.324 | 1.640 | 21.382 | PASS |
+| Cold 3 | 2.342 | 1.651 | 21.437 | PASS |
+| Cold 4 | 2.300 | 1.634 | 21.378 | PASS |
+| Cold 5 | 2.310 | 1.634 | 21.389 | PASS |
+| Warm 1 | 2.098 | 1.589 | 22.305 | PASS |
+| Warm 2 | 2.001 | 1.586 | 22.154 | PASS |
+| Warm 3 | 2.020 | 1.577 | 22.214 | PASS |
+| Warm 4 | 2.001 | 1.567 | 23.212 | PASS |
+| Warm 5 | 1.984 | 1.575 | 22.158 | PASS |
+
+Bounded host commands returned the expected statuses. Each cycle checked
+the launcher, endpoint, isolation and resources, requested graceful shutdown
+with `utmctl stop UUID --request`, confirmed stopped status independently
+of launcher exit and PTY disappearance, then quit UTM normally. Every cycle
+ended with Kepler stopped and UTM closed. These timings measure host
+observations. Authenticated guest checks ran in separate sessions.
+
+### Local cold recovery
+
+The private `cold-kepler-5-01/` holds the stopped configuration, 20 GiB
+system disk, both scratch disks, EFI variables, packaged ARM64 firmware,
+inventory, provenance, marker evidence and [recovery procedure](lab-setup.md#local-recovery).
+Logical payload was 1,501,815,477 bytes, allocated directory storage
+1,466,640 KiB and virtual capacity 28 GiB. Read-only permissions and
+workflow controls protect against accidental changes without establishing
+hardware immutability. The baseline was never registered or booted.
+
+**Firmware limitation.** macOS denied access to UTM’s cached firmware
+contents. The verified packaged UTM firmware was preserved instead.
+Filename, size and modification timestamp matched the cache. Independent
+byte-for-byte equivalence was not established. Local recovery is qualified
+only on the tested host with UTM 5.0.9 build 132. Reassess after relevant
+UTM or firmware changes. Cross-host recovery, loss of the virtualization
+installation, other firmware versions, off-host backup, disaster recovery
+and Parallax coverage remain unverified.
+
+The working and recovery clones each had a separate UUID and bundle.
+Across Kepler, the baseline and both clones, all twelve disk file identities
+were distinct with no external dependencies or shared writable backing.
+The working clone verified and replaced all three synthetic markers.
+A fresh recovery clone restored the original system (30 bytes), A and B
+(25 bytes each) contents with no replacements at those locations. The
+original SHA-256 values are in `cold-kepler-5-01/provenance/storage.log`,
+verified by the inventory. Kepler and the baseline matched their inventories
+after modification, recovery and cleanup.
+
+Registration verification required explicit AppleScript property retrieval.
+UTM initially refused removal because the working clone inherited a
+read-only directory. After confirming it was intact, only the verified
+disposable bundle roots regained owner write permission. UTM removed
+both stopped clones and left only the original Kepler registered.
+
+### Preserved environment and evidence
+
+At documentation revision `400b9a25aa35380905b53d288e6b326bb25e0a96`,
+the guest retained [the e.2a.4c application](#offline-application-verification)
+at `99f03235a8ac4d40f1e648c524a1c4a6b3903ba6`. All 55 source entries,
+the private application directory and isolated venv verified. Python 3.13.5,
+pip 25.1.1, cryptography 51.0.1, cffi 2.1.1 and pycparser 3.12 matched.
+Native Rust and CFFI imports passed. The 318-package inventory, loopback-only
+networking, empty routes, absence of active agents and shares, and dormant
+guest-agent channel exception were preserved. Neither the 1,258-test
+application baseline nor the 1,158-test Kepler primary suite was rerun.
+
+Four authenticated sessions required eight successful password entries.
+One local input was rejected before transmission and one readiness
+confirmation was needed. A separate rejected login challenge was reconciled
+by observing a fresh login prompt. Attempts were retained and no uncertain
+destructive operation was automatically replayed. No manual guest commands,
+diagnostic copying or GUI configuration were required. Continue to
+[minimize operator effort](native-storage-acceptance.md#management-and-transfer)
+on Kepler and Lagrange.
+
+**Open management reliability issue.** The operator reports that the first
+labadmin login password attempt consistently fails and the second succeeds.
+This pattern has not been independently reproduced. A buffering or prompt
+synchronization defect is suspected but unconfirmed. Investigation is pending.
+The recorded local input rejection occurred before transmission and does
+not establish a guest rejection. The report does not invalidate the completed
+storage, lifecycle or recovery qualification.
+
+The 118-entry e.2a.5 manifest covers the private implementation and evidence.
+The three successful qualification sessions yielded twelve independently
+verified host exports totaling 112,695 bytes. Kepler retains guest originals
+also present in the cold copy. Disposable guest records were removed with
+the clones after verified export. Guest-only files remain outside independent export coverage.
+
+Allocated lab storage ended at 6.79 GiB and peaked at an observed 9.49 GiB.
+The conservative estimate of 121.1 GiB included four fully grown disk
+sets, overhead, media and evidence within the 128 GiB limit. About 804 GiB
+remained free against a 200 GiB reserve. Host pressure was normal and
+observed host and guest swap use was zero.
+
 ## Private evidence
 
 Paths are relative to the private lab root. Verify controller source and
@@ -427,3 +583,8 @@ exported files in the e.2a.4b provisioning evidence manifest.
 | `records/kepler-4c-01/payload/SHA256SUMS` | `72951690ce6f355a3f014452cf830ebffc36e6d26cd87217f9530fdbc8a8c496` |
 | `tools/kepler-serial/application-4c-01/records/workflow.sha256` | `cf60c0cd38c3f3be8e4c8c782a6e0b0198ba72e786c21a377cf87fc085365e47` |
 | `checksums/kepler-4c-01.sha256` | `71b5dbacb1083e34cd85a50a7934215fca1d6ccd3f0f5e3cdbc82ca380972d04` |
+| `records/kepler-5-preflight-01/report.txt` | `eb0dcac4d8ac44580de42693df97f7ad900e2603090a893e33652f5ecf920e54` |
+| `tools/kepler-serial/storage-5-01/records/all-source.sha256` | `79d377fb6d62c817b0c9a4cc2b8665424abcc2c602b58e7b00318980796cc2bb` |
+| `records/kepler-5-01/recovery.txt` | `3e5dd958a8b84baa6b032390f1622727a853e0215b906280cc47fecdb7864d07` |
+| `cold-kepler-5-01/inventory.json` | `2fab1da21e352a08b73a8355f3ce25e8a2f382ed49e0dfbd426105b81cc0dedd` |
+| `checksums/kepler-5-01.sha256` | `0ba3062567003792f596d1e82475549535df329c274599b2d839913cefdc3929` |

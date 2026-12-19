@@ -30,14 +30,12 @@ remain pending. Evidence assembly, assurance interfaces and integrated
 reporting (13.2.2d.4c) are complete and published. This completes the synthetic
 storage readiness implementation. The [native acceptance plan](native-storage-acceptance.md)
 is approved. The [19 December UTC lab checkpoint](lab-qualification.md)
-covers lab preparation through e.2a.4c. [Stage D](lab-qualification.md#stage-d-results)
-is the routine Kepler management path. [Wheel acquisition](lab-qualification.md#supplementary-wheels)
-and [offline provisioning](lab-qualification.md#offline-application-verification)
-passed. All 1,158 primary tests passed on Debian ARM64. Kepler and UTM
-are stopped. Native storage acceptance remains NOT_RUN.
-Next is [13.2.2e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
-pending separate authorization. The preserved environment has no qualified
-recovery baseline. The Debian-managed packaging decision remains deferred
+closes e.2a laboratory preparation. [Scratch storage and lifecycle](lab-qualification.md#scratch-storage-and-recovery)
+passed with [local recovery limited to the tested UTM installation](lab-qualification.md#local-cold-recovery).
+Kepler and UTM are stopped. Native storage acceptance remains NOT_RUN.
+Next is [13.2.2e.2b native acceptance runner development](native-storage-acceptance.md#internal-e2-gates)
+pending separate authorization. Lagrange hardware qualification remains pending.
+The Debian-managed packaging decision remains deferred
 to Phase 13.2.7.
 Native Linux and actual service-context
 acceptance require separate authorization. Production context authority remains
@@ -961,12 +959,14 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.4b | [Coordinated observation and revalidation](deployment.md#coordinated-storage-observation) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4c | [Evidence assembly, assurance interfaces and integrated reporting](deployment.md#storage-assessment) | Complete and published. Synthetic validation passed. Production assurance and native acceptance pending |
 | 13.2.2e.1 | [Native storage acceptance design](native-storage-acceptance.md) | Approved and complete. All native cases remain NOT_RUN |
-| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Lab preparation through e.2a.4c complete. All native cases NOT_RUN |
+| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Lab preparation complete. Runner pending. All native cases NOT_RUN |
+| 13.2.2e.2a | [Laboratory preparation](lab-qualification.md) | Complete with local firmware limitation |
 | 13.2.2e.2a.4a.1 | [Serial management qualification](lab-qualification.md#serial-qualification) | PASS on Kepler, stages A–D. Separate 70-test controller baseline |
 | 13.2.2e.2a.4b | [DVD-only diagnostic provisioning](lab-qualification.md#dvd-only-diagnostics) | PASS on Kepler, 318 packages |
 | 13.2.2e.2a.3c | [Supplementary dependency acquisition](lab-qualification.md#supplementary-wheels) | PASS, three verified wheels |
 | 13.2.2e.2a.4c | [Offline application verification](lab-qualification.md#offline-application-verification) | PASS, 1,158 primary tests on Kepler |
-| 13.2.2e.2a.5 | Scratch storage, lifecycle and recovery | Next, pending separate authorization, no recoverable baseline |
+| 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
+| 13.2.2e.2b | [Native acceptance runner and fixtures](native-storage-acceptance.md#internal-e2-gates) | Next, pending separate authorization |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |

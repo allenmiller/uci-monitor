@@ -2,8 +2,9 @@
 
 Use the [qualification report](lab-qualification.md) for observed versions,
 exceptions and results. These instructions require separate authorization.
-For the existing stopped guest, skip reconstruction and
-[resume at e.2a.5](#later-inputs) after authorization.
+Laboratory preparation is complete. [e.2b runner development](native-storage-acceptance.md#internal-e2-gates)
+is next, pending separate authorization. Keep Kepler stopped and the
+[local recovery baseline](#local-recovery) unregistered.
 Never overwrite the existing bundle.
 
 ## Host and records
@@ -186,7 +187,9 @@ with `shasum -a 256 -c`. Preserve preceding manifests unchanged.
 ## Serial management
 
 **Phase 13.2.2e.2a.4a.1 passed on Kepler.** Use Stage D for routine
-administration. Keep the graphical console available for exceptional recovery.
+administration with the [phase-specific identity checks](lab-qualification.md#scratch-storage-and-recovery)
+for three-disk Kepler. The original single-disk profile will reject it.
+Keep the graphical console available for exceptional recovery.
 See [qualification results](lab-qualification.md#serial-qualification).
 The port setup below is for authorized reconstruction only. Do not add a
 second port to Kepler.
@@ -392,16 +395,63 @@ and current installed versions before any change.
   Verify imports and pip consistency before and after primary regression.
   Keep analysis separate on Solstice. No real capture transport or Debian
   cryptography substitution. Unmount, detach and rehash the media.
-- **e.2a.5 scratch storage, lifecycle and recovery** is next, pending separate
-  authorization. The plan calls for two independent disposable 4 GiB disks and the
-  [platform and three-disk recovery checks](native-storage-acceptance.md#virtualization-selection).
-  Independent cold recovery and marker restoration remain unqualified.
-  Keep [packaging builds](debian-packaging.md) separate.
+- **e.2a.5 passed** with the [local firmware limitation](lab-qualification.md#local-cold-recovery).
+  The original now has two scratch disks. Never repeat creation or formatting
+  on an existing disk. Keep [packaging builds](debian-packaging.md) separate.
+
+## Local recovery
+
+For a separately authorized disposable environment use the private
+`records/kepler-5-01/recovery.txt` and the [evidence index](lab-qualification.md#private-evidence).
+The qualified source is the stopped `cold-kepler-5-01/bundle/`. Never
+register, boot or write to it. Never restore over Kepler.
+
+1. Reassess any UTM or firmware change first. On the tested Solstice
+   installation verify UTM 5.0.9 build 132 and compare packaged firmware
+   with the preserved copy. Cached firmware byte equivalence remains
+   unverified. Confirm all guests stopped, no launcher or active endpoint,
+   exclusive access, normal pressure, no unexpected swap or concurrent
+   workload. Include full disk growth, overhead and temporary copies in
+   the 128 GiB budget and leave 200 GiB free.
+2. Verify the recorded SHA-256 of `cold-kepler-5-01/inventory.json` and
+   each listed payload, the phase source manifest and original Kepler
+   inventory. Use the private `tools/kepler-serial/storage-5-01/` procedure
+   in a fresh working area. The accepted scripts and profiles retain
+   trial-specific names, UUIDs and one-time output paths. Preserve them.
+   Before reuse review fresh identifiers, unused destinations and pinned
+   inputs independently. Never overwrite a profile or learn a new digest
+   from a failed check.
+3. Follow the `cold.py` recovery branch to copy the complete bundle into
+   an unused private `machines/` location. Verify byte equality before
+   changing only `Information.Name` and `Information.UUID` to the approved
+   clone name and fresh UUID. Keep `Data/efi_vars.fd` and all three disk
+   images. Check distinct file identities across all copies, QCOW2 v3
+   headers, sizes and absence of links, external data and backing files.
+4. Open only the new `.utm` in UTM to register it in place. While stopped,
+   verify its unique registration, canonical bundle, two-field configuration
+   change, isolation, empty removable drive and every disk reference and
+   digest. Establish the exact profile once using the reviewed `establish.py`
+   procedure. Check the profile digest independently before connecting.
+5. Start only the clone by UUID with `utmctl start`. Recheck launcher
+   ownership, start identity, HVF, firmware paths, drive arguments and
+   exclusive PTY association. Use the pinned foreground Stage D recovery
+   workflow. Confirm guest isolation and correlate serials, topology and
+   [filesystem identities](lab-qualification.md#scratch-filesystems) before
+   mounting. Verify all three original marker hashes, source manifest,
+   isolated runtime, native imports and package inventory. Use recovery
+   mode only. Creation and marker replacement were separate trial steps.
+6. Sync, unmount both scratch filesystems, verify bounded exports and
+   log out. Request `utmctl stop UUID --request`, confirm stopped state,
+   launcher exit and endpoint release. Rehash Kepler and the baseline.
+   Keep a failed or ambiguous copy for review. For authorized disposal
+   verify identity, exclusive private paths, independence and stopped state
+   again before removing only that clone. Confirm removal, quit UTM normally
+   and repeat integrity and resource checks. Stop on any discrepancy.
 
 ## Proposed backup policy
 
 Preserve records, manifests, authentication provenance and reconstruction
-instructions. Select stopped qualified baselines for backup when available.
+instructions. Evaluate separate backup coverage for the qualified cold copy.
 Treat public media as reacquirable subject to fresh authentication and
 availability. Consider excluding disposable clones and temporary transfers.
-Backup coverage and restore integrity are unverified. No backup settings changed.
+Off-host restore and Parallax coverage remain unverified. No backup settings changed.

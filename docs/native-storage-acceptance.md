@@ -22,7 +22,7 @@ a reviewed record and separate authorization for the next execution.
 | Gate | Entry and completion decision | Hands-on | Unattended |
 | --- | --- | ---: | ---: |
 | e.1 design | Complete. Matrix, environments, evidence handling and safety limits approved for planning | 1–2 | 0 |
-| e.2 isolated Linux | After design and separate lab approval, review runner and rollback first. Require applicable guest cases, clean teardown and explicit disposition of guest limitations | 7–11 | 2–4 |
+| e.2 isolated Linux | Lab preparation complete with local firmware limitation. Separately authorize runner development and review rollback before execution. Require applicable guest cases, clean teardown and explicit disposition of guest limitations | 7–11 | 2–4 |
 | e.3 Lagrange | Review e.2 results and target inventory delta. Separately approve destructive steps. Require commissioning record, target repeats, persistent mount and protected absence across boots | 3–5 | 4–12 |
 | e.4 actual services | After e.3 and reviewed launcher, units and independent assurance design, require separate passing records for both final service contexts and verified rollback | 3–5 | 1–2 |
 
@@ -38,25 +38,20 @@ times. No unattended operation pending the independent deployment gates.
 
 ### Internal e.2 gates
 
-Phase 13.2.2e.2 is in lab preparation. See the [interim report](lab-qualification.md)
-and [reconstruction guide](lab-setup.md). Completed steps are e.2a.1 host
-preflight, e.2a.2 application qualification, e.2a.3a media authentication,
-e.2a.3b inventory, e.2a.4a disconnected base installation,
-[e.2a.4a.1 serial management through Stage D](lab-qualification.md#stage-d-results),
-[e.2a.4b DVD-only diagnostics](lab-qualification.md#dvd-only-diagnostics),
-[e.2a.3c supplementary wheels](lab-qualification.md#supplementary-wheels)
-and [e.2a.4c offline application verification](lab-qualification.md#offline-application-verification).
-The 1,158 passing primary tests on Debian ARM64 establish application
-regression coverage only. Native cases remain NOT_RUN and actual service
-contexts remain unqualified. The preserved environment has no verified
-recovery baseline. Next is [e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
-pending separate authorization.
+Phase 13.2.2e.2a laboratory preparation is complete. See the
+[qualification report](lab-qualification.md) and [local recovery procedure](lab-setup.md#local-recovery).
+[e.2a.5](lab-qualification.md#scratch-storage-and-recovery) passed on the
+tested installation with the [firmware limitation](lab-qualification.md#local-cold-recovery).
+The 1,158 primary tests on Kepler cover application regression only.
+All native cases remain NOT_RUN. Lagrange hardware and actual service
+contexts remain pending. Next is e.2b runner development, pending separate
+authorization. Native invocation requires a later execution approval.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
 
-1. **e.2a — Lab preparation.** Apply the [tool selection gate](#virtualization-selection)
-   and verify disk headroom before allocating the lab. Approve bootstrap network
-   controls separately. Record the disconnected baseline and restore test.
+1. **e.2a — Lab preparation, complete.** Recheck the
+   [platform](#virtualization-selection), isolation and storage headroom
+   before using a disposable copy. Preserve the disconnected baseline.
 2. **e.2b — Runner and fixtures.** Deliver a version-controlled, opt-in native
    acceptance runner and reproducible recipes outside both unittest trees.
    Specify pinned inputs, fixture-only allowlists, explicit case selection,
@@ -122,8 +117,9 @@ hypervisor support. UTM 5.0.9 build 132 ran Kepler with HVF on this host.
 and scripting, but Apple Virtualization features do not establish QEMU
 behavior. [Issue 8006](https://github.com/utmapp/UTM/issues/8006) reports
 a UTM 5.0.8 cold-launch failure via utmctl on macOS 27. Repeated cold
-application activation passed on the selected build. Repeated VM launch
-and restoration remain pending.
+application activation passed on the selected build. [Repeated VM starts](lab-qualification.md#vm-lifecycle) and local
+three-disk restoration passed on this installation. Reassess relevant
+firmware or UTM changes before reuse.
 
 | Alternative | When to reconsider | Qualification needed |
 | --- | --- | --- |
@@ -131,7 +127,7 @@ and restoration remain pending.
 | [Lima with VZ](https://lima-vm.io/docs/config/vmtype/vz/) | Declarative Apple Virtualization Framework guests if repeating package builds proves difficult with UTM. | Verify exact host release, offline image provisioning and removal of shared mounts, forwarding and network dependencies. |
 | [Direct QEMU](https://www.qemu.org/2021/12/14/qemu-6-2-0/) | AArch64 HVF and explicit device control if a UTM frontend limitation blocks testing. | Own firmware, console, image chains and cleanup. Verify the installed build supports HVF on this host. |
 
-Before final selection, separately authorize a disposable qualification trial.
+For any replacement platform, separately authorize a disposable trial.
 Record macOS build, tool and backend versions and verify all of the following:
 
 1. Confirm native ARM64 boot with active HVF for QEMU, no translation or

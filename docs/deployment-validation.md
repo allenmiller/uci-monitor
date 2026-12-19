@@ -47,9 +47,14 @@ require separate authorization at each increment.
   passed for the three pinned wheels.
 - [x] [e.2a.4c offline application verification](lab-qualification.md#offline-application-verification)
   passed on Kepler with 1,158 primary tests. Actual service contexts remain unverified.
-- [ ] Next, [e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
-  requires separate authorization. No recoverable baseline exists.
-  Native storage cases remain NOT_RUN. Production startup remains prohibited.
+- [x] [e.2a.5 scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery)
+  passed all ten host cycles and local three-disk recovery with the
+  [firmware limitation](lab-qualification.md#local-cold-recovery). This
+  completes e.2a laboratory preparation.
+- [ ] Next, [e.2b native acceptance runner development](native-storage-acceptance.md#internal-e2-gates)
+  requires separate authorization. All native cases remain NOT_RUN.
+  Lagrange hardware and actual service contexts remain pending.
+  Production startup remains prohibited.
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
   with synthetic documents for both roles. Verify explicit paths, missing
