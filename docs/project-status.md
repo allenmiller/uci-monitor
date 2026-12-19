@@ -22,7 +22,9 @@ Phase 13.2.2d.3b.1 execution credential acquisition is complete. Synthetic
 validation passed. Native Linux acceptance remains pending.
 Phase 13.2.2d.3b.2 is complete and published. Synthetic validation of provisional
 effective access passed. Native Linux and service-context acceptance
-remain pending. Phase 13.2.2d.4 requires separate authorization.
+remain pending. Phase 13.2.2d.4a is complete and published. Synthetic validation
+passed. Native Linux and service-context acceptance remain pending.
+Coordinated revalidation (13.2.2d.4b) requires separate authorization.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -938,7 +940,9 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.3a | [Structural directory acquisition](deployment.md#structural-directory-acquisition) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.3b.1 | [Execution credentials and service identity](deployment.md#execution-credential-evidence) | Complete. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.3b.2 | [Effective access acquisition and denial classification](deployment.md#effective-access-evidence) | Complete and published. Synthetic validation passed. Native Linux and service-context acceptance pending |
-| 13.2.2d.4 | Descriptor-based capacity acquisition and consistency coordination | Pending separate approval |
+| 13.2.2d.4a | [Descriptor capacity acquisition](deployment.md#descriptor-capacity-acquisition) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
+| 13.2.2d.4b | Coordinated observation and revalidation | Pending separate authorization |
+| 13.2.2d.4c | Evidence assembly, assurance interfaces and integrated reporting | Pending separate authorization |
 | 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
@@ -1024,6 +1028,12 @@ synthetic tests** passed (880 collector, configuration and deployment
 tests including 94 new access tests, plus 100 analysis tests with UserWarning
 treated as an error). ABI verification used published sources and simulated
 calls. No native service-context or administrative assurance is issued.
+
+Phase 13.2.2d.4a adds 58 synthetic tests of provisional capacity and
+read-only evidence. All **1,038 tests** passed (338 application and
+configuration, 600 deployment and 100 analysis with UserWarning treated
+as an error). Native observations and coordinated archive association
+remain unvalidated. No production readiness decision is available.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

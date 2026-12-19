@@ -536,12 +536,82 @@ Keep separate review gates after the portable evaluator.
 - **13.2.2d.3a** adds [structural directory acquisition](#structural-directory-acquisition).
 - **13.2.2d.3b.1** adds [execution credential evidence](#execution-credential-evidence).
 - **13.2.2d.3b.2** adds [provisional effective access](#effective-access-evidence).
-- **13.2.2d.4** would acquire descriptor-based capacity and coordinate
-  revalidation across the observation window. Reusable mount IDs and changes
-  after observation still limit the guarantees.
+- **13.2.2d.4a** adds [provisional capacity](#descriptor-capacity-acquisition).
+- **13.2.2d.4b** will coordinate observations and revalidate associations.
+- **13.2.2d.4c** will assemble evidence, assurance interfaces and reports.
 - **13.2.2e** requires separately authorized Linux and hardware acceptance.
   Preserve existing mount rules pending actual observations of both systemd
   service namespaces, including possible sandbox-created mount boundaries.
+
+### Descriptor capacity acquisition
+
+Phase 13.2.2d.4a implements `linux_capacity.acquire_directory_capacity(walk)`.
+Only synthetic execution has been validated. An active structural walk owns
+the readable archive descriptor, including descriptor zero. The provider
+borrows it for one `os.fstatvfs` sample without opening a path or writing.
+Before and after sampling, it checks directory type, read-only descriptor
+access mode without O_PATH, device, inode, full mode, UID, GID and mount ID
+against the structural leaf. It compares mount namespace device and inode
+across the window and reuses bounded fdinfo reads with single-close cleanup.
+
+For d.4b compare the raw namespace pair `(st_dev, st_ino)` used by the
+mount provider with the credential `NamespaceIdentity` device and inode
+fields. Both capacity fields require unsigned 64-bit integers, excluding
+Booleans and inode zero. The archive device major/minor pair is separate.
+
+A complete `CapacityAcquisition` retains the namespace pair, walk token,
+exact leaf metadata and a separate Boolean from `f_flag & ST_RDONLY`.
+Other flag bits are ignored. Opening a directory for reading tells us
+nothing about filesystem write restrictions. Missing or malformed flags
+cannot establish writable storage. Neither flag state classifies access
+denials. The portable capacity evaluator alone cannot enforce this flag.
+
+The seven raw integer fields are `f_frsize`, `f_blocks`, `f_bfree`, `f_bavail`,
+`f_files`, `f_ffree` and `f_favail`. Byte calculations use the fragment size
+directly. The existing evaluator checks numerical ranges and thresholds
+only after verifying identity. Reserved blocks can reduce available bytes.
+Linux/glibc may copy `f_ffree` into `f_favail`, so the latter gives no
+independent service-account inode assurance. Quotas, metadata costs and
+concurrent allocations may further restrict actual writes.
+
+| Observation | Provisional outcome |
+| --- | --- |
+| No readable descriptor, I/O or ambiguous access error | Unavailable, automatic retry |
+| Unsupported platform or facility, missing mask or ENOSYS | Unavailable, operator review |
+| Missing or noninteger counter, malformed flags or EOVERFLOW | Invalid capacity evidence, operator review |
+| EBADF, ESTALE, ENODEV, descriptor or namespace mismatch | Disputed, automatic retry |
+| Malformed initial fdinfo / malformed final fdinfo | Operator review / disputed automatic retry |
+| Bounded read limit or failed temporary descriptor cleanup | Operator review. Cleanup failure also invalidates local consistency |
+
+All capacity findings are UNKNOWN. The provider restricts
+`EVIDENCE_UNAVAILABLE` to automatic retry. Unsupported fdinfo encoding
+at either check yields `FDINFO_INVALID` for operator review. An unavailable
+final namespace observation discards the sample without claiming a change.
+A confirmed change adds an automatic dispute while preserving earlier
+findings, including repeated reasons and operator retry precedence.
+
+Failures retain sanitized independent findings and discard the sample and
+flag. An unavailable sample alone leaves unrelated observations intact.
+Local consistency only indicates absence of a detected dispute.
+`matches_finalized_walk` requires successful structural finalization with
+the same token and leaf object. Further association is mandatory even
+after that check. Exposed fallback capacity and unidentified filesystems
+cannot establish intended archive readiness.
+
+**Deferred coordination (d.4b).** Independently repeat the root-to-leaf walk
+and UUID observation. Revalidate read-only state, potentially without a
+second full measurement. Ordinary counter changes are expected. Distinguish
+incomplete evidence from disputed association. Initially salvage only
+independently revalidated structural ancestors, excluding the leaf.
+Reusable mount IDs, intermediate replacement and changes after sampling
+limit these checks.
+
+**Deferred assembly (d.4c).** Bind shared identity results to the exact
+policy, immutable identity evidence and consistency state. Only after
+authoritative archive association may a read-only filesystem produce
+`FILESYSTEM_READ_ONLY` (BLOCKED / AUTOMATIC). Require final association
+and context verification for search and read as well as write. No d.4
+increment supplies production context authority or authorizes startup.
 
 ### Linux mount acquisition
 

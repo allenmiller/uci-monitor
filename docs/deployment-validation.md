@@ -103,8 +103,13 @@ out of tracked reports. A failed prerequisite stops progression.
   both service contexts. Check ancestor and fallback protection separately
   from archive access, including ACL masks, identity mappings, read-only
   restrictions and descriptor association. No privilege expansion or fallback.
-- [ ] Review descriptor capacity and coordinated revalidation (13.2.2d.4)
-  separately.
+- [x] Exercise provisional [descriptor capacity](deployment.md#descriptor-capacity-acquisition)
+  with 58 synthetic tests (13.2.2d.4a), including borrowed descriptor zero,
+  changed associations, failed finalization, read-only flags and exact counters.
+- [ ] Verify coordinated revalidation (13.2.2d.4b), including a second walk,
+  UUID and read-only state. Allow ordinary allocation counter movement.
+- [ ] Verify final evidence and reporting (13.2.2d.4c), including independent
+  failure precedence and suppression of unverified archive observations.
 - [ ] Validate native available counters, quota limitations and policy margins
   under both services. Verify measurements belong to the approved mount.
 - [ ] In 13.2.4 evaluate warning lead times above the startup floor, including
@@ -140,7 +145,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 880).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 938).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

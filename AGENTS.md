@@ -51,7 +51,7 @@ Run the complete test suite using:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The baseline is 880 tests (338 through Phase 12.2 and 542 deployment tests).
+The baseline is 938 tests (338 through Phase 12.2 and 600 deployment tests).
 
 Isolated synthetic collector execution is permitted. Use temporary directories,
 synthetic credentials and inputs, local SSH and tshark substitutes with no
