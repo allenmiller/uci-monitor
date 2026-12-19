@@ -28,7 +28,9 @@ Coordinated observation and revalidation (13.2.2d.4b) is complete and published.
 Synthetic validation passed. Native Linux and service-context acceptance
 remain pending. Evidence assembly, assurance interfaces and integrated
 reporting (13.2.2d.4c) are complete and published. This completes the synthetic
-storage readiness implementation. Native Linux and actual service-context
+storage readiness implementation. The [native acceptance plan](native-storage-acceptance.md)
+is approved. UTM with ARM64 QEMU/HVF is preferred pending qualification.
+Native Linux and actual service-context
 acceptance require separate authorization. Production context authority remains
 unavailable and production startup remains prohibited.
 Both service templates remain blocked drafts awaiting Linux validation.
@@ -949,8 +951,12 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.4a | [Descriptor capacity acquisition](deployment.md#descriptor-capacity-acquisition) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4b | [Coordinated observation and revalidation](deployment.md#coordinated-storage-observation) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4c | [Evidence assembly, assurance interfaces and integrated reporting](deployment.md#storage-assessment) | Complete and published. Synthetic validation passed. Production assurance and native acceptance pending |
-| 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
+| 13.2.2e.1 | [Native storage acceptance design](native-storage-acceptance.md) | Approved and complete. All native cases remain NOT_RUN |
+| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Pending separate authorization, beginning with e.2a lab preparation |
+| 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
+| 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
+| 13.2.7 | [Debian packaging and release engineering](debian-packaging.md) | Direction approved in principle. Architecture, dependency compatibility and lifecycle decisions pending. Lifecycle acceptance in 13.4 and installation in 13.5 remain gated |
 | 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
 | 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
 | 13.5 | Provisioning and real transport validation | Separate authorization |

@@ -30,6 +30,12 @@ out of tracked reports. A failed prerequisite stops progression.
 
 ### 13.2 — Readiness and health design
 
+Use the approved [native storage matrix](native-storage-acceptance.md)
+for the unchecked storage items below and SSD commissioning in 13.3.
+Record isolated Linux, target and both service results separately.
+All native cases remain NOT_RUN. The [internal e.2 gates](native-storage-acceptance.md#internal-e2-gates)
+require separate authorization beginning with lab preparation.
+
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
   with synthetic documents for both roles. Verify explicit paths, missing
   settings, unlimited collector retries, both enabled watchdogs, sanitized
@@ -195,6 +201,9 @@ pending. Obtain separate approval before installation or interruption tests.
 
 ### 13.4 — Linux commissioning with synthetic inputs only
 
+- [ ] If approved, run the [package lifecycle matrix](debian-packaging.md#lifecycle-safety-and-acceptance)
+  on disposable fixtures before accepting the installed service contexts.
+
 - [ ] Verify the target systemd version recognizes every directive. Run
   `systemd-analyze verify` against rendered test units with real test paths.
   Check the draft block skips execution. Use independently approved readiness
@@ -219,6 +228,9 @@ pending. Obtain separate approval before installation or interruption tests.
   stale-write detection. Verify rollback to a known-good test release.
 
 ### 13.5 — Separately authorized transport and provisioning
+
+- [ ] If the Debian design is approved, follow its [installation gate](debian-packaging.md#decision-gates)
+  instead of selecting a parallel /opt release. Verify continued inhibition.
 
 - [ ] Verify there is no competing capture. Provision the protected production
   files and independently verified host key. Validate effective SSH destination,
@@ -269,6 +281,10 @@ pending. Obtain separate approval before installation or interruption tests.
 - [ ] Under individual approvals test production restart, Pi reboot, transport
   loss, gateway reboot and delayed network return. Check successful records,
   session boundaries and absence of orphaned pipelines after recovery.
+- [ ] Under separate 13.7 authorization exercise device loss during collection
+  with disposable storage and synthetic records. Check write and sync errors,
+  exit and restart inhibition, no root fallback, preserved records and tail
+  recovery after verified remount. Never unplug commissioned storage.
 - [ ] Use disposable media and synthetic data for power interruption, full disk
   and corruption exercises. Never fault the sole production archive.
 

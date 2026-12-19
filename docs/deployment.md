@@ -148,6 +148,9 @@ not demonstrate automatic Wi-Fi failover.
 
 ## Boundaries and layout
 
+The [Debian packaging direction](debian-packaging.md) is approved in principle.
+The following /opt architecture remains in force pending formal review.
+
 One unprivileged system account and private primary group, both named
 `uci-monitor`, run two independent services. Give the account a non-login shell,
 no sudo, no supplementary capture privileges and the home below. SSH streams
@@ -539,7 +542,8 @@ Keep separate review gates after the portable evaluator.
 - **13.2.2d.4a** adds [provisional capacity](#descriptor-capacity-acquisition).
 - **13.2.2d.4b** adds [coordinated observation](#coordinated-storage-observation).
 - **13.2.2d.4c** adds [storage assessment](#storage-assessment).
-- **13.2.2e** requires separately authorized Linux and hardware acceptance.
+- **13.2.2e** follows the approved [native storage acceptance plan](native-storage-acceptance.md).
+  Linux, target hardware and actual service tests require separate approval.
   Preserve existing mount rules pending actual observations of both systemd
   service namespaces, including possible sandbox-created mount boundaries.
 
