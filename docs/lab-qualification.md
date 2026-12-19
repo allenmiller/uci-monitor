@@ -1,15 +1,16 @@
-# ARM64 laboratory qualification through e.2a.4b
+# ARM64 laboratory qualification through e.2a.4c
 
 **Interim checkpoint, 19 December 2026 UTC.** Kepler is stopped and UTM
-has quit. [Stage D](#stage-d-results) and [DVD-only diagnostics](#dvd-only-diagnostics)
-passed. Next is [e.2a.3c supplementary dependency acquisition](lab-setup.md#later-inputs)
+has quit. [Supplementary wheels](#supplementary-wheels) and
+[offline application verification](#offline-application-verification) passed.
+Next is [e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
 pending separate authorization. No recoverable baseline has been established.
 The [native storage cases](native-storage-acceptance.md) remain NOT_RUN.
 
 The base installation checkpoint at `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
 index and tracked tree. Six untracked review patches were retained. The
 existing 1,258-test baseline (338 application/configuration, 820 deployment,
-100 analysis) was not rerun for this work. No guest regression result exists.
+100 analysis) was not rerun at base installation. Guest primary regression followed in e.2a.4c.
 
 ## e.2a.1 and e.2a.2 — Host and application
 
@@ -79,7 +80,7 @@ No supplementary Debian downloads are currently justified.
 
 PyPI release, Simple API and core metadata supported a provisional
 4.92 MiB binary closure for standard ARM64 CPython 3.13 with glibc 2.41.
-No wheel payload was acquired. See [later inputs](lab-setup.md#later-inputs).
+No wheel payload was acquired during inventory. See [later inputs](lab-setup.md#later-inputs).
 
 ## e.2a.4a — Installed guest
 
@@ -305,18 +306,107 @@ and helper cleanup were verified. Native cases remain NOT_RUN and production
 deployment remains unauthorized. Actual service contexts remain unverified.
 Lagrange retains [SSH-only management](native-storage-acceptance.md#management-and-transfer).
 
+## Supplementary wheels
+
+**13.2.2e.2a.3c — PASS.** Solstice acquired 5,156,510 bytes over HTTPS
+with zero operator interactions, no host installation and no guest changes.
+The non-yanked files agreed with official PyPI release and Simple API
+metadata. Independent publisher signatures or attestations were not verified.
+
+| Wheel with compatibility tags | Bytes | SHA-256 |
+|---|---:|---|
+| `cffi-2.1.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | 222,369 | `f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125` |
+| `cryptography-51.0.1-cp311-abi3-manylinux_2_34_aarch64.whl` | 4,871,541 | `5aab91224c3816f77309554a2ffa0d00df12c335fee028e17d448678a2bd71c3` |
+| `pycparser-3.12-py3-none-any.whl` | 62,600 | `a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e` |
+
+For standard ARM64 CPython 3.13, cryptography 51.0.1 uses the CPython 3.11
+stable ABI. The lock satisfies its cffi >= 2.0.0 requirement with cffi 2.1.1,
+which uses the CPython 3.13 ABI and depends on pure Python pycparser 3.12.
+Both AArch64 manylinux floors (glibc 2.34 and 2.17 respectively) fit
+glibc 2.41. Static ELF64 architecture and shared library dependency checks
+passed. No further Python dependencies or Debian packages were required.
+
+Archive integrity, safe paths and duplicate-entry checks passed. Of 165
+regular files, 162 matched their RECORD hashes. Only the three RECORD
+files themselves lacked hashes. The [private index](#private-evidence)
+identifies the wheelhouse manifest and hash-pinned requirements.
+
+## Offline application verification
+
+**13.2.2e.2a.4c — PASS.** The allowlist selected 55 regular Git files at
+`99f03235a8ac4d40f1e648c524a1c4a6b3903ba6` (three CLIs, 21 modules,
+28 primary test and fixture files, two fictional configuration examples
+and runtime requirements). Private configuration, credentials, telemetry,
+host environments, Git history, analysis, service templates and lab
+evidence were excluded. Three wheels, their manifest, the lock, revision
+and payload manifest brought the total to 62 files.
+
+Host verification rejected a Joliet image before attachment because it
+shortened the cffi filename. The replacement Rock Ridge ISO
+`media/kepler-4c-01.iso` contained 6,318,080 bytes with SHA-256
+`fc7e90ef4aeadf3a42ddd61d9f9c601f1bdf1500b6ac3737a52d6aa010b6bc8f`.
+Solstice verified all names, types and bytes. Kepler verified the raw
+image digest before mounting read-only, then checked the approved manifest
+and all 61 listed files. All 55 source files matched before and after regression.
+
+The ordinary guest account retained `~/kepler-4c-01/app` and its private
+`.venv` with Python 3.13.5 and pip 25.1.1. System site packages were
+excluded. Isolated pip installed exactly the three wheels above using the
+local hash lock, binary-only mode and no index or external retrieval.
+The Debian inventory stayed at 318 packages with the e.2a.4b digest.
+
+Before and after regression, `pip check`, application imports and synthetic
+decoder checks passed. The cryptography Rust extension and ARM64 CFFI
+backend loaded. The installed cryptography wheel reported OpenSSL 4.1.1
+for its backend. This does not establish the system OpenSSL version.
+AES-GCM passed a known-answer check and rejected a modified tag with
+`InvalidTag`. All three CLI help checks passed.
+
+### Debian ARM64 primary regression
+
+From the guest application directory the controller ran
+`.venv/bin/python -m unittest discover -s tests -v` with standard unittest
+warning handling (no `-W error` or `PYTHONWARNINGS` override).
+All 1,158 tests passed with zero failures, errors or skips. Exit status
+was 0. Suite time was 2.546 seconds and process time was 2.676 seconds.
+The separate 100 analysis tests were outside scope and were not rerun on
+Kepler. The existing 1,258-test application and 70-test Stage D controller
+baselines remain separate. Native storage acceptance remains NOT_RUN.
+Actual service-context qualification is pending. Phase 13.2.7 retains
+the Debian-managed packaging decision. Production startup remains prohibited.
+
+One authenticated Stage D session required four operator interactions
+(two password entries and manual attachment and ejection). No manual
+guest commands, script transcription, diagnostic copying, System Events
+or Accessibility automation were needed. Six guest exports totaling
+175,307 bytes verified independently on Solstice, including the complete
+125,603-byte `tests.log` with SHA-256
+`055ff79dc3d9411863edae6291ad285335dc067e8479ca294d2b056cc55a5545`.
+The 108-entry e.2a.4c manifest covers the host copies. Guest originals
+remain preserved. Guest-local artifacts including shutdown output and
+the mutable disk remain outside host manifest coverage.
+
+Guest filesystem use grew about 30 MiB. Host memory pressure was normal
+and neither system used swap. Isolation checks retained loopback only,
+no routes, no active guest agents and no shares. The dormant guest-agent
+channel exception remains in effect. Media unmount, detachment and rehash passed. Serial
+logout and terminal restoration completed. Normal shutdown, PTY removal,
+launcher exit, UTM termination and helper cleanup were verified.
+
 ## Private evidence
 
-Paths are relative to the private lab root. Verify each source or workflow
-manifest from its controller directory. The inventory digests below identify
-the independently exported files in the provisioning evidence manifest.
+Paths are relative to the private lab root. Verify controller source and
+workflow manifests from their controller directories, the wheelhouse
+manifest from its runtime directory and both application source and
+payload manifests from the payload directory. The inventory digests below identify the independently
+exported files in the e.2a.4b provisioning evidence manifest.
 
 | Inventory | SHA-256 |
 |---|---|
 | Before (313) | `de15ad26fbe8e829ce922c3a928332da11fb2d17fa8866a25ecf90c88b1c1a2a` |
 | After (318) | `8e149a93134e081bef2bd80b974a0da0a82f53fe2272f72b438182a7dd8b0fe9` |
 
-| Manifest | SHA-256 |
+| Private evidence file | SHA-256 |
 |---|---|
 | `checksums/kepler-4a-checkpoint-01.sha256` | `77ff09256da3fb2ed324b541ce469433a3f5c5c9eea1f8154b2443102373a483` |
 | `checksums/kepler-serial-A-complete-02.sha256` | `a2ccf275e3e141f3af9f614f339368a43dbe6be93b4cd43266ea9602d0b199f0` |
@@ -329,3 +419,11 @@ the independently exported files in the provisioning evidence manifest.
 | `records/kepler-4b-01/pause-01/manifest.sha256` | `3cf3cc25f54aa482c09f55bc716d85b6d37982185e03636f6509a39d4d9a5dd3` |
 | `tools/kepler-serial/diagnostics-4b-02/records/workflow.sha256` | `602411da46637531418efb010b2bc2c6a106a51e42df163aadbd5f5491e4490c` |
 | `tools/kepler-serial/diagnostics-4b-02/evidence.sha256` | `a4d6652de6b121a31ba1f9e5e627a6ab442d74f98e3a9a4e431c9479e0afbfcb` |
+| `checksums/kepler-3c-01.sha256` | `520c07abf5ba68e3017ec01221d609f8d61b54fc2f702afc602e20bfcbb37a40` |
+| `media/kepler-runtime-01/wheelhouse.sha256` | `b477a5f8d6a65feb1f0e1816b9a46c6bbce9677d02d0f96a6f9e558daff9eea7` |
+| `media/kepler-runtime-01/requirements.txt` | `a9f0573630e70a26bb11eade51108bd5bd66495dfa2ac86321004f1c93396694` |
+| `records/kepler-4c-01/allowlist.tsv` | `8223f73b56127bf78a23801dddd347105bdb42ddae76302638132f90642bffa6` |
+| `records/kepler-4c-01/source.sha256` | `9f6c2fbd12cce57a2e4606edcc6bfbe6136aed777656eed0fd8b1aaa4c44ed8b` |
+| `records/kepler-4c-01/payload/SHA256SUMS` | `72951690ce6f355a3f014452cf830ebffc36e6d26cd87217f9530fdbc8a8c496` |
+| `tools/kepler-serial/application-4c-01/records/workflow.sha256` | `cf60c0cd38c3f3be8e4c8c782a6e0b0198ba72e786c21a377cf87fc085365e47` |
+| `checksums/kepler-4c-01.sha256` | `71b5dbacb1083e34cd85a50a7934215fca1d6ccd3f0f5e3cdbc82ca380972d04` |

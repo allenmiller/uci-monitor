@@ -43,10 +43,13 @@ require separate authorization at each increment.
   to Kepler work and Lagrange deployment planning.
 - [x] [e.2a.4b DVD-only diagnostics](lab-qualification.md#dvd-only-diagnostics)
   passed on Kepler, including offline venv verification and evidence export.
-- [ ] Next, [e.2a.3c supplementary dependency acquisition](lab-setup.md#later-inputs)
-  requires separate authorization. e.2a.4c application verification and
-  e.2a.5 scratch storage and recovery remain pending. Native storage cases
-  remain NOT_RUN. No production deployment is authorized.
+- [x] [e.2a.3c supplementary dependency acquisition](lab-qualification.md#supplementary-wheels)
+  passed for the three pinned wheels.
+- [x] [e.2a.4c offline application verification](lab-qualification.md#offline-application-verification)
+  passed on Kepler with 1,158 primary tests. Actual service contexts remain unverified.
+- [ ] Next, [e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
+  requires separate authorization. No recoverable baseline exists.
+  Native storage cases remain NOT_RUN. Production startup remains prohibited.
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
   with synthetic documents for both roles. Verify explicit paths, missing

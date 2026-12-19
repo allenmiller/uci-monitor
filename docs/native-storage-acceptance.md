@@ -42,12 +42,15 @@ Phase 13.2.2e.2 is in lab preparation. See the [interim report](lab-qualificatio
 and [reconstruction guide](lab-setup.md). Completed steps are e.2a.1 host
 preflight, e.2a.2 application qualification, e.2a.3a media authentication,
 e.2a.3b inventory, e.2a.4a disconnected base installation,
-[e.2a.4a.1 serial management through Stage D](lab-qualification.md#stage-d-results)
-and [e.2a.4b DVD-only diagnostics](lab-qualification.md#dvd-only-diagnostics).
-Both passed within Kepler’s scope. Next is
-[e.2a.3c supplementary dependency acquisition](lab-setup.md#later-inputs)
-pending separate authorization. e.2a.4c application verification and
-e.2a.5 scratch disks and recovery remain pending.
+[e.2a.4a.1 serial management through Stage D](lab-qualification.md#stage-d-results),
+[e.2a.4b DVD-only diagnostics](lab-qualification.md#dvd-only-diagnostics),
+[e.2a.3c supplementary wheels](lab-qualification.md#supplementary-wheels)
+and [e.2a.4c offline application verification](lab-qualification.md#offline-application-verification).
+The 1,158 passing primary tests on Debian ARM64 establish application
+regression coverage only. Native cases remain NOT_RUN and actual service
+contexts remain unqualified. The preserved environment has no verified
+recovery baseline. Next is [e.2a.5 scratch storage, lifecycle and recovery](lab-setup.md#later-inputs)
+pending separate authorization.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
 

@@ -3,7 +3,7 @@
 Use the [qualification report](lab-qualification.md) for observed versions,
 exceptions and results. These instructions require separate authorization.
 For the existing stopped guest, skip reconstruction and
-[resume at supplementary dependency acquisition](#later-inputs) after authorization.
+[resume at e.2a.5](#later-inputs) after authorization.
 Never overwrite the existing bundle.
 
 ## Host and records
@@ -375,23 +375,25 @@ and current installed versions before any change.
 
 ## Later inputs
 
-- **e.2a.3c supplementary dependency acquisition** is next, pending separate
-  authorization. Review any gaps using Debian archive keys
-  independently of CD signing, fresh signed Release metadata, index
-  hashes and exact package hashes. Stop on version drift or expired
-  metadata. Recheck guest tags and PyPI metadata before acquiring
-  cryptography 51.0.1 (cp311-abi3 manylinux 2.34 AArch64), cffi 2.1.1
-  (cp313-cp313 manylinux2014 AArch64) and pycparser 3.12 (py3-none-any).
-  Check reviewed SHA-256 pins, embedded metadata and provenance. Index
-  hashes alone do not authenticate a publisher signature.
-- **e.2a.4c** would use reviewed read-only input media and a clean venv
-  with an isolated, offline, hash-locked installation using
-  `python -m pip --isolated --no-cache-dir --disable-pip-version-check install`
+- **e.2a.3c passed.** Reuse the [verified private wheelhouse](lab-qualification.md#supplementary-wheels)
+  and hash-pinned requirements. Verify the manifests and target tags before
+  reuse. Any new acquisition requires separate approval. For Debian gaps
+  verify archive keys independently of CD signing, fresh signed Release
+  metadata, index hashes and exact package hashes. Stop on drift or expiry.
+- **e.2a.4c passed.** Preserve the [guest environment](lab-qualification.md#offline-application-verification).
+  For subsequent application input ISOs require Rock Ridge to preserve exact
+  filenames. Before attachment verify the entire image on the host against
+  the approved allowlist and manifests, including paths, types and bytes.
+  Check the raw image digest in the guest, mount read-only and verify every
+  payload entry before use. For reconstruction use a fresh isolated venv,
+  local inputs only and the complete transitive lock with
+  `python -I -m pip --isolated --no-cache-dir --disable-pip-version-check install`
   and `--no-index --find-links <local-wheelhouse> --only-binary=:all: --require-hashes -r <local-lock>`.
-  Require local inputs only, including all transitive pins. Verify imports,
-  pip consistency and isolated regressions. Keep analysis separate on
-  Solstice. No real capture transport or Debian cryptography substitution.
-- **e.2a.5** adds two independent disposable 4 GiB disks and the
+  Verify imports and pip consistency before and after primary regression.
+  Keep analysis separate on Solstice. No real capture transport or Debian
+  cryptography substitution. Unmount, detach and rehash the media.
+- **e.2a.5 scratch storage, lifecycle and recovery** is next, pending separate
+  authorization. The plan calls for two independent disposable 4 GiB disks and the
   [platform and three-disk recovery checks](native-storage-acceptance.md#virtualization-selection).
   Independent cold recovery and marker restoration remain unqualified.
   Keep [packaging builds](debian-packaging.md) separate.
