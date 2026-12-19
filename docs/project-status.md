@@ -26,7 +26,11 @@ remain pending. Phase 13.2.2d.4a is complete and published. Synthetic validation
 passed. Native Linux and service-context acceptance remain pending.
 Coordinated observation and revalidation (13.2.2d.4b) is complete and published.
 Synthetic validation passed. Native Linux and service-context acceptance
-remain pending. Evidence assembly (13.2.2d.4c) requires separate authorization.
+remain pending. Evidence assembly, assurance interfaces and integrated
+reporting (13.2.2d.4c) are complete and published. This completes the synthetic
+storage readiness implementation. Native Linux and actual service-context
+acceptance require separate authorization. Production context authority remains
+unavailable and production startup remains prohibited.
 Both service templates remain blocked drafts awaiting Linux validation.
 [Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
 not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
@@ -944,7 +948,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.3b.2 | [Effective access acquisition and denial classification](deployment.md#effective-access-evidence) | Complete and published. Synthetic validation passed. Native Linux and service-context acceptance pending |
 | 13.2.2d.4a | [Descriptor capacity acquisition](deployment.md#descriptor-capacity-acquisition) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4b | [Coordinated observation and revalidation](deployment.md#coordinated-storage-observation) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
-| 13.2.2d.4c | Evidence assembly, assurance interfaces and integrated reporting | Pending separate authorization |
+| 13.2.2d.4c | [Evidence assembly, assurance interfaces and integrated reporting](deployment.md#storage-assessment) | Complete and published. Synthetic validation passed. Production assurance and native acceptance pending |
 | 13.2.2e | Native Linux and dedicated storage validation | Pending separate review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
@@ -1047,6 +1051,14 @@ Injected operations exercised association and cleanup. Production context
 assurance, integrated reporting and native Linux acceptance remain pending.
 Verify mount and superblock restrictions against `ST_RDONLY` in both the
 collector and compressor service contexts during native acceptance.
+
+Phase 13.2.2d.4c assesses finalized observations without further acquisition.
+All **1,258 tests** passed (338 application and configuration, 820 deployment
+including 99 assessment tests, and 100 analysis with UserWarning treated
+as an error). The 25 refinement tests cover partial assurance, structural
+prefixes, fallback exposure, finding ownership and result binding.
+Only synthetic fixtures issued complete context assurance.
+The default remains unavailable. No startup authorization is provided.
 
 No timer or retention changes. Phase 12.3 remains independent. Secure storage,
 CEF collection and connectivity monitoring retain their existing priorities.

@@ -1,6 +1,6 @@
 """Pure storage assessment. A report grants no authority to start a service."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .deployment import Check, DeploymentPolicy, Readiness, Reason, Report, Retry
 from .directory_safety import (
@@ -44,11 +44,40 @@ class StorageEvidence:
                 raise ValueError("Invalid revalidated ancestor prefix")
 
 
+@dataclass(frozen=True, repr=False)
+class _IdentityEvaluation:
+    """Compute once from these exact inputs. A caller cannot supply the report."""
+
+    policy: DeploymentPolicy
+    storage: StorageIdentityEvidence
+    consistent: bool
+    report: Report = field(init=False)
+
+    def __post_init__(self):
+        if type(self.consistent) is not bool:
+            raise ValueError("Invalid storage consistency")
+        object.__setattr__(self, "report", evaluate_storage_identity(self.policy, self.storage))
+
+    def bound_report(self, policy, storage, consistent):
+        if policy is not self.policy or storage is not self.storage or consistent is not self.consistent:
+            raise ValueError("Unrelated storage identity evaluation")
+        return self.report
+
+
 def evaluate_storage_readiness(policy: DeploymentPolicy, expected_identity: ServiceIdentity,
                                evidence: StorageEvidence) -> Report:
     """Own identity findings once. Retain repeated independent subsystem findings."""
+    evaluation = _IdentityEvaluation(policy, evidence.identity, evidence.consistent)
+    structural, capacity = _evaluate_bound(policy, expected_identity, evidence, evaluation)
+    return Report(structural + capacity)
+
+
+def _evaluate_bound(policy, expected_identity, evidence, evaluation):
+    """Keep capacity findings separate so a provider can own its unavailable sample."""
     storage = evidence.identity
-    identity = evaluate_storage_identity(policy, storage)
+    if type(evaluation) is not _IdentityEvaluation:
+        raise TypeError("Expected bound identity evaluation")
+    identity = evaluation.bound_report(policy, storage, evidence.consistent)
     if not evidence.consistent:
         # No identity result, archive observation or capacity sample survives
         # a disputed window. Only an independently attested prefix is usable.
@@ -57,11 +86,12 @@ def evaluate_storage_readiness(policy: DeploymentPolicy, expected_identity: Serv
             policy, expected_identity, storage, evidence.directory, identity,
             revalidated_count=evidence.revalidated_ancestors,
         ))
-        return Report(tuple(checks))
+        return tuple(checks), ()
 
     checks = list(identity.checks)
     checks.extend(_directory_checks(policy, expected_identity, storage, evidence.directory,
                                     identity))
+    capacity = ()
     if identity.readiness is Readiness.READY:
-        checks.extend(_capacity_report(policy, storage, evidence.capacity).checks)
-    return Report(tuple(checks))
+        capacity = _capacity_report(policy, storage, evidence.capacity).checks
+    return tuple(checks), capacity

@@ -116,8 +116,16 @@ out of tracked reports. A failed prerequisite stops progression.
   procfs view, mount and superblock flags against ST_RDONLY, remounts,
   replacement and device loss in each service context. Confirm that normal
   allocation changes do not invalidate observations.
-- [ ] Verify final evidence and reporting (13.2.2d.4c), including independent
-  failure precedence and suppression of unverified archive observations.
+- [x] Exercise [storage assessment](deployment.md#storage-assessment) in
+  99 synthetic tests (13.2.2d.4c). Check exact request and identity binding,
+  unavailable or inconsistent assurance, finalized access, fallback,
+  read-only scope, independent failures and aggregate precedence.
+  Include empty assurance, stopping ancestors, missing and inaccessible
+  mountpoints, prefix invalidation and independent capacity failures.
+- [ ] Establish independent production context assurance under separate
+  authorization. Validate invocation, credentials, procfs, namespaces, ID
+  mappings, service restrictions and per-component ACL semantics in both
+  actual services. A synthetic READY result cannot authorize startup.
 - [ ] Validate native available counters, quota limitations and policy margins
   under both services. Verify measurements belong to the approved mount.
 - [ ] In 13.2.4 evaluate warning lead times above the startup floor, including
@@ -153,7 +161,7 @@ was brought forward to inform Phase 13.2.
 - [ ] Follow [manual installation](deployment.md#manual-installation-and-provisioning)
   through the synthetic stage. Verify native dependency installation and imports.
   In an isolated validation checkout run the complete collector suite with
-  `.venv/bin/python -m unittest discover -s tests -v` (baseline 1,059).
+  `.venv/bin/python -m unittest discover -s tests -v` (baseline 1,158).
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`

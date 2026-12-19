@@ -47,6 +47,7 @@ class Reason(Enum):
     FINITE_RETRY_BUDGET = "finite_retry_budget"
     CAPTURE_IDLE_DISABLED = "capture_idle_disabled"
     ACCEPTED_RECORD_DISABLED = "accepted_record_disabled"
+    FILESYSTEM_READ_ONLY = "filesystem_read_only"
     CAPACITY_VALID = "capacity_valid"
     CAPACITY_BYTES_LOW = "capacity_bytes_low"
     CAPACITY_INODES_LOW = "capacity_inodes_low"
@@ -110,7 +111,7 @@ class Check:
             valid = self.readiness is Readiness.READY and self.retry is Retry.NONE
         elif self.reason in (Reason.MOUNT_ABSENT, Reason.ACCESS_DENIED,
                              Reason.TEMPORARY_RESTRICTION, Reason.CAPACITY_BYTES_LOW,
-                             Reason.CAPACITY_INODES_LOW):
+                             Reason.CAPACITY_INODES_LOW, Reason.FILESYSTEM_READ_ONLY):
             valid = self.readiness is Readiness.BLOCKED and self.retry is Retry.AUTOMATIC
         elif self.reason in (Reason.MOUNT_AMBIGUOUS, Reason.EVIDENCE_INCONSISTENT,
                              Reason.UUID_UNAVAILABLE, Reason.ACCESS_UNAVAILABLE):

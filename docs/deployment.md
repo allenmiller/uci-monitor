@@ -538,7 +538,7 @@ Keep separate review gates after the portable evaluator.
 - **13.2.2d.3b.2** adds [provisional effective access](#effective-access-evidence).
 - **13.2.2d.4a** adds [provisional capacity](#descriptor-capacity-acquisition).
 - **13.2.2d.4b** adds [coordinated observation](#coordinated-storage-observation).
-- **13.2.2d.4c** will assemble evidence, assurance interfaces and reports.
+- **13.2.2d.4c** adds [storage assessment](#storage-assessment).
 - **13.2.2e** requires separately authorized Linux and hardware acceptance.
   Preserve existing mount rules pending actual observations of both systemd
   service namespaces, including possible sandbox-created mount boundaries.
@@ -686,19 +686,100 @@ suppresses it. In particular, discarded capacity namespace evidence cannot
 establish namespace agreement. Preserve invalid expected identity independently. Recompute
 observed profile findings only for surviving credential associations.
 Retain independent provider failures in order, including repeated codes.
-Use the coordinator findings once when composing future reports.
+The integrated assessment includes coordinator findings once.
 
 Pinned descriptors establish continued object access while the second walk
 checks pathname reachability. Neither makes the observations atomic. Mount
 ID reuse, cloned UUIDs, changes reversed between samples, in-place updates
 and replacement after the final check can escape detection.
 
-**Deferred assembly (d.4c).** Bind shared identity results to the exact
-policy, immutable identity evidence and consistency state. Only after
-authoritative archive association may a read-only filesystem produce
-`FILESYSTEM_READ_ONLY` (BLOCKED / AUTOMATIC). Require final association
-and context verification for search and read as well as write. No d.4
-increment supplies production context authority or authorizes startup.
+### Storage assessment
+
+Phase 13.2.2d.4c provides
+`storage_assessment.assess_storage(policy, role, expected, observation, authority=...)`.
+The caller supplies the exact request objects and a finalized
+`StorageObservation`. Equal copies cannot rebind a request. No additional
+native sampling occurs. The frozen `StorageAcquisition` retains the observation,
+an optional portable bundle and the complete report. Use this report for
+assessment. The portable bundle alone lacks acquisition diagnostics and
+the independently observed read-only restriction.
+
+**Association and availability.** For a retained identity, a private
+evaluation computes the identity report once. Reuse requires the exact
+policy object, immutable identity evidence object and consistency state.
+The report is computed internally and cannot be supplied as an argument.
+COHERENT can still fail policy. INCOMPLETE retains usable observations.
+An unavailable capacity marker carries no counters and does not conceal
+directory or identity violations. DISPUTED and UNAVAILABLE return no
+bundle. Discarded identity is never reconstructed or evaluated. Only a
+coordinator-supplied revalidated ancestor prefix can contribute structural
+checks after a dispute, without access, leaf or context claims. An
+unexpected intervening mount cannot supply a fallback bundle. An absent
+bundle can never yield READY.
+
+For MOUNT_ABSENT, reuse the coordinator's exposure test on the finalized
+walk and retained representative of the four matching mount snapshots.
+Fallback requires a present, root-backed leaf. If exposure is unconfirmed,
+withhold leaf metadata and access but check associated structural ancestors.
+A positively missing provisioned mountpoint requires operator correction.
+Inspection failure alone leaves absence unproven. Ambiguous or discarded
+mount evidence cannot support a fallback role.
+
+**Independent assurance.** The default authority is unavailable.
+`ContextAuthority.assess(role, expected, observation)` may return a typed
+`ContextAssurance` bound to this exact request and observation. Independent
+facts must cover intended invocation, execution credentials, mount and user
+namespaces, procfs provenance, UID and GID mapping semantics and service
+restrictions. Stable native observations do not establish these facts.
+Only test fixtures currently issue assurance. No Boolean override or
+production issuer exists.
+
+For each retained component require the original sample, component, role,
+walk token and metadata object before using search, read or write results.
+Require service context and ID mapping corroboration on that component,
+and POSIX permission and ACL assurance for the archive leaf. The assembly
+layer alone issues FINAL_ASSOCIATION. The existing `classify_write` rule
+requires explicit POSIX and ACL corroboration to classify a protected
+ancestor or exposed fallback denial as administrative. Without that
+corroboration a denial remains unresolved. A temporary restriction must
+explain the specific write. Conflicts with allowed writes yield unknown
+write access. Wrong roles, missing required context or conflicting context
+withhold access. Neither ownership, mode nor read-only state proves durable
+administrative denial.
+
+The portable context flag covers the observed chain. Missing global facts
+or missing or conflicting required facts on a sampled component withhold
+access for the chain. Empty component assurance cannot establish trust.
+An allowed ancestor write or denied search stops acquisition at that
+ancestor. The sample constructor rejects subsequent probes, so no assurance
+is required for an unobserved descendant. A fully assured stopping violation
+survives. Unobserved components receive no access values. Even empty
+assurance retains its original observation binding across ordinary dataclass
+replacement. This guard detects accidental reuse and cannot authenticate
+an issuer.
+
+**Finding ownership.** Evaluate archive access and capacity only for the
+verified intended archive. Use retained fallback access only after confirmed
+dedicated mount absence and root exposure. A positively associated read-only
+capacity sample adds `FILESYSTEM_READ_ONLY` (BLOCKED / AUTOMATIC) independently
+of byte, inode and directory findings. Missing flags cannot imply writable
+storage. The coordinator owns expected identity and execution profile
+findings, acquisition failures and cleanup errors. Do not add portable
+duplicates for profile findings already owned by the coordinator.
+Invalid expected identities prevent COHERENT acquisition. Stable execution
+mismatches can include IDs outside the filesystem projection. With verified
+intended storage, an absent capacity sample currently always carries an
+acquisition failure. Keep that failure once. Retain the portable unavailable
+finding if there is no corresponding provider failure reason. The coordinator
+aggregates provider findings without a separate provenance tag, so this
+rule depends on the current capacity-provider failure contract.
+Preserve repeated independent findings and provider-specific retry
+dispositions. BLOCKED precedes UNKNOWN and READY. OPERATOR precedes
+AUTOMATIC and NONE.
+
+These results inherit the coordinator's observation races. Native acceptance
+must verify mount and superblock restrictions against ST_RDONLY in both
+actual service contexts. No assessment authorizes production startup.
 
 ### Linux mount acquisition
 
@@ -814,9 +895,9 @@ closed for missing UUIDs but lacks the operator diagnosis. On a disputed
 window use the sanitized acquisition failures alone. Preserve independent
 operator findings alongside revalidation or cleanup failures.
 
-For Phase 13.2.2d.4, compose `Report(integrated.checks + result.findings)`
-after one integrated evaluation. Do not call `identity_report()` again or
-deduplicate checks. With otherwise valid observations, an unsupported ioctl
+The [assessment](#storage-assessment) already includes independent
+provider findings from the coordinator. Do not append them again, call
+`identity_report()` again or deduplicate checks. With otherwise valid observations, an unsupported ioctl
 leaves nested identity and integrated evaluation UNKNOWN / AUTOMATIC.
 Including the independent provider finding yields UNKNOWN / OPERATOR.
 
@@ -991,12 +1072,10 @@ failures survive, with operator retry taking precedence.
 | Missing, inaccessible or incomplete documents | EVIDENCE_UNAVAILABLE, unknown / automatic |
 | Unsupported platform or facility, encoding failure, resource limit or uncertain close | Independent unknown / operator finding |
 
-**Trust boundary.** No result sets `context_verified`. A future typed
-`context_authority.attest(role, expected_identity, credential_observation,
-namespace_observation)` would bind an independently established service
-invocation to its restrictions, namespaces and mapping assurances. Matching
-credentials alone cannot supply this evidence. Defer that authority and its
-validation to coordinator and launcher design. There is no Boolean override.
+**Trust boundary.** Credential acquisition never sets `context_verified`.
+The [assessment interface](#storage-assessment) requires independent
+assurance. Matching credentials alone cannot supply this evidence.
+Production issuance and validation remain deferred.
 
 ### Effective access evidence
 
@@ -1066,10 +1145,10 @@ With successful local finalization and no dispute, a denial lacking sufficient
 corroboration remains DENIED. Local ALLOWED or DENIED still requires the
 coordinator's independent context and association checks before policy use.
 
-**Independent interpretation.** Only synthetic fixtures supply typed
-`WriteEvidence` here. The future authority and coordinator must bind all
-facts to the exact sample, finalized walk, component, role and coordinated
-window. FINAL_ASSOCIATION must establish those relationships, including
+**Independent interpretation.** The assembly layer supplies final
+association. Only synthetic authorities currently supply independent
+`WriteEvidence` facts. Bind all facts to the exact sample, finalized walk,
+component, role and coordinated window. FINAL_ASSOCIATION must establish those relationships, including
 confirmed dedicated mount absence and exposure for FALLBACK. A pathname
 or root owner cannot identify that role. Withhold disputed observations
 or supply CONFLICT, never treat a disputed association as merely absent
@@ -1088,9 +1167,9 @@ Archive identity cannot establish ancestor permissions on another mount.
 EROFS, unresolved or temporary denial never establishes durable protection.
 
 **Coordination and reporting.** The [coordinator](#coordinated-storage-observation)
-checks association after both walks finalize. Phase 13.2.2d.4c still needs
-to evaluate identity once and compose independent findings without generic
-deduplication. Direct access samples alone cannot establish service trust.
+checks association after both walks finalize. The [assessment](#storage-assessment)
+evaluates retained identity once and composes independent findings without
+generic deduplication. Direct access samples alone cannot establish service trust.
 
 ### Contracts for later review
 
