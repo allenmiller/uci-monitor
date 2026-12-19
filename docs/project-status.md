@@ -29,7 +29,13 @@ Synthetic validation passed. Native Linux and service-context acceptance
 remain pending. Evidence assembly, assurance interfaces and integrated
 reporting (13.2.2d.4c) are complete and published. This completes the synthetic
 storage readiness implementation. The [native acceptance plan](native-storage-acceptance.md)
-is approved. UTM with ARM64 QEMU/HVF is preferred pending qualification.
+is approved. The [19 December UTC lab checkpoint](lab-qualification.md)
+completes e.2a.1, e.2a.2, e.2a.3a, e.2a.3b and e.2a.4a. Kepler and UTM
+are stopped. HVF was observed. Full platform qualification remains open.
+Next, after separate approval, [reverify the stopped lab and prepare
+the DVD-only APT preview](lab-setup.md#resume-at-e2a4b) for e.2a.4b.
+Then review e.2a.3c inputs, e.2a.4c application verification and e.2a.5
+scratch storage and recovery in that order.
 Native Linux and actual service-context
 acceptance require separate authorization. Production context authority remains
 unavailable and production startup remains prohibited.
@@ -952,7 +958,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.4b | [Coordinated observation and revalidation](deployment.md#coordinated-storage-observation) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4c | [Evidence assembly, assurance interfaces and integrated reporting](deployment.md#storage-assessment) | Complete and published. Synthetic validation passed. Production assurance and native acceptance pending |
 | 13.2.2e.1 | [Native storage acceptance design](native-storage-acceptance.md) | Approved and complete. All native cases remain NOT_RUN |
-| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Pending separate authorization, beginning with e.2a lab preparation |
+| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Lab preparation through e.2a.4a complete. e.2a.4b pending authorization. All native cases NOT_RUN |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |

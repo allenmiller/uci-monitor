@@ -38,7 +38,12 @@ times. No unattended operation pending the independent deployment gates.
 
 ### Internal e.2 gates
 
-Phase 13.2.2e.2 awaits separate authorization, starting with e.2a.
+Phase 13.2.2e.2 is in lab preparation. See the [interim report](lab-qualification.md)
+and [reconstruction guide](lab-setup.md). Completed steps are e.2a.1 host
+preflight, e.2a.2 application qualification, e.2a.3a media authentication,
+e.2a.3b inventory and e.2a.4a disconnected base installation. Next is
+e.2a.4b diagnostics, then e.2a.3c inputs, e.2a.4c application verification
+and e.2a.5 scratch disks and recovery.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
 
@@ -76,13 +81,13 @@ this plan. Only evaluate a replacement after documenting a failed requirement
 and obtaining approval. Do not install multiple platforms for comparison.
 
 Solstice reports macOS 27.3, arm64, 12 logical CPUs, 24 GiB memory and
-hypervisor support. **Exact host compatibility remains unverified.**
+hypervisor support. UTM 5.0.9 build 132 ran Kepler with HVF on this host.
 [UTM release notes](https://github.com/utmapp/UTM/releases) mention macOS 27
 and scripting, but Apple Virtualization features do not establish QEMU
 behavior. [Issue 8006](https://github.com/utmapp/UTM/issues/8006) reports
-a UTM 5.0.8 cold-launch failure via utmctl on macOS 27. Recheck the specific
-candidate build and known issues against the installed OS before approving
-a trial. Neither minimum OS versions nor this report settles 27.3 compatibility.
+a UTM 5.0.8 cold-launch failure via utmctl on macOS 27. Repeated cold
+application activation passed on the selected build. Repeated VM launch
+and restoration remain pending.
 
 | Alternative | When to reconsider | Qualification needed |
 | --- | --- | --- |

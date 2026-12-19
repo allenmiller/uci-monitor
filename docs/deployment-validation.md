@@ -34,7 +34,12 @@ Use the approved [native storage matrix](native-storage-acceptance.md)
 for the unchecked storage items below and SSD commissioning in 13.3.
 Record isolated Linux, target and both service results separately.
 All native cases remain NOT_RUN. The [internal e.2 gates](native-storage-acceptance.md#internal-e2-gates)
-require separate authorization beginning with lab preparation.
+require separate authorization at each increment.
+
+- [x] [Lab preparation through e.2a.4a](lab-qualification.md) including
+  disconnected base boot and post-correction checks.
+- [ ] [e.2a.4b DVD-only diagnostics](lab-setup.md#resume-at-e2a4b), then
+  e.2a.3c inputs, e.2a.4c guest regressions and e.2a.5 recovery.
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
   with synthetic documents for both roles. Verify explicit paths, missing
