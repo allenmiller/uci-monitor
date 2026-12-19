@@ -41,8 +41,10 @@ times. No unattended operation pending the independent deployment gates.
 Phase 13.2.2e.2 is in lab preparation. See the [interim report](lab-qualification.md)
 and [reconstruction guide](lab-setup.md). Completed steps are e.2a.1 host
 preflight, e.2a.2 application qualification, e.2a.3a media authentication,
-e.2a.3b inventory and e.2a.4a disconnected base installation. Next is
-e.2a.4b diagnostics, then e.2a.3c inputs, e.2a.4c application verification
+e.2a.3b inventory and e.2a.4a disconnected base installation. Next proposed
+is [e.2a.4a.1 serial management qualification](lab-setup.md#serial-management)
+(NOT_RUN, separate approval required). Then follow e.2a.4b diagnostics,
+e.2a.3c inputs, e.2a.4c application verification
 and e.2a.5 scratch disks and recovery.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
@@ -70,6 +72,27 @@ includes runner development and one clean run, excluding discrepancy fixes.
 See the [Debian packaging direction approved in principle](debian-packaging.md) for
 reuse of a clean VM clone and later package lifecycle acceptance. Package
 selection must precede final service-context sign-off.
+
+#### Management and transfer
+
+Run native cases locally on each Linux target. Keep transport selection,
+framing and orchestration on the controlling host, outside application
+and test logic. Use small host procedures without a common transport framework.
+
+- Kepler keeps no virtual NIC. Qualify local virtual serial management
+  with graphical recovery. Keep approved inputs on read-only ISO media.
+  Prefer bounded serial results and verified small-file exports. Larger
+  artifacts may justify a dedicated disposable virtual export disk after
+  separate qualification. Never pass through physical host storage.
+- Lagrange uses SSH for administration and deployment and SCP/SFTP for
+  artifacts. No serial management console is available. SSH loss leaves
+  process exit, host shutdown and rollback success unknown. Reconnect and
+  check actual state or use independent on-site recovery before retrying.
+  [Boot and SSH manageability without telemetry storage](#boot-without-the-ssd)
+  require physical target evidence.
+- A separate disposable network-enabled clone could later exercise SSH
+  deployment workflows under explicit authorization. No such clone is
+  planned for this increment. Never connect Kepler or an acceptance clone.
 
 #### Virtualization selection
 
@@ -129,7 +152,7 @@ Record macOS build, tool and backend versions and verify all of the following:
 - At every stage prohibit host disk passthrough, shared folders, clipboard,
   USB forwarding, production configuration and credentials. Use the guest
   console. Record package versions and input hashes, remove the virtual NIC,
-  verify no external routes or host integration and snapshot the clean,
+  verify no external routes or unauthorized host integration and snapshot the clean,
   disconnected baseline. Recheck after restore. Never reconnect an acceptance
   clone. Refresh dependencies through a new reviewed bootstrap snapshot.
 - Use ext4 root and separate scratch ext4 volumes. Keep mount propagation
@@ -284,7 +307,7 @@ same finalized request in memory without further sampling.
 
 ## Target commissioning
 
-Use a local operator, console recovery, verified SD backup and a stable power
+Use a local operator, non-serial recovery, verified SD backup and a stable power
 window. There is no UPS. Defer risky work during electrical instability or
 remote-only access. Preserve the SD boot and root partitions. No validation
 depends on the gateway, VPN, RTC delivery or collection cutover.
@@ -331,7 +354,7 @@ depends on the gateway, VPN, RTC delivery or collection cutover.
    UID/GID and 0700 mounted leaf independently. Test clean boots with SSD
    present, absent and restored, plus wrong-device controls. Require host
    recovery access, no fallback writes and renewed identity verification.
-   Restore known-good mount configuration via console on failure.
+   Restore known-good mount configuration via verified local recovery on failure.
 6. **H6 release (T, P).** Reconcile all T records, including F5 only on
    expendable media. Verify cleanup and repeat stable controls after any
    fault. Preserve private commissioning evidence and retire destructive
@@ -342,7 +365,7 @@ depends on the gateway, VPN, RTC delivery or collection cutover.
 
 H5 requires Lagrange to boot and remain remotely manageable without the SSD
 while both uci-monitor roles stay inhibited. Verify management independently
-from local console recovery, with present, late, absent and wrong devices.
+from local recovery, with present, late, absent and wrong devices.
 Record boot and management latency, mount job outcome, retry after restoration
 and absence of root writes. Test the protected underlying directory before
 mounting and after controlled absence. Never create a replacement archive.

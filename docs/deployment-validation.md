@@ -38,7 +38,11 @@ require separate authorization at each increment.
 
 - [x] [Lab preparation through e.2a.4a](lab-qualification.md) including
   disconnected base boot and post-correction checks.
-- [ ] [e.2a.4b DVD-only diagnostics](lab-setup.md#resume-at-e2a4b), then
+- [ ] [e.2a.4a.1 serial management](lab-setup.md#serial-management) —
+  NOT_RUN, next pending separate approval. Verify endpoint binding, login,
+  command results, recovery, export integrity, isolation and shutdown.
+- [ ] [e.2a.4b DVD-only diagnostics](lab-setup.md#resume-at-e2a4b) under
+  separate approval with conditional installation and offline venv checks, then
   e.2a.3c inputs, e.2a.4c guest regressions and e.2a.5 recovery.
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)

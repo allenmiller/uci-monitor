@@ -2,7 +2,9 @@
 
 **Interim checkpoint, 19 December 2026 UTC.** Kepler is stopped and UTM
 has quit. The disconnected base installation is complete with the exceptions
-below. Resume at [e.2a.4b](lab-setup.md#resume-at-e2a4b) only after approval.
+below. The base installation used the graphical console. The proposed
+[serial qualification](lab-setup.md#serial-management) is NOT_RUN and
+requires separate authorization before e.2a.4b.
 The [native storage cases](native-storage-acceptance.md) remain NOT_RUN.
 
 Source revision `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
@@ -49,7 +51,8 @@ agent. Both isolated binaries reported 2.5.24. A pre-install inventory
 initially written to the wrong record directory was checked and relocated
 without changing accepted entries. Use distinct destinations for every phase.
 
-Authentication stopped on a 39-character transcription. The operator
+The authorization instructions omitted a digit when transcribing Debian's
+correct published fingerprint. Authentication stopped at 39 digits. The operator
 confirmed the omitted hexadecimal digit and authorized the corrected
 candidate. The full fingerprint in the [guide](lab-setup.md#authenticated-inputs)
 matched Debian's verification page and role key material. GnuPG verified

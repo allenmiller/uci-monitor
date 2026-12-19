@@ -3,7 +3,8 @@
 Use the [qualification report](lab-qualification.md) for observed versions,
 exceptions and results. These instructions require separate authorization.
 For the existing stopped guest, skip reconstruction and
-[resume at e.2a.4b](#resume-at-e2a4b). Never overwrite the existing bundle.
+[resume with serial management qualification](#serial-management).
+Never overwrite the existing bundle.
 
 ## Host and records
 
@@ -113,7 +114,8 @@ gpg and gpgv (both 2.5.24). Check for lingering agents.
    select directory sharing None, leave USB 3 emulation for input and
    media, disable host USB sharing **and set its maximum to zero**.
    Keep UEFI and hypervisor enabled, local-time clock off, no custom
-   arguments, serial integration, passthrough or automatic startup.
+   arguments, passthrough or automatic startup. Reproduce the completed
+   base installation without a serial device.
 3. Recheck the saved plist and UTM's registered file and drive sources.
    Require the authenticated ISO on the read-only removable CD drive and
    one writable VirtIO disk in the private bundle. Verify QCOW2 virtual
@@ -151,10 +153,26 @@ Use the local console. Check `cat /etc/debian_version`, `uname -a`,
 `df -h /`, `df -i /` and `cat /proc/swaps`. Record `timedatectl`,
 `systemctl is-system-running` and `systemctl --failed`.
 
-Require only loopback from `ip -br link` and `ip -br addr`, empty main tables
-from `ip route` and `ip -6 route`, no QEMU or SPICE agents or SSH server
-in `dpkg -l | grep -Ei 'qemu|spice|openssh'` and an inactive or missing
-`systemctl is-active qemu-guest-agent` result. Repeat after reboot.
+Require only loopback from `ip -br link` and `ip -br addr`. Empty main tables
+from `ip route` and `ip -6 route` corroborate isolation but cannot establish
+it independently. Also verify the host configuration and live QEMU arguments.
+Repeat after reboot.
+
+For future checks supplement `dpkg -l | grep -Ei 'qemu|spice|openssh'`
+with explicit package and unit checks. Run user-service checks as the
+logged-in guest user.
+
+```sh
+dpkg-query -W qemu-guest-agent spice-vdagent spice-webdavd openssh-server
+systemctl is-active qemu-guest-agent.service spice-vdagentd.service spice-webdavd.service ssh.service ssh.socket
+systemctl --user is-active spice-vdagent.service
+pgrep -x 'qemu-ga|spice-vdagentd|spice-vdagent|spice-webdavd|sshd'
+```
+
+Require each prohibited package absent, no active service or socket and
+no matching process. Check each result individually. Missing tools,
+unavailable service managers and query failures need investigation.
+An installed SSH client alone is permitted.
 Preserve `dpkg -l | grep '^ii'` in a fresh guest file and record its count
 and SHA-256. Do not overwrite the original inventory.
 
@@ -165,9 +183,50 @@ observations separate from inferred conclusions. From the lab root, hash
 each completed record with `shasum -a 256` into a new manifest and verify
 with `shasum -a 256 -c`. Preserve preceding manifests unchanged.
 
+## Serial management
+
+**Phase 13.2.2e.2a.4a.1 — Serial management qualification.** Next proposed
+increment, NOT_RUN. Obtain separate authorization before any configuration
+or execution. The completed application launch trials and graphical guest
+installation did not exercise this path.
+
+1. Reverify the stopped lab, evidence, disk identity and host headroom.
+   Confirm supported UTM configuration for one virtual serial device
+   exposing a local macOS pseudo-TTY. Retain graphical console recovery.
+   No virtual NIC, TCP listener, guest agent or host shell bridge.
+2. Discover the endpoint from supported per-VM information on each launch.
+   Correlate the registered bundle, live launcher, serial configuration
+   and active PTY pair. Check access restrictions and require an unambiguous
+   association before sending input. Never guess by device name or recency.
+   Reject stale paths after disconnect, reboot or endpoint reuse.
+3. From the graphical console identify the corresponding Linux device and
+   verify an authenticated login prompt. Require normal account login
+   without autologin. Let the operator enter credentials with recording
+   and tracing off. Keep secrets out of code, arguments, logs and evidence.
+4. Prefer existing tools and Python standard-library serial I/O and polling.
+   Send fixed, approved guest commands programmatically. Use fresh per-command
+   markers on separate lines and capture the guest exit status immediately.
+   Test echo, prompts, multiline and empty output and a known nonzero exit.
+   Require exact start and end framing, byte limits and finite login, command
+   and idle deadlines. Reject truncated, duplicated or ambiguous frames.
+   Treat guest bytes strictly as data. Never evaluate them as host commands
+   or allow guest-selected paths. Escape control characters for display.
+5. Exercise timeout and disconnect recovery. Close the endpoint, check
+   command state independently via the console, rebind and authenticate
+   before resuming. Never replay an uncertain operation automatically.
+   Export a small approved file as bounded framed base64 to a fresh private
+   host file. Verify decoded byte count and SHA-256 against the guest
+   original before accepting it. Reject incomplete or mismatched transfers.
+6. Recheck isolation and prohibited integrations before and after the trial.
+   Demonstrate normal guest poweroff, stopped state, endpoint release and
+   helper cleanup independently of serial EOF. Preserve sanitized results
+   and review failures before proceeding. See [management boundaries](native-storage-acceptance.md#management-and-transfer).
+
 ## Resume at e.2a.4b
 
-**Pending separate authorization.** First reverify the checkpoint index,
+**After serial qualification, obtain separate approval to begin e.2a.4b.**
+That authorization covers installation without another review only if
+every gate below passes. First reverify the checkpoint index,
 prior manifests, ISO, stopped bundle, disk identity, headroom and isolation.
 Boot the existing system disk disconnected. Repeat console checks and compare
 the saved inventory hash and current installed versions before any change.
@@ -189,18 +248,32 @@ the saved inventory hash and current installed versions before any change.
    versions, origins, dependencies, projected disk cost and status.
    Cross-check every candidate against the authenticated DVD indexes
    (arm64 or applicable all). A simulation alone cannot prove fetchability.
-4. **Stop for transaction review before installation.** Require only
-   justified additions and necessary dependencies. Reject removals,
-   upgrades, downgrades, held changes, broken dependencies, unrelated
-   packages, external retrieval, trust overrides or reintroduced agents,
-   SSH server or desktop. Defer attr, strace, quota, system pip, application
-   packages and build tools. Report gaps without substituting packages.
-5. Only after approval, repeat the preview, require an unchanged plan,
-   install just that list from DVD with the same recommendation policy
-   and review the live prompt. No autoremove or blanket upgrades.
-   Verify tools, versions, package delta, service health, agent absence,
-   routes and isolation. Eject and rehash media, shut down and preserve
-   evidence. No scratch storage or native experiments in this step.
+4. **Stop for review on any failed or uncertain gate.** Require exactly
+   the approved missing diagnostic targets and necessary dependencies,
+   all version constraints satisfied and every payload present on the
+   authenticated DVD with matching size and hash. No external acquisition,
+   removals, upgrades, downgrades, held changes, unrelated or unnecessary
+   recommended packages, guest agents, SSH server, desktop or unexpected
+   network-facing services. Reject unexpected media registration, trust,
+   privilege, security or transaction changes. Require additional installed
+   storage at most 500 MiB, sufficient guest space, normal host pressure,
+   lab budget and reserve intact and no collector impact. Defer attr,
+   strace, quota, system pip, application packages and build tools.
+5. Repeat the simulation immediately before execution. Require an unchanged
+   plan and recheck all gates. Install only that list using the same DVD-only
+   sources and `--no-install-recommends`. Stop on live prompt differences.
+   No autoremove or blanket upgrades. Reconcile pre/post inventories and
+   actual storage delta. Require clean `dpkg --audit` and `apt-get check`,
+   working tools, healthy services and repeated agent and isolation checks.
+6. As an unprivileged user create a disposable venv in a unique new private
+   directory with `python3 -m venv`. Verify offline pip bootstrap from the
+   local Debian wheel seeds using the venv interpreter's `-m pip --version`.
+   Confirm pip belongs to that environment, `include-system-site-packages`
+   is false in `pyvenv.cfg` and system package directories are absent from
+   the default interpreter search path. No external Python packages.
+   Remove only the verified environment created for this check. Eject
+   and rehash media, shut down and preserve evidence. No scratch disks
+   or native experiments.
 
 ## Later inputs
 
@@ -213,7 +286,10 @@ the saved inventory hash and current installed versions before any change.
   Check reviewed SHA-256 pins, embedded metadata and provenance. Index
   hashes alone do not authenticate a publisher signature.
 - **e.2a.4c** would use reviewed read-only input media and a clean venv
-  with binary-only, no-index, hash-required installation. Verify imports,
+  with an isolated, offline, hash-locked installation using
+  `python -m pip --isolated --no-cache-dir --disable-pip-version-check install`
+  and `--no-index --find-links <local-wheelhouse> --only-binary=:all: --require-hashes -r <local-lock>`.
+  Require local inputs only, including all transitive pins. Verify imports,
   pip consistency and isolated regressions. Keep analysis separate on
   Solstice. No real capture transport or Debian cryptography substitution.
 - **e.2a.5** adds two independent disposable 4 GiB disks and the
