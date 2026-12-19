@@ -529,13 +529,26 @@ diagnostic copying or GUI configuration were required. Continue to
 [minimize operator effort](native-storage-acceptance.md#management-and-transfer)
 on Kepler and Lagrange.
 
-**Open management reliability issue.** The operator reports that the first
-labadmin login password attempt consistently fails and the second succeeds.
-This pattern has not been independently reproduced. A buffering or prompt
-synchronization defect is suspected but unconfirmed. Investigation is pending.
-The recorded local input rejection occurred before transmission and does
-not establish a guest rejection. The report does not invalidate the completed
-storage, lifecycle or recovery qualification.
+**Authentication observation — closed.** The operator initially reported
+that the first labadmin password attempt consistently failed and the second
+succeeded. After reviewing the displayed sequence, the operator clarified
+that the identical password prompts made two separate operations look like
+a retry. Guest login succeeded before sudo requested credentials for
+privilege elevation. Source inspection and recorded sessions support this
+explanation. No unexpected credential input was demonstrated.
+
+The earlier local input rejection before transmission, unexpected login
+challenge and authentication timeout remain separate observations. The
+controller’s limited ability to distinguish guest rejection from timeout
+remains a deferred diagnostic improvement. Investigate the unconfirmed
+prompt synchronization race only if operational evidence warrants it.
+The private investigation report is `records/kepler-auth-review-01/findings.md`
+(SHA-256 `28c440e931e466fb457db351bf29fa53a7907b4de709192cf277a528a83beb27`).
+
+The next authorized controller working copy must label guest login and
+sudo elevation password prompts distinctly, confirm successful guest login
+before requesting sudo credentials and explicitly confirm successful
+privilege elevation. Preserve the accepted controller implementations.
 
 The 118-entry e.2a.5 manifest covers the private implementation and evidence.
 The three successful qualification sessions yielded twelve independently
