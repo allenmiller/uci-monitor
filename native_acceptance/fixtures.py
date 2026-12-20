@@ -12,7 +12,8 @@ import subprocess
 import time
 
 from .boundary import Boundary, CASES as SUPERBLOCK_CASES
-from .contract import ROOT, Failed, checkpoint, require, check, digest, inspect_guest
+from .boundary import encode, process, receive, remaining, send
+from .contract import unique, ROOT, Failed, checkpoint, require, check, digest, inspect_guest
 from .matrix import select
 from .observe import READ_ONLY_CASES, mount, counters, mount_id
 
@@ -289,6 +290,126 @@ def verify_b2(p, record):
           "b2.tmpfs-limit")
 
 
+# Linux AArch64 syscall and errno numbers, independent of the audit host.
+FILTERS = {"A5.filtered": [439, 38], "G2.unavailable": [44, 13]}
+
+
+def filter_pause(sock, phase, end):
+    send(sock, {"ready": phase}, end)
+    require(receive(sock, end) == {"resume": phase}, "filter.resume")
+
+
+def filter_snapshot(pid, parent):
+    child = process(pid)
+    base = Path("/proc") / str(pid)
+    fields = unique([line.split(":", 1) for line in (base / "status").read_text().splitlines()])
+    names = ("Pid", "Tgid", "PPid", "Threads", "NoNewPrivs")
+    relationship = [int(fields[n]) for n in names]
+    require(relationship == [pid, pid, parent[0], 1, 1], "filter.relationship")
+    ns = {n: (base / "ns" / n).stat().st_ino for n in ("mnt", "user", "pid")}
+    state = [int(fields[n]) for n in ("Seccomp", "Seccomp_filters", "TracerPid")]
+    require(process(pid) == child and process(os.getpid()) == parent, "filter.replaced")
+    return dict(child=child, parent=parent, namespace=ns, state=state, relationship=relationship)
+
+
+def filter_identity(p, sample, filtered):
+    child, parent, ns = sample["child"], sample["parent"], sample["namespace"]
+    require(all(type(x) is int and x > 0 for x in child + parent + list(ns.values()))
+            and len(child) == len(parent) == 3 and child[0] != parent[0]
+            and child[2] == parent[2] == ns["mnt"] == p["namespace"]
+            and set(ns) == {"mnt", "user", "pid"} and ns["user"] == p["user_namespace"],
+            "filter.identity")
+    require(encode(sample["relationship"]) == encode([child[0], child[0], parent[0], 1, 1]),
+            "filter.relationship")
+    state = [2, 1, 0] if filtered else [0, 0, 0]
+    require(encode(sample["state"]) == encode(state), "filter.state")
+    return child, parent, ns
+
+
+def filter_binding(p, pin, case):
+    return dict(ticket=pin, parameters=digest(encode(p)), run=p["run"], role=p["role"],
+                case=case, runner=p["runner_sha"], target=FILTERS.get(case))
+
+
+def filter_exchange(sock, pid, p, witness, end):
+    try:
+        parent = process(os.getpid())
+        for phase in ("before", "after"):
+            # Provider execution keeps its original absolute deadline.
+            left = (end - time.monotonic_ns()) / 1e9
+            require(left > 0 and readable([sock], [], [], left)[0], "filter.timeout")
+            require(receive(sock, end) == {"ready": phase}, "filter.phase")
+            sample = witness[phase] = filter_snapshot(pid, parent)
+            identity = filter_identity(p, sample, phase == "after" and p["case"] in FILTERS)
+            if phase == "before":
+                initial = identity
+            else:
+                require(initial == identity, "filter.changed")
+            send(sock, {"resume": phase}, end)
+        sock.settimeout(remaining(end))
+        raw = sock.recv(65537)
+        require(0 < len(raw) <= 65536, "filter.result")
+    finally:
+        # EOF releases a waiting observer even if the snapshot was inaccessible.
+        sock.close()
+        while True:
+            done, status = os.waitpid(pid, os.WNOHANG)
+            if done == pid:
+                break
+            time.sleep(min(.001, remaining(end)))
+    return raw, status
+
+
+def verify_filters(p, pin, record):
+    """Replay parent evidence against the issued request and both provider traces."""
+    qualification = p["approval"] == "qualification-only"
+    require(type(pin) is str and len(pin) == 64 and all(c in "0123456789abcdef" for c in pin)
+            and record["qualification" if qualification else "request"] == pin
+            and p["case"] in FILTERS and record["stable"] == "coherent", "filter.ticket")
+    if qualification:
+        require(pin == digest(encode(p)), "filter.qualification")
+    else:
+        require(p["approval"] == "/".join(("P", p["run"], p["case"], p["role"]))
+                and all(record[k] == p[k] for k in ("case", "run", "role", "runner")), "filter.request")
+    for control, item in enumerate((record, record["control"])):
+        case = "C1.valid" if control else p["case"]
+        w, o = item["filter_observation"], item["observations"]
+        require(encode(w["binding"]) == encode(filter_binding(p, pin, case))
+                and encode(item["child_exit"]) == b"0" and item["expected"] == case, "filter.binding")
+        child, parent, ns = filter_identity(p, w["before"], False)
+        require((child, parent, ns) == filter_identity(p, w["after"], not control)
+                and encode([o["tid"], o["namespace"]]) == encode([child[0], ns]), "filter.provider")
+        if control:
+            require(parent == supervisor and ns == original_ns and child[0] != observer, "filter.control")
+        else:
+            supervisor, observer, original_ns = parent, child[0], ns
+        unavailable = case == "G2.unavailable"
+        if qualification:
+            expected = [child[0], parent[0], w["before"]["state"], w["after"]["state"],
+                        13 if unavailable else 0]
+            require(encode(o["sf"]) == encode(expected) and record["ancestry"][0][0] == parent[0],
+                    "filter.corroboration")
+        reasons = {r.split(":")[0] for r in o["checks"]}
+        require("storage_identity_valid" in reasons and "acquisition_cleanup_failed" not in reasons
+                and encode(o["sample_errors"]) == encode([13] if unavailable else [])
+                and type(o["capacity"]) is list and len(o["capacity"]) == int(not unavailable)
+                and ("capacity_valid" in reasons) == (not unavailable), "filter.capacity")
+        if not unavailable:
+            counters_seen, = o["capacity"]
+            require(len(counters_seen) == 7 and all(type(n) is int for n in counters_seen),
+                    "filter.counters")
+        if control:
+            require(o["state"] == "coherent", "filter.stable")
+        else:
+            required = ({"archive_group_mismatch", "evidence_unavailable"} if unavailable
+                        else {"native_facility_unsupported"})
+            require(required <= reasons and o["state"] == "incomplete" and o["retry"] == "operator"
+                    and o["readiness"] == ("blocked" if unavailable else "unknown"), "filter.assessment")
+        access = [[1, 0, 0], [2, -1, 13]] * 6 + [[1, 0, 0], [4, 0, 0], [2, 0, 0]]
+        require(encode(o["access"]) == encode([[1, -1, 38]] if case == "A5.filtered" else access),
+                "filter.access")
+
+
 class Fixture:
     def __init__(self):
         self.layers = []
@@ -339,6 +460,7 @@ class Fixture:
         validate(p)
         self.end = end
         require(time.monotonic() < end)
+        self.filter_ticket = p if p["case"] in FILTERS else None
         self.run_id = p["run"]
         self.descriptors = len(os.listdir("/proc/self/fd"))
         self.children = Path("/proc/thread-self/children").read_text()
@@ -347,6 +469,8 @@ class Fixture:
         self.layers = record["layers"] = []
         self.layout = Path("/proc/self/mountinfo").read_bytes()
         self.case = c = "C1.valid" if stable else p["case"]
+        if self.filter_ticket and not stable:
+            self.filter_pin = record["qualification" if p["approval"] == "qualification-only" else "request"]
         if c in SUPERBLOCK_CASES:
             self.boundary = Boundary(p, record, end)
         self.uid, self.gid = uid, gid = p["uid"], p["gid"]
@@ -518,6 +642,11 @@ class Fixture:
 
     def child(self, p, record, change):
         from .observe import observe
+        ticket = self.filter_ticket
+        if ticket:
+            end = int(self.end * 1e9)
+            binding = filter_binding(ticket, self.filter_pin, self.case)
+            witness = record["filter_observation"] = dict(binding=binding)
         with channel() as pair:
             parent, child = pair
             supervisor = os.getpid()
@@ -536,7 +665,11 @@ class Fixture:
                         child.send(b"change")
                         require(child.recv(8) == b"held", "fixtures.barrier-ack")
 
+                    if ticket:
+                        filter_pause(child, "before", end)
                     result = observe(p, self.path, barrier if change else None, self.end, self.reference, evidence)
+                    if ticket:
+                        filter_pause(child, "after", end)
                     if self.case == "B5.churn":
                         churn_quiet(child)
                     child.send(json.dumps(result).encode())
@@ -548,21 +681,24 @@ class Fixture:
                     finally:
                         os._exit(2 if isinstance(exc, Failed) else 3)
             child.close()
-            parent.settimeout(max(0.001, self.end - time.monotonic()))
-            raw = parent.recv(65537)
-            if raw == b"change":
-                require(change)
-                try:
-                    self.transition()
-                finally:
-                    if self.case == "F1.allocation" and hasattr(self, "allocation"):
-                        record["allocation"] = self.allocation
-                record["barrier"] = ["W0", "change", "held"]
-                parent.send(b"held")
+            if ticket:
+                raw, status = filter_exchange(parent, pid, p, witness, end)
+            else:
+                parent.settimeout(max(0.001, self.end - time.monotonic()))
                 raw = parent.recv(65537)
-            _, status = os.waitpid(pid, 0)
+                if raw == b"change":
+                    require(change)
+                    try:
+                        self.transition()
+                    finally:
+                        if self.case == "F1.allocation" and hasattr(self, "allocation"):
+                            record["allocation"] = self.allocation
+                    record["barrier"] = ["W0", "change", "held"]
+                    parent.send(b"held")
+                    raw = parent.recv(65537)
+                _, status = os.waitpid(pid, 0)
             if raw and raw != b"change":
-                record["observations"] = json.loads(raw)
+                record["observations"] = json.loads(raw, object_pairs_hook=unique if ticket else None)
             record["child_exit"] = os.waitstatus_to_exitcode(status)
             code = record.get("observations", {}).get("checkpoint", "observer.exit")
             check(os.waitstatus_to_exitcode(status) != 2, code)
@@ -642,12 +778,16 @@ class Fixture:
         stable = Fixture()
         details = record["control"] = {"observations": {}}
         stable.prepare(p, end, details, stable=True)
+        if self.filter_ticket:
+            stable.filter_pin = self.filter_pin
         stable.observe(dict(p, case="C1.valid"), end, details)
         stable.restore()
         validate(p)
         check(len(os.listdir("/proc/self/fd")) == self.descriptors, "fixtures.descriptors")
         check(Path("/proc/thread-self/children").read_text() == self.children, "fixtures.children")
         record["stable"] = details["observations"]["state"]
+        if self.filter_ticket:
+            verify_filters(p, self.filter_pin, record)
 
 
 @contextmanager

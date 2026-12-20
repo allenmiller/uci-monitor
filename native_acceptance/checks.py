@@ -1456,3 +1456,165 @@ class BoundaryTests(unittest.TestCase):
             with patch.object(b, "prepare") as prepare, self.assertRaises(c.Blocked):
                 b.dispatch(self.sock, request, dict(self.grant(request), kind=kind), 0, {})
             prepare.assert_not_called()
+
+
+class FilterWitness(unittest.TestCase):
+    """Synthetic provider traces and process identities. No filter installation."""
+
+    def example(self, case, role, qualification):
+        p = ticket(case)
+        p.update(role=role, approval="qualification-only" if qualification else f"P/sample/{case}/{role}")
+        pin = c.digest(fixtures.encode(p) if qualification else json.dumps(p).encode())
+        record = dict(case=case, run=p["run"], runner=p["runner"], role=role, stable="coherent",
+                      control={}, ancestry=[[21, [0, 0, 0]], [1, [0, 0, 0]]])
+        record["qualification" if qualification else "request"] = pin
+        for index, item in enumerate((record, record["control"])):
+            name = "C1.valid" if index else case
+            pid = 22 + index
+            ns = dict(mnt=6, user=1, pid=8)
+            pre = dict(child=[pid, 301, 6], parent=[21, 300, 6], namespace=ns,
+                       relationship=[pid, pid, 21, 1, 1], state=[0, 0, 0])
+            post = dict(pre, state=[0, 0, 0] if index else [2, 1, 0])
+            w = dict(before=pre, after=post, binding=fixtures.filter_binding(p, pin, name))
+            access = [[1, 0, 0], [2, -1, 13]] * 6 + [[1, 0, 0], [4, 0, 0], [2, 0, 0]]
+            o = dict(tid=pid, namespace=ns, access=access, state="coherent", sample_errors=[],
+                     checks=["storage_identity_valid", "capacity_valid"], capacity=[[4096, 80, 70, 60, 50, 40, 40]])
+            if not index:
+                o.update(state="incomplete", retry="operator")
+                if name == "A5.filtered":
+                    o.update(readiness="unknown", access=[[1, -1, 38]])
+                    o["checks"].append("native_facility_unsupported")
+                else:
+                    o.update(readiness="blocked", sample_errors=[13], capacity=[],
+                             checks=["storage_identity_valid", "archive_group_mismatch", "evidence_unavailable"])
+            if qualification:
+                o["sf"] = [pid, 21, pre["state"], post["state"], 13 if o["sample_errors"] else 0]
+            item.update(expected=name, filter_observation=w, child_exit=0, observations=o)
+        return p, pin, record
+
+    def test_replay(self):
+        for case in fixtures.FILTERS:
+            for role in ("collector", "compressor"):
+                for qualification in (False, True):
+                    p, pin, record = self.example(case, role, qualification)
+                    fixtures.verify_filters(p, pin, record)
+                    changes = {
+                        "before.state": [2, 1, 0], "after.child": [24, 301, 6],
+                        "after.child.1": 302, "after.parent.0": 25, "after.parent.1": 310,
+                        "after.relationship.2": 25, "after.relationship.3": 2,
+                        "after.namespace.pid": 9, "after.namespace.mnt": 7, "after.namespace.user": 3,
+                        "after.state.0": 0, "after.state.1": 2, "after.state.2": 5, "before.state.0": False,
+                        "binding.ticket": "a"*64, "binding.target": [44, 38], "binding.runner": "a"*64,
+                        "binding.role": "unknown", "binding.parameters": "b"*64,
+                    }
+                    for key, value in changes.items():
+                        with self.subTest(case=case, role=role, qualification=qualification, key=key):
+                            copy = json.loads(json.dumps(record))
+                            obj = copy["filter_observation"]
+                            *path, last = key.split(".")
+                            for field in path:
+                                obj = obj[field]
+                            obj[int(last) if last.isdigit() else last] = value
+                            with self.assertRaises(c.Blocked):
+                                fixtures.verify_filters(p, pin, copy)
+                    for failure in ("exit", "control", "errno", "tid", "absent", "provider", "assessment"):
+                        copy = json.loads(json.dumps(record))
+                        o = copy["observations"]
+                        if failure == "exit":
+                            copy["child_exit"] = 2
+                        elif failure == "control":
+                            copy["control"]["filter_observation"]["after"]["state"] = [2, 1, 0]
+                        elif failure == "errno":
+                            o["sample_errors"] = [22]
+                        elif failure == "tid":
+                            o["tid"] += 1
+                        elif failure == "absent":
+                            del copy["filter_observation"]["after"]
+                        elif failure == "provider":
+                            o["access"][-1][-1] = 22
+                        else:
+                            o["checks"] = []
+                        with self.assertRaises((c.Blocked, KeyError)):
+                            fixtures.verify_filters(p, pin, copy)
+
+    def test_status(self):
+        parent, child = [21, 300, 6], [22, 301, 6]
+        status = ("Pid: 22\nTgid: 22\nPPid: 21\nThreads: 1\nNoNewPrivs: 1\n"
+                  "Seccomp: 2\nSeccomp_filters: 1\nTracerPid: 0\n")
+        with patch.object(fixtures, "process") as proc, patch.object(Path, "read_text") as read, \
+                patch.object(Path, "stat", return_value=Mock(st_ino=6)):
+            proc.side_effect = [child, child, parent]
+            read.return_value = status
+            self.assertEqual(fixtures.filter_snapshot(22, parent)["state"], [2, 1, 0])
+            read.assert_called_once_with()
+            for bad in (status + "Pid: 22\n", status.replace("PPid: 21", "PPid: 20"),
+                        status.replace("Threads: 1", "Threads: 2"), status.split("TracerPid")[0], status):
+                proc.side_effect = [child, [22, 302, 6], parent]
+                read.return_value = bad
+                with self.assertRaises((c.Blocked, KeyError)):
+                    fixtures.filter_snapshot(22, parent)
+            proc.side_effect = [child]
+            read.side_effect = PermissionError
+            with self.assertRaises(PermissionError):
+                fixtures.filter_snapshot(22, parent)
+
+    def test_channel(self):
+        import time
+        import socket
+        import sys
+        from concurrent.futures import ThreadPoolExecutor
+        from .boundary import encode
+
+        @contextlib.contextmanager
+        def pair():
+            # Darwin lacks Unix seqpacket. Each synthetic turn has one outstanding message.
+            if sys.platform == "darwin":
+                left, right = socket.socketpair()
+                with left, right:
+                    yield left, right
+            else:
+                with fixtures.channel() as sockets:
+                    yield sockets
+
+        for case in fixtures.FILTERS:
+            for role in ("collector", "compressor"):
+                p, _, record = self.example(case, role, False)
+                for failure in ("", "early", "timeout", "order", "substitute"):
+                    end = time.monotonic_ns() + 1_000_000_000
+                    samples = record["filter_observation"]
+                    after = dict(samples["after"])
+                    if failure == "substitute":
+                        after["child"] = [22, 400, 6]
+
+                    def observer():
+                        with b:
+                            if failure == "order":
+                                b.send(encode({"ready": "after"}))
+                                return
+                            fixtures.filter_pause(b, "before", end)
+                            if failure != "early":
+                                fixtures.filter_pause(b, "after", end)
+                                b.send(b"{}")
+
+                    with self.subTest(case=case, role=role, failure=failure), ThreadPoolExecutor(1) as pool, \
+                            pair() as (a, b), patch.object(os, "waitpid", return_value=(22, 0)) as wait, \
+                            patch.object(fixtures, "process", return_value=[21, 300, 6]), \
+                            patch.object(fixtures, "filter_snapshot", side_effect=[samples["before"], after]):
+                        w = {}
+                        if failure != "timeout":
+                            future = pool.submit(observer)
+                        else:
+                            end = time.monotonic_ns() + 10_000_000
+                        if failure:
+                            with self.assertRaises((c.Blocked, TimeoutError)):
+                                fixtures.filter_exchange(a, 22, p, w, end)
+                        else:
+                            self.assertEqual(fixtures.filter_exchange(a, 22, p, w, end), (b"{}", 0))
+                            future.result()
+                            self.assertEqual(w, dict(before=samples["before"], after=after))
+                        wait.assert_called_once_with(22, os.WNOHANG)
+                        if failure == "substitute":
+                            with self.assertRaises(c.Blocked):
+                                future.result()
+                        elif failure in ("early", "order"):
+                            future.result()
