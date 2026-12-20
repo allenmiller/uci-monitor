@@ -672,8 +672,10 @@ laboratory results confer no production readiness or startup authority.
 ### Identity, access and capacity results
 
 Both roles passed every variant below on `e69d7c3`. All 22 records and
-this consolidated checkpoint are accepted. Phase e.2c remains in progress
-with 106 of 162 selectable guest records accepted and 56 NOT_RUN. No native execution failed or was incomplete.
+this consolidated checkpoint are accepted. That brought the guest total
+to 106 accepted records before the overnight suspension. The E2 session
+took 74.41 seconds including authentication and preflight. Verified records
+arrived 4.87–5.02 seconds apart.
 
 | Cases | Role records | Independent comparisons |
 |---|---:|---|
@@ -725,6 +727,64 @@ control, fixture restoration, ordinary teardown and independent export
 checks. These laboratory profiles do not qualify production service
 contexts or authorize startup.
 
+### Laboratory restoration and subsequent guest results
+
+Phase e.2c remains in progress. Of 162 selectable guest records, 118
+are accepted and 44 remain NOT_RUN. Both F4.cycles records and this
+12-record checkpoint are accepted. No native execution
+failed or was incomplete.
+
+Before boot, three scratch images differed in allocated space from the
+suspension inventory. The cause remains unknown. Independent inspection
+confirmed file identities, logical lengths, SHA-256 digests, QCOW2
+structure and independent backing across all nine images. Host free space
+exceeded the recovery budget. No image repair or compaction was needed.
+
+Only the disposable clone resumed. The persistent immutable environment
+and existing regression evidence verified. The operator attached the
+verified read-only ISO for application restoration and ejected it after
+unmount. The controller verified optical absence and delivered the
+seven-file runner at `e69d7c3` to a fresh volatile release. The original
+742 evidence objects were restored separately from live jobs in six
+bounded parts and verified in aggregate against the original exports.
+Each batch checked the complete history before issuing tickets.
+
+| Cases in both roles | Passes | Prior objects verified | Independent findings |
+|---|---:|---:|---|
+| G2.owner-low, G2.invalid | 4 | 742 | Wrong owner and mode coexisted with both capacity shortages. With expected volume B and observed A, the UUID mismatch blocked trust and dependent capacity findings. |
+| G3.writable, G3.absent | 4 | 770 | Writable mount and superblock agreed with the descriptor sample. Without a dedicated mount, the protected fallback blocked with automatic retry and no trusted UUID, retained capacity sample or read-only finding. |
+| F4.deep | 2 | 798 | Both walks agreed on 32 distinct directory identities, both readable conversions and the dedicated leaf. Peak additional descriptors reached 67. |
+| F4.cycles | 2 | 812 | Each role completed 1,000 observations with a peak of 17 additional descriptors. Both retained final counts matched baseline. |
+
+The G3 writable result established storage identity and valid capacity.
+Overall readiness remained unknown. These guest trials do not qualify
+actual service contexts or authorize startup.
+
+Offline verification rejected an F4.deep draft when a count substitution
+also changed the runtime digest. The rejected draft was preserved and
+the accepted digest restored before normalized verification and launch.
+The F4.cycles offline test initially referenced the preceding inventory.
+It passed with the current 812 pins before guest authentication.
+
+The runner checked descriptor and thread counts after every iteration
+and at completion. It retains the latest comparison, including a mismatch
+before rejection. Both roles started and ended at five descriptors and
+one thread under the runner's counting convention. Each retained 11
+peak-RSS samples at iterations 1, 101 through 901 in steps of 100, and
+1,000. The last three samples were equal within each role.
+
+| F4.cycles role | Native time | Maximum observation | Peak RSS (KiB) | Cgroup peak (bytes) |
+|---|---:|---:|---:|---:|
+| Collector | 5.359 s | 13.286 ms | 20,352 | 33,685,504 |
+| Compressor | 5.354 s | 11.367 ms | 20,360 | 33,402,880 |
+
+The grouped session took 43.74 seconds. Each unit peaked at three tasks
+with no memory-limit or OOM events. Tickets retained 45 seconds, one CPU,
+256 MiB memory, no swap, 16 tasks and a 1 MiB file ceiling. All 12 records
+passed dedicated stable controls, fixture restoration, ordinary teardown
+and independent export checks. The resulting inventory covers 826 objects.
+The cycle results cover only the measured interval.
+
 ### Private evidence index
 
 Paths are relative to the private laboratory root. The checkpoint manifests
@@ -767,6 +827,18 @@ cover session evidence and the sealed manifests identify the private workflows.
 | D4.ancestor and D4.fallback workflow | `tools/kepler-serial/pilot-06/sealed24.sha256` | `b049f5316c47a91e7173cfa7e08df43c508b29eac1e37b35ddc14595512dd1ae` |
 | E2 evidence | `tools/kepler-serial/pilot-06/checkpoint25.sum` | `7f538b92b4de8ac6f51e102f59fb1fd9d0d027cea08657d90ab53d22de48aa13` |
 | E2 workflow | `tools/kepler-serial/pilot-06/sealed25.sha256` | `cc40d8a225673ac7d0f221fb33079af98580854e7206759618dffdb4f8d70381` |
+| Suspension | `records/pilot-suspension-02/SHA256SUMS` | `020deca35e57300d30f78851e4e6573d3c896d34479b364548eb59f82ab0814a` |
+| Allocation reconciliation | `records/pilot-resume-02/reconciliation.sum` | `5f2e4ed91e19484322b56e8ccf73be8e30b4d11e623af104119d23be6ce7e2de` |
+| Restoration evidence | `tools/kepler-serial/pilot-06/checkpoint26.sum` | `bb73cbf1de24d252f1e0edc3fd6d888b8d28dde06c957b2a27542a95124fd3a8` |
+| Restoration workflow | `tools/kepler-serial/pilot-06/restore26b.sha256` | `7cc6d378caa93a50bd0cf7333505a6c892b1e151f5e4ebd47fe2e1f2638513a2` |
+| G2 evidence | `tools/kepler-serial/pilot-06/checkpoint27.sum` | `d37449f517859db983a119f0c18c20b5899cad04548aee2162d2c2e103a019cd` |
+| G2 workflow | `tools/kepler-serial/pilot-06/sealed27.sha256` | `5a0007cfd10c06093d8a38bcd373d3457daacaddff7a28b81206bef2f688520c` |
+| G3 evidence | `tools/kepler-serial/pilot-06/checkpoint28.sum` | `0c1646d14694ef940c919f2ba0dba06a78afcefbfc2edfc8de9c4981be7d7736` |
+| G3 workflow | `tools/kepler-serial/pilot-06/sealed28.sha256` | `617d6d00bcf92524b359fb2c09d18d7bbb350e1ddfb8e9a5d3f884ed0e0df556` |
+| F4.deep evidence | `tools/kepler-serial/pilot-06/checkpoint29.sum` | `1c64ee6af9e77c510d283c40550af30285bc1bef6279c0585a03fd2b8c876524` |
+| F4.deep workflow | `tools/kepler-serial/pilot-06/sealed29.sha256` | `7ccc7f863ba1bf6422fa3d5fba01b8de7317c22fb07c5face6e112a46bc1afe1` |
+| F4.cycles evidence | `tools/kepler-serial/pilot-06/checkpoint30.sum` | `cd107c2dda720c2e39e83ee12da3df4a9e80bd09fb01ad00b1d32645195ecf00` |
+| F4.cycles workflow | `tools/kepler-serial/pilot-06/sealed30.sha256` | `e05d30c68d9aa73ae3b91095a84f06ccec49ce0f61c0cca30a76f0042b9d0a1d` |
 
 ### Remaining work and batch sizing
 
@@ -776,15 +848,12 @@ D4.unexplained still needs an independently established condition.
 F5.withdrawal remains outside the selectable inventory and requires
 separate withdrawal and recovery authorization. All five gates remain closed.
 
-The E2 session took 74.41 seconds including authentication and preflight.
-Verified records arrived 4.87–5.02 seconds apart. For separate review,
-consider G2.owner-low and G2.invalid in both roles. Allow about one
-minute for four records. Recheck privileged fixture preparation, the
-independent ownership and capacity findings, expected versus actual UUID
-and withholding of untrusted capacity. Review G2.unavailable separately
-because it uses a syscall filter. Pressure and transition cases
-need separate planning. Lagrange target and actual service contexts remain
-NOT_RUN. Further batches require separate approval.
+For planning, the two F4 sessions took 33.30 and 43.74 seconds for two
+records each. Review F4.pressure separately for application versus tracing
+exhaustion and safe recovery. G2.unavailable requires syscall filtering.
+Read-only and transition experiments need separate preparation. Lagrange
+target and actual service contexts remain NOT_RUN. Further batches require
+separate approval.
 
 ## Batch safeguards
 

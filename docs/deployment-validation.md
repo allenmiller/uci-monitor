@@ -63,8 +63,12 @@ require separate authorization at each increment.
 - [x] Accepted 14 D1, D3 and D4.ancestor/D4.fallback records.
 - [x] Accepted the eight E2 passes and the
   [22-record checkpoint](native-runner.md#identity-access-and-capacity-results).
-  Phase e.2c remains in progress with 106 of 162 selectable guest records
-  accepted and 56 NOT_RUN. No native execution failed or was incomplete.
+- [x] Accepted laboratory restoration, eight G2/G3 records and two F4.deep records.
+- [x] Accepted both F4.cycles passes and the consolidated 12-record checkpoint.
+  See [restoration and G2/G3/F4 results](native-runner.md#laboratory-restoration-and-subsequent-guest-results).
+  Phase e.2c remains in progress. Of 162 selectable guest records, 118 are
+  accepted and 44 remain NOT_RUN.
+  No native execution failed or was incomplete.
 - [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.
   Production startup remains prohibited.

@@ -49,8 +49,10 @@ The consolidated C1–C4 results add 42 accepted records, including eight C4 pas
 B2–B5 added 18 accepted records. Six more passes in E1.accounting,
 E3.writable and F1.quiet are accepted. Phase e.2c remains in progress.
 The 14 D1, D3 and protected D4 records and eight E2 threshold passes
-are accepted. Of 162 selectable guest role records, 106 are accepted
-and 56 remain NOT_RUN.
+are accepted. The [restoration and G2/G3/F4 results](native-runner.md#laboratory-restoration-and-subsequent-guest-results)
+add 12 passes across both roles. Of 162 selectable guest role records,
+118 are accepted, including both F4.cycles records, and
+44 remain NOT_RUN. F4.pressure remains outside this batch.
 No native execution failed or was incomplete. See [Kepler guest results](native-runner.md#kepler-guest-results).
 Target repeats and actual service contexts remain pending. Subsequent
 batches require separate approval.
