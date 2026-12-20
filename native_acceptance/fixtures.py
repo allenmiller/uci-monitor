@@ -11,6 +11,7 @@ import stat
 import subprocess
 import time
 
+from .boundary import Boundary, CASES as SUPERBLOCK_CASES
 from .contract import ROOT, Failed, checkpoint, require, check, digest, inspect_guest
 from .matrix import select
 from .observe import READ_ONLY_CASES, mount, counters, mount_id
@@ -346,6 +347,8 @@ class Fixture:
         self.layers = record["layers"] = []
         self.layout = Path("/proc/self/mountinfo").read_bytes()
         self.case = c = "C1.valid" if stable else p["case"]
+        if c in SUPERBLOCK_CASES:
+            self.boundary = Boundary(p, record, end)
         self.uid, self.gid = uid, gid = p["uid"], p["gid"]
         self.base = ROOT / self.run_id
         self.parent = self.base / "parent"
@@ -446,8 +449,14 @@ class Fixture:
         record["reference"] = self.reference
 
     def superblock(self, flag):
-        tool(self.end, "mount", "-n", "-o", "remount," + flag + ",nodev,nosuid,noexec", A)
+        require(self.case in SUPERBLOCK_CASES and len(self.stack) == 1)
+        target, owned, _ = self.stack[0]
+        require(target == self.path and visible(target) == owned and os.path.samefile(A, target),
+                "boundary.layer")
+        self.boundary.record["superblock_state"] = "uncertain"
+        self.boundary.transition(flag)
         check(mount(A)[-1][-1] == flag)
+        self.boundary.record["superblock_state"] = flag
 
     def facts(self, source, dedicated):
         c = self.case

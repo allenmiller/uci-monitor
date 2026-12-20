@@ -12,7 +12,9 @@ inert. [The entry point](../native_acceptance/__main__.py) lists the
 [inventory](../native_acceptance/matrix.py) unless explicitly armed.
 [The contract](../native_acceptance/contract.py) validates tickets and handles
 results. [Fixtures](../native_acceptance/fixtures.py) implement the disposable
-guest administrator and barrier. [The observer](../native_acceptance/observe.py)
+guest administrator and barrier. [The boundary client](../native_acceptance/boundary.py)
+requires independent authorization for both superblock transitions.
+[The observer](../native_acceptance/observe.py)
 calls the real acquisition and assessment APIs. [Synthetic checks](../native_acceptance/checks.py)
 are outside both application suites. No service, management or transport dependency.
 
@@ -99,6 +101,70 @@ record. Treat signal death, stalled kernel I/O, missing final records,
 management loss, mismatched digests or incomplete cleanup as uncertain.
 Stop, retain and reconcile independently. Never replay. A hung kernel may
 require separately approved offline recovery.
+
+### Mandatory superblock transition checks
+
+Only E3.super-ro and G3.super-ro use the native boundary protocol. An
+older supervisor cannot run these variants. Keep the existing request and
+seven native objects. Re-pin the eight runner source files and use the
+reviewed supervisor, inventory adapter and separate journal exporter.
+No qualification message authorizes a native command.
+
+Before starting the privileged fixture, the single-threaded supervisor
+creates an exclusive root-owned 0700 directory at /run/uci-ro3-RUN with a
+0600 gate socket. Never reuse a directory. Use a fresh Unix SOCK_SEQPACKET
+connection per transition, no inherited socket, no ancillary descriptors
+and canonical JSON packets of at most 8192 bytes. Both processes check
+kernel peer credentials, direct parentage, PID/start identity, namespace
+and endpoint identity. The connection closes before the observer forks.
+A request binds the exact ticket digest, case, role, run, boot, both
+processes, source revisions and hashes, disks, owned layer, deadline,
+direction, ordinal and fresh challenge. Bind scratch source mounts and
+the validated snapshot pair through the supervisor journal digest.
+
+1. Require exclusive writable A and B, one owned writable A root bind,
+   no restricted child and no conflicting references. Independently check
+   the original source mounts, device and filesystem identities, security
+   options, marker and metadata. Enumerate all relevant task and namespace
+   views, pins, mounts, descriptors, raw devices, mappings, holders and
+   swap twice. Compare full fingerprints including equal-count changes.
+   Stop on missing, changing, ambiguous or inaccessible evidence.
+2. Publish both scans and the decision before granting one command.
+   Use the same monotonic clock. Reject at or beyond 100 ms from first
+   scan start or 5 ms from final scan completion, including journaling,
+   IPC and validation. Earlier deadlines prevail. Check immediately before
+   dispatch of the fixed mount utility. Retain the attempted dispatch
+   timestamp before invocation, including on timeout or failure. Expiry
+   before invocation leaves it absent. Only a successful return changes
+   the receipt from uncertain to returned. Preserve the primary error
+   if receipt delivery fails. The inert marker shares authentication,
+   response validation, socket checks, command preparation and the final
+   clock check. Its separate domain and response cannot authorize dispatch.
+   Neither syscall entry latency nor
+   atomic exclusivity is guaranteed. Require the controlled isolated guest
+   and exclusive administrative lifecycle throughout.
+3. After entry verify source ro/ro and bind rw/ro or ro/ro independently.
+   Preserve B unchanged. Require the existing W0, UUID, walk, assessment
+   and restricted observation checks. After reaping the child, require
+   verified entry, successful observation and a new restricted-state
+   inventory and grant before restoring A. Bind the observation digest
+   and compare it with the final private bytes. Verify rw/rw before
+   ordinary bind removal, then require original topology, independent
+   writable control and complete ordinary teardown.
+4. Keep exclusive sequenced, hash-linked supervisor evidence outside the
+   native output tree. Export even on failure, verify against the ticket
+   and receipts, and require complete independent reconciliation before
+   any subsequent ticket. Keep existing limits, including the 45-second
+   ticket, five-second command timeout and bounded evidence transfers.
+
+Missing evidence, peer loss, expiry, command errors or uncertain state
+stop progression. Never request another grant or retry a command. Failed
+cleanup can leave actual storage state uncertain even when the cleanup
+result is FAIL. A dead restoration peer can leave A restricted. Preserve
+partial evidence and require independent read-only reconciliation and
+separate authorization for exceptional recovery. No automatic remount,
+forced or lazy unmount, or reboot. This protocol requires separate ARM64
+release and mounted-state qualification before use.
 
 ## Coverage
 
@@ -367,7 +433,7 @@ the application observations, access logs and cleanup matched controls.
 At B5 extension publication, 74 of 162 selectable guest records were accepted, including
 60 on `7bba9e2` and 14 B2–B4 records on `bdf89ca`. The remaining 88,
 including both B5 variants, were NOT_RUN. The C4 checkpoint below is
-historical. Pin the seven published runner sources and verify the
+historical. Pin the complete runner source inventory and verify the
 complete bounded serial envelope before delivery. Use a fresh exclusive
 release alongside the previous releases, recheck the unchanged application
 and immutable runtime, and verify source hashes, permissions and isolated

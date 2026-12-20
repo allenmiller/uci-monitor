@@ -1236,3 +1236,223 @@ class Retention(unittest.TestCase):
             item = dict(record["allocation"], **{field: value})
             with self.subTest(field=field), self.assertRaises(c.Failed):
                 fixtures.verify_allocation(p, dict(record, allocation=item))
+
+
+class BoundaryTests(unittest.TestCase):
+    """No real sockets, mounts or native credentials."""
+    def setUp(self):
+        from . import boundary as b
+        self.b = b
+        self.sock = Mock()
+        self.sock.send.side_effect = len
+        self.now = 200_000_000
+        self.end = self.now + 1_000_000_000
+        self.clock = self.enterContext(patch.object(b.time, "monotonic_ns", return_value=self.now))
+
+    def test_canonical_packets(self):
+        b = self.b
+        self.assertEqual(b.decode(b.encode({"ok": True})), {"ok": True})
+        for raw in (b'', b'[]', b'{"a":1,"a":2}', b'{"a": 1}', b'{"a":NaN}', b'0'*8193):
+            with self.subTest(raw=raw[:20]), self.assertRaises((ValueError, c.Blocked)):
+                b.decode(raw)
+
+    def test_transport(self):
+        b = self.b
+        for extra, flags in (([], b.socket.MSG_TRUNC), ([], b.socket.MSG_CTRUNC), ([1], 0)):
+            self.sock.recvmsg.return_value = (b'{}', extra, flags, None)
+            with self.assertRaises(c.Blocked):
+                b.receive(self.sock, self.end)
+        self.sock.send.side_effect = None
+        self.sock.send.return_value = 1
+        with self.assertRaises(c.Blocked):
+            b.send(self.sock, {}, self.end)
+
+    def test_credentials_and_birth(self):
+        b = self.b
+        with patch.object(b.socket, 'SO_PEERCRED', 17, create=True), patch.object(b, 'process') as proc:
+            proc.return_value = [11, 22, 33]
+            for pid, uid, gid in ((11, 0, 1), (11, 1, 0), (12, 0, 0)):
+                self.sock.getsockopt.return_value = b.struct.pack("=iII", pid, uid, gid)
+                with self.assertRaises(c.Blocked):
+                    b.peer(self.sock, [11, 22, 33])
+            self.sock.getsockopt.return_value = b.struct.pack("=iII", 11, 0, 0)
+            b.peer(self.sock, [11, 22, 33])
+            for expected in ([11, 21, 33], [11, 22, 34]):
+                with self.assertRaises(c.Blocked):
+                    b.peer(self.sock, expected)
+
+    def test_endpoint(self):
+        b = self.b
+        path = b.endpoint("sample")
+        def item(mode, uid=0):
+            return Mock(st_dev=1, st_uid=uid, st_gid=0, st_ino=2, st_mode=mode)
+        with patch.object(Path, 'resolve', return_value=path.parent), patch.object(Path, 'lstat') as stat:
+            for mode, uid in ((0o140666, 0), (0o140600, 1), (0o100600, 0)):
+                stat.side_effect = [item(0o40755), item(0o40700), item(mode, uid)]
+                with self.assertRaises(c.Blocked):
+                    b.endpoint_id(path)
+            stat.side_effect = [item(0o40755), item(0o40700), item(0o140600)]
+            self.assertEqual(b.endpoint_id(path), [2, 2])
+        with self.assertRaises(c.Blocked):
+            b.endpoint("../sample")
+
+    def grant(self, request):
+        return dict(kind="grant", request=c.digest(self.b.encode(request)), first=self.now-2,
+                    last=self.now-1, expires=self.now+1, evidence="a"*64)
+
+    def test_grant_binding_and_deadlines(self):
+        b = self.b
+        req = dict(domain=b.DOMAIN, nonce="fresh", direction="ro")
+        grant = self.grant(req)
+        def validate(g, r=req, end=self.end):
+            return b.validate_grant(g, r, 0, end)
+        self.assertEqual(validate(grant), self.now+1)
+        for k, v in (("nonce", "old"), ("domain", "dry"), ("direction", "rw")):
+            with self.assertRaises(c.Blocked):
+                validate(grant, dict(req, **{k: v}))
+        for k, v in (("extra", 0), ("first", True), ("last", self.now+1),
+                     ("expires", self.now+b.GAP), ("first", self.now-b.AGE),
+                     ("kind", "marker"), ("evidence", "bad")):
+            with self.assertRaises(c.Blocked):
+                validate(dict(grant, **{k: v}))
+        with self.assertRaises(c.Blocked):
+            validate(grant, end=self.now)
+
+    def test_last_clock_read(self):
+        b = self.b
+        for expiry, end in ((self.now, self.end), (self.end, self.now)):
+            receipt = {}
+            with self.assertRaises(c.Blocked):
+                b.mark_attempt(receipt, expiry, end)
+            self.assertNotIn("dispatch", receipt)
+        actor = self.actor()
+        actor.transition("ro")
+        self.assertEqual(self.run.call_args.args[0], ["/usr/bin/mount", "-n", "-o",
+                                                     "remount,ro,nodev,nosuid,noexec", fixtures.A])
+
+    def actor(self):
+        b = self.b
+        p = ticket("E3.super-ro")
+        self.enterContext(patch.object(Path, "read_bytes", return_value=b"request"))
+        self.enterContext(patch.object(Path, "read_text", return_value=""))
+        self.enterContext(patch.object(b, "endpoint_id", return_value=[1, 2]))
+        self.enterContext(patch.object(b, "process", side_effect=lambda pid: [pid, 1, p["namespace"]]))
+        self.enterContext(patch.object(b, "peer"))
+        self.enterContext(patch.object(b, "select", return_value=([], [], [])))
+        connect = self.enterContext(patch.object(b.socket, "socket"))
+        connect.return_value.__enter__.return_value = self.sock
+        self.run = self.enterContext(patch.object(b.subprocess, "run"))
+        def reply(sock, end):
+            msg = b.decode(sock.send.call_args.args[0])
+            if msg["kind"] == "request":
+                grant = self.grant(msg)
+                grant.update(first=self.now, last=self.now+1, expires=self.now+3)
+                self.clock.return_value = self.now+2
+                return grant
+            self.now += 10
+            self.clock.return_value = self.now
+            return dict(kind="verified", result=c.digest(b.encode(msg)))
+        self.receive = self.enterContext(patch.object(b, "receive", side_effect=reply))
+        return b.Boundary(p, dict(request=c.digest(b"request"), layers=[]), self.end/1e9)
+
+    def test_two_single_use_round_trips(self):
+        actor = self.actor()
+        actor.transition("ro")
+        actor.record.update(phase="cleanup", execution="PASS", child_exit=0, observations={})
+        actor.transition("rw")
+        with self.assertRaises(c.Blocked):
+            actor.transition("rw")
+        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(len(actor.record["boundaries"]), 2)
+
+    def test_observer_failure(self):
+        actor = self.actor()
+        actor.transition("ro")
+        actor.record.update(phase="cleanup", execution="PASS", child_exit=3)
+        with self.assertRaises(c.Blocked):
+            actor.transition("rw")
+        self.run.assert_called_once()
+
+    def test_no_replacement_grant(self):
+        actor = self.actor()
+        self.receive.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            actor.transition("ro")
+        with self.assertRaises(c.Blocked):
+            actor.transition("ro")
+        self.run.assert_not_called()
+
+    def test_failed_restore_consumed(self):
+        actor = self.actor()
+        actor.transition("ro")
+        actor.record.update(phase="cleanup", execution="PASS", child_exit=0, observations={})
+        self.run.side_effect = self.b.subprocess.CalledProcessError(32, "mount")
+        with self.assertRaises(self.b.subprocess.CalledProcessError):
+            actor.transition("rw")
+        with self.assertRaises(c.Blocked):
+            actor.transition("rw")
+        self.assertEqual(actor.record["boundaries"][-1]["returncode"], 32)
+
+    def test_absent_gate(self):
+        with patch.object(Path, 'read_bytes', return_value=b'x'), patch.object(
+                self.b, 'endpoint_id', side_effect=FileNotFoundError), self.assertRaises(FileNotFoundError):
+            self.b.Boundary(ticket("G3.super-ro"), dict(request=c.digest(b'x')), 1)
+
+    def test_unrelated_cases(self):
+        self.assertEqual(set(self.b.CASES), {k for k in matrix.CASES if k.endswith(".super-ro")})
+
+    def test_command_error_timestamp_before_call(self):
+        actor = self.actor()
+        def fail(*args, **kwargs):
+            self.assertEqual(actor.record["boundaries"][0]["dispatch"], self.now+2)
+            raise self.b.subprocess.CalledProcessError(32, "mount")
+        self.run.side_effect = fail
+        with self.assertRaises(self.b.subprocess.CalledProcessError):
+            actor.transition("ro")
+        result = self.b.decode(self.sock.send.call_args.args[0])
+        self.assertEqual((result["status"], result["returncode"]), ("uncertain", 32))
+        self.assertLessEqual(result["dispatch"], result["finished"])
+
+    def test_command_timeout(self):
+        actor = self.actor()
+        self.run.side_effect = self.b.subprocess.TimeoutExpired("mount", 5)
+        with self.assertRaises(self.b.subprocess.TimeoutExpired):
+            actor.transition("ro")
+        result = actor.record["boundaries"][0]
+        self.assertEqual(result["error"], "TimeoutExpired")
+        self.assertIn("dispatch", result)
+        self.assertNotIn("returncode", result)
+
+    def test_expired_preparation(self):
+        actor = self.actor()
+        self.clock.side_effect = [self.now, self.now, self.now, self.now+2, self.now+2,
+                                  self.now+3, self.now+4, self.now+5]
+        with self.assertRaises(c.Blocked) as error:
+            actor.transition("ro")
+        self.assertEqual(error.exception.checkpoint, "boundary.expired")
+        self.assertNotIn("dispatch", actor.record["boundaries"][0])
+        self.run.assert_not_called()
+
+    def test_primary_failure_survives_transmission_failure(self):
+        actor = self.actor()
+        primary = self.b.subprocess.CalledProcessError(32, "mount")
+        self.run.side_effect = primary
+        def send(raw):
+            if self.b.decode(raw)["kind"] == "result":
+                raise BrokenPipeError
+            return len(raw)
+        self.sock.send.side_effect = send
+        with self.assertRaises(type(primary)) as error:
+            actor.transition("ro")
+        self.assertIs(error.exception, primary)
+        result = actor.record["boundaries"][0]
+        self.assertEqual((result["secondary"], result["returncode"]), ("BrokenPipeError", 32))
+        self.assertIn("dispatch", result)
+
+    def test_domain_rejected_before_preparation(self):
+        b = self.b
+        for domain, kind in (("dry", "grant"), (b.DOMAIN, "inert"), ("dry", "inert")):
+            request = dict(domain=domain, deadline=self.end)
+            with patch.object(b, "prepare") as prepare, self.assertRaises(c.Blocked):
+                b.dispatch(self.sock, request, dict(self.grant(request), kind=kind), 0, {})
+            prepare.assert_not_called()
