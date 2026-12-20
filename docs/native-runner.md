@@ -1,9 +1,9 @@
 # Native storage acceptance runner
 
-**13.2.2e.2b complete and published. Every native case is NOT_RUN.**
+**13.2.2e.2b complete and published. See [guest results](#kepler-guest-results) for e.2c.**
 [e.1](native-storage-acceptance.md) remains authoritative. Lab preparation
 is complete with the [local firmware limitation](lab-qualification.md#local-cold-recovery).
-No e.2c invocation, deployment, production authority or device action is approved.
+No further e.2c invocation, deployment, production authority or device action is approved.
 
 ## Files and inspection
 
@@ -310,15 +310,150 @@ All 73 separate synthetic runner tests passed. Coverage includes selection, pins
 budget rejection, barriers, deadlines, interruptions, evidence integrity,
 redaction, cleanup and scripted application integration. The prior ARM64
 1,158 result and controller results (70 original, 88 phase-specific with
-70 inherited) remain separate. No native mechanism has been executed.
+70 inherited) remain separate. At e.2b publication all native cases were NOT_RUN.
 
-## Proposed e.2c pilot and batches
+## Kepler guest results
 
-After separate e.2c authorization, start with A1.platform,
-C1.valid and G1.untrusted for both roles on a disposable clone. Review
-all six records, the stable repeats, supervisor cleanup, export verification,
-session duration, peak resources and actual operator effort before scaling.
-This pilot excludes fault injection and device withdrawal.
+Phase 13.2.2e.2c covers mechanism checks in environment V on a disconnected,
+disposable ARM64 Debian clone. The published runner at `7bba9e2` used
+application inputs from `99f0323`. The later Lagrange documentation
+checkpoint at `a797894` left those implementation bytes unchanged. The
+1,158 passing guest regression tests establish a separate prerequisite.
+Lagrange and actual systemd service contexts were outside scope.
+
+### Accepted initial pilot
+
+| Variant | Collector | Compressor | Scope |
+|---|---|---|---|
+| A1.platform | PASS | PASS | Platform and environment checks |
+| G1.untrusted | PASS | PASS | Trusted access withheld and no overall READY without authority |
+| C1.valid | PASS | PASS | Valid dedicated fixture |
+
+All six records had coherent stable repeats, successful runner cleanup
+and verified supervisor teardown. One successful authenticated session
+took 45.83 seconds including reconciliation. The six supervisors occupied
+1.76 seconds in total. The session exported 112,296 bytes. Peak case
+memory was 26.90 MiB with at most three tasks. The operator entered login
+and elevation credentials once each during this successful session.
+Earlier troubleshooting and recovery required additional operator time.
+
+### Preparation and recovery history
+
+The following stops occurred before a native ticket was issued. They do
+not count as failed cases or as successful acceptance observations.
+
+- The replacement offline image preserved Rock Ridge names and the
+  verified payload. A virtual optical capacity of 12,492 sectors remains
+  unexplained. Capacity alone does not establish media state. The private
+  workflow requires corroborated absence on the host, an open virtual
+  tray, read-only device, no optical mounts and unchanged isolation.
+  This exception applies only to the qualified virtual optical drive.
+- The supervisor corrected read-only signature inspection to use
+  `wipefs --output TYPE` with no-action mode. Serial recovery established
+  a clean login independently. Status commands suppress paging and color,
+  delimit fields explicitly and retain strict control-byte rejection.
+- The dependency copy exceeded the native 1 MiB file-size limit and failed
+  with `EFBIG`, leaving an incomplete temporary environment. A separate
+  preparation step now derives limits from
+  the approved inventory (13,871,088 bytes per file, 22,217,339 bytes
+  total). A digest handoff error stopped the first corrected preparation.
+  After correction, 167 files, ownership, modes, hashes and import origins
+  verified. Each case rechecks the immutable runtime. Native execution
+  retains the 1 MiB file ceiling, one CPU, 256 MiB memory, no swap and
+  16 tasks.
+- The first scratch mount included `relatime`. The private supervisor
+  requires `rw,nosuid,nodev,noexec` in any order, permits only optional
+  `relatime` and rejects duplicate options. It checks superblock options
+  separately and verifies the visible mount, namespace and backing device.
+- The interrupted mount namespace was gone. Marker checks passed.
+  Removing three empty child directories changed parent metadata. The
+  old compound check stopped cleanup. On independent reinspection only
+  the original timestamp proximity test was false. Both parents matched
+  the preserved identities, modes, owners and mount associations, with
+  no extended attributes or children. Metadata times agreed with the
+  child removals. Both parents were removed nonrecursively after recheck.
+  The original assertion did not identify its failing condition.
+
+Raw observations, identifiers, program hashes, prior failures, manifests
+and record digests stay in private laboratory storage. No production
+mount policy, application, published runner or startup interlock changed.
+
+### Accepted A2 and B1 batch
+
+All 12 role records passed on the same recovered clone. Every record
+had a distinct ticket, independently corroborated observations, a coherent
+stable control, successful cleanup and supervisor teardown. Each export
+was checked before advancing. The host rechecked the seven evidence
+objects per record, the ticket and program digests and the result links.
+The session also reverified all 42 pilot objects against the retained
+guest copies. No regression, media build, reboot or clone creation was
+repeated.
+
+A2 compared pinned object types and identities, including readable
+conversion for the directory and no conversion for the link or FIFO.
+B1 covered dedicated and root-backed layouts and a path containing a
+space. The root-backed fixture was confined to the disposable guest.
+
+| Variant | Role | Result | Runner ms | Supervisor ms | Peak MiB | Export bytes |
+|---|---|---|---:|---:|---:|---:|
+| A2.directory | Collector | PASS | 25.109 | 309 | 26.91 | 19,818 |
+| A2.directory | Compressor | PASS | 25.859 | 288 | 26.61 | 19,837 |
+| A2.link | Collector | PASS | 22.722 | 300 | 27.00 | 18,708 |
+| A2.link | Compressor | PASS | 25.894 | 318 | 26.98 | 18,732 |
+| A2.fifo | Collector | PASS | 22.511 | 314 | 26.89 | 18,711 |
+| A2.fifo | Compressor | PASS | 22.741 | 300 | 27.03 | 18,735 |
+| B1.dedicated | Collector | PASS | 25.239 | 295 | 26.86 | 19,815 |
+| B1.dedicated | Compressor | PASS | 25.127 | 290 | 26.65 | 19,841 |
+| B1.root | Collector | PASS | 23.637 | 291 | 27.00 | 19,328 |
+| B1.root | Compressor | PASS | 23.612 | 307 | 27.02 | 19,351 |
+| B1.escaped | Collector | PASS | 25.137 | 287 | 27.13 | 19,797 |
+| B1.escaped | Compressor | PASS | 25.530 | 297 | 26.75 | 19,813 |
+
+Runner elapsed totals 293.118 ms within 3.596 seconds of supervisor
+commands. Every case peaked at three tasks with zero cgroup memory events.
+The maximum guest case peak was 27.13 MiB.
+The host sampled a launcher peak of 434.9 MiB RSS and 100.7% CPU.
+Memory pressure remained normal. The session took 77.68 seconds from
+binding to closure. It uploaded 134,989 bytes in 4.56 seconds and
+downloaded 233,132 bytes in 1.76 seconds, including 646 preflight bytes.
+The two local prompts took about seven seconds through elevation,
+including controller overhead. No manual commands or GUI steps were needed.
+The clone remained running with the serial session logged out. The
+original Kepler stayed stopped.
+
+### Private evidence index
+
+Paths are relative to the private laboratory root. The checkpoint manifests
+cover session evidence and the sealed manifests identify the private workflows.
+
+| Record | Manifest | SHA-256 |
+|---|---|---|
+| Pilot evidence | `tools/kepler-serial/pilot-06/checkpoint09.sum` | `542a3aec5323f7c907c8d8b27bfd3bef03270b787dab901548e8a7d90ceb896b` |
+| Pilot workflow | `tools/kepler-serial/pilot-06/sealed09.sha256` | `52ab840c80924cf428ff49bfc64b5af4f07c9429f51d4d528bfb559b31ecca55` |
+| A2/B1 evidence | `tools/kepler-serial/pilot-06/checkpoint10.sum` | `874def2d3049f355ed3ef598d266d61ac66459953ab684ba39f4fd51df05c0f3` |
+| A2/B1 workflow | `tools/kepler-serial/pilot-06/sealed10.sha256` | `d74b63265a5001358e07493e8ff71228b831224f95e70e2d9c9f6b9523217d10` |
+
+### Remaining work and batch sizing
+
+Phase e.2c remains in progress. The six pilot and 12 A2/B1 records are
+accepted. Of 162 selectable V role records, 18 passed and 144 remain
+NOT_RUN. No native execution failed or was incomplete. Subsequent batches
+require separate authorization. D4.unexplained still needs
+an independently established condition. F5.withdrawal remains outside
+the selectable inventory. Neither is authorized. Target and service
+records remain NOT_RUN. The guest gate stays open. No device withdrawal, transition experiment
+or deliberate fault injection was performed in either session.
+
+Verified records arrived 4.96–5.05 seconds apart. Allow about 18 seconds
+of session overhead plus five seconds per comparable record. Plan **12–16
+records** (six to eight paired variants) for a separately approved ordinary
+batch, about 78–98 seconds and roughly 0.22–0.30 MiB of exports at the
+observed sizes. This estimate excludes review and recovery. Group only
+compatible cases. Size pressure, transition and other higher-risk work
+separately after reviewing its prerequisites. No further ticket is
+authorized here.
+
+## Batch safeguards
 
 Plan a reviewed list of individually authorized tickets. Group compatible
 U controls and P fixtures separately by namespace, profile and risk.
@@ -337,15 +472,7 @@ the package transaction deadline for F4. If a long case cannot fit a
 qualified profile, leave it blocked pending a reviewed solution. Size batches
 from pilot measurements and leave headroom. Do not extend controller limits.
 
-Planning ranges for 81 selectable V variants and 162 role records before
-repeats, excluding D4.unexplained and F5.withdrawal, are provisional.
-
-| Effort | Estimate | Included work |
-|---|---|---|
-| Codex active | 6–10 hours | Offline preparation, execution management, evidence verification and reporting |
-| Unattended guest | 3–6 hours | Separate regression, automated cases, repeats, teardown and transfers |
-| Human operator | 30–60 minutes | Pilot review, significant approvals, grouped login and sudo prompts, unavoidable GUI work |
-
-These are effort categories with possible overlap. Reforecast from pilot
-session counts and timing. Exclude discrepancy resolution, additional
-qualification and hardware or service work. All native cases remain NOT_RUN.
+The inventory covers 81 selectable V variants across two roles.
+Use the [measured batch sizes](#remaining-work-and-batch-sizing) for
+ordinary follow-up planning. The original whole-phase estimates included
+preparation and regression and do not predict remaining execution time.

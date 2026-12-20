@@ -3,7 +3,7 @@
 **December 19, 2026 Pacific time (December 20 UTC).** Nondestructive
 preparation is complete. At the last observation Lagrange was running
 headless over SSH with the SSD attached and unmounted. The system SD card
-remained the only mounted physical storage. All [native acceptance
+remained the only mounted physical storage. All Lagrange [native acceptance
 cases](native-storage-acceptance.md) remain NOT_RUN. No commissioning,
 production startup or cutover is authorized by this record.
 

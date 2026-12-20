@@ -33,7 +33,7 @@ out of tracked reports. A failed prerequisite stops progression.
 Use the approved [native storage matrix](native-storage-acceptance.md)
 for the unchecked storage items below and SSD commissioning in 13.3.
 Record isolated Linux, target and both service results separately.
-All native cases remain NOT_RUN. The [internal e.2 gates](native-storage-acceptance.md#internal-e2-gates)
+The [internal e.2 gates](native-storage-acceptance.md#internal-e2-gates)
 require separate authorization at each increment.
 
 - [x] [Lab preparation through e.2a.4a](lab-qualification.md) including
@@ -52,9 +52,9 @@ require separate authorization at each increment.
   [firmware limitation](lab-qualification.md#local-cold-recovery). This
   completes e.2a laboratory preparation.
 - [x] [e.2b runner and fixtures](native-runner.md) complete and published with 73 passing synthetic runner tests.
-- [ ] Independently reconcile the serial session before resuming the paused,
-  authorized six-record e.2c pilot. Review rollback before separately
-  authorizing later batches. All native cases remain NOT_RUN.
+- [x] Six e.2c pilot records accepted. See [Kepler guest results](native-runner.md#kepler-guest-results).
+- [x] All 12 A2 and B1 records accepted. Cumulative guest results are 18 of 162 passed.
+- [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.
   Production startup remains prohibited.
 

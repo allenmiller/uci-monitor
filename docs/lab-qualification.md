@@ -1,9 +1,9 @@
 # ARM64 laboratory qualification through e.2a.5
 
-**19 December 2026 UTC — e.2a complete.** Kepler and UTM are stopped.
+**19 December 2026 UTC — e.2a complete.** Kepler and UTM were stopped at that checkpoint.
 [Local three-disk recovery](#local-cold-recovery) passed on the tested
 UTM installation with the firmware limitation below. The
-[e.2b implementation](native-runner.md) is complete and published. All native storage cases remain NOT_RUN.
+[e.2b implementation](native-runner.md) is complete and published. See [Kepler guest results](native-runner.md#kepler-guest-results) for subsequent e.2c work.
 
 The base installation checkpoint at `013fd7b87e6a9cc12a1fe8d747963a34e689c71a` had a clean
 index and tracked tree. Six untracked review patches were retained. The
@@ -301,7 +301,7 @@ shutdown output and earlier unexported records remain outside host manifest
 coverage. The DVD was unmounted before detachment and both media hashes
 matched afterward. Checks found only loopback, no routes, prohibited agents
 or shares. Normal shutdown, PTY disappearance, launcher exit, UTM termination
-and helper cleanup were verified. Native cases remain NOT_RUN and production
+and helper cleanup were verified. Native cases were NOT_RUN at that checkpoint and production
 deployment remains unauthorized. Actual service contexts remain unverified.
 Lagrange retains [SSH-only management](native-storage-acceptance.md#management-and-transfer).
 
@@ -370,7 +370,7 @@ All 1,158 tests passed with zero failures, errors or skips. Exit status
 was 0. Suite time was 2.546 seconds and process time was 2.676 seconds.
 The separate 100 analysis tests were outside scope and were not rerun on
 Kepler. The existing 1,258-test application and 70-test Stage D controller
-baselines remain separate. Native storage acceptance remains NOT_RUN.
+baselines remain separate. Native storage acceptance was NOT_RUN at that checkpoint.
 Actual service-context qualification is pending. Phase 13.2.7 retains
 the Debian-managed packaging decision. Production startup remains prohibited.
 

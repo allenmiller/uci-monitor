@@ -1,6 +1,6 @@
 # Native storage acceptance
 
-**13.2.2e.1 design approved and complete. All native cases are NOT_RUN.**
+**13.2.2e.1 design approved and complete. Guest execution is in progress.**
 This plan grants no execution, installation, hardware or service approval.
 The [deployment specification](deployment.md#native-storage-acquisition-plan)
 defines the contracts. This matrix supplies the evidence required by the
@@ -22,7 +22,7 @@ a reviewed record and separate authorization for the next execution.
 | Gate | Entry and completion decision | Hands-on | Unattended |
 | --- | --- | ---: | ---: |
 | e.1 design | Complete. Matrix, environments, evidence handling and safety limits approved for planning | 1–2 | 0 |
-| e.2 isolated Linux | Lab preparation complete with local firmware limitation. Runner published. Review rollback before separate execution approval. Require applicable guest cases, clean teardown and explicit disposition of guest limitations | 7–11 | 2–4 |
+| e.2 isolated Linux | Lab preparation complete with local firmware limitation. Runner published. Guest execution in progress. Review rollback before each additional batch. Require applicable guest cases, clean teardown and explicit disposition of guest limitations | 7–11 | 2–4 |
 | e.3 Lagrange | Review e.2 results and target inventory delta. Separately approve destructive steps. Require commissioning record, target repeats, persistent mount and protected absence across boots | 3–5 | 4–12 |
 | e.4 actual services | After e.3 and reviewed launcher, units and independent assurance design, require separate passing records for both final service contexts and verified rollback | 3–5 | 1–2 |
 
@@ -43,11 +43,11 @@ Phase 13.2.2e.2a laboratory preparation is complete. See the
 [e.2a.5](lab-qualification.md#scratch-storage-and-recovery) passed on the
 tested installation with the [firmware limitation](lab-qualification.md#local-cold-recovery).
 The 1,158 primary tests on Kepler cover application regression only.
-All native cases remain NOT_RUN. Target repeats and actual service
-contexts remain pending. The [e.2b implementation](native-runner.md) is complete and published.
-The authorized six-record Kepler e.2c pilot is paused pending independent
-serial-session reconciliation. No native case has run. Subsequent batches
-require separate approval.
+The [e.2b implementation](native-runner.md) is complete and published.
+The six-record e.2c pilot and 12-record A2/B1 batch are accepted.
+Of 162 selectable guest role records, 18 passed and 144 remain NOT_RUN. See [Kepler guest results](native-runner.md#kepler-guest-results).
+Target repeats and actual service contexts remain pending. Subsequent
+batches require separate approval.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
 
