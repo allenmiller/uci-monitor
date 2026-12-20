@@ -42,10 +42,11 @@ B2 through B5 added 18 accepted records. Six E1.accounting, E3.writable
 and F1.quiet passes are accepted. D1, D3 and the protected D4 cases added
 14 accepted records. All eight E2 passes are accepted. Guest execution remains
 in progress. Following restoration, both roles passed G2.owner-low, G2.invalid,
-G3.writable, G3.absent, F4.deep and F4.cycles. Of 162 selectable role records,
-118 are accepted and 44 remain NOT_RUN. The two
-F4.cycles passes and consolidated [restoration and G2/G3/F4 results](native-runner.md#laboratory-restoration-and-subsequent-guest-results)
-are accepted.
+G3.writable, G3.absent, F4.deep and F4.cycles. The next
+12 passes cover F4.pressure, A4.uuid, D4.readonly, E3.bind-ro, G3.bind-ro
+and G3.wrong in both roles. Both roles also passed E3.super-ro and G3.super-ro.
+The [RO-3 and cumulative results](native-runner.md#ro-3-and-cumulative-results) bring the total to
+134 PASS and 28 NOT_RUN across 162 selectable guest records.
 No native execution failed or was incomplete.
 Lagrange target and actual service-context acceptance remain pending.
 See [Kepler guest results](native-runner.md#kepler-guest-results).
@@ -981,7 +982,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.2a.4c | [Offline application verification](lab-qualification.md#offline-application-verification) | PASS, 1,158 primary tests on Kepler |
 | 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
 | 13.2.2e.2b | [Native acceptance runner and fixtures](native-runner.md) | Complete and published. 73 synthetic runner tests passed |
-| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 118 of 162 selectable V records accepted, 44 NOT_RUN. Later batches require separate approval |
+| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 134 of 162 selectable V records passed, 28 NOT_RUN. Later batches require separate approval |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |

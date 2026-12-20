@@ -795,8 +795,8 @@ contexts or authorize startup.
 
 ### Laboratory restoration and subsequent guest results
 
-Phase e.2c remains in progress. Of 162 selectable guest records, 118
-are accepted and 44 remain NOT_RUN. Both F4.cycles records and this
+At this checkpoint, 118 of 162 selectable guest records had passed
+and 44 remained NOT_RUN. Both F4.cycles records and this
 12-record checkpoint are accepted. No native execution
 failed or was incomplete.
 
@@ -850,6 +850,50 @@ with no memory-limit or OOM events. Tickets retained 45 seconds, one CPU,
 passed dedicated stable controls, fixture restoration, ordinary teardown
 and independent export checks. The resulting inventory covers 826 objects.
 The cycle results cover only the measured interval.
+
+### RO-3 and cumulative results
+
+The two roles passed F4.pressure and A4.uuid, then D4.readonly,
+E3.bind-ro, G3.bind-ro and G3.wrong. This brought the previous 118 passes
+to 130. The four superblock records below used runner `1c4369f` and
+application `99f0323`. The collector E3 result was sealed first. A second
+supervised session verified the common baseline once and sealed each
+remaining result before proceeding to the next.
+
+Each row shows the larger measured interval across entry and restoration.
+Times are milliseconds from the first scan start or final scan completion
+to attempted dispatch, and from attempted dispatch to command return.
+
+| Case | Role | First scan | Final scan | Command | Result |
+|---|---|---:|---:|---:|---|
+| E3.super-ro | Collector | 22.263 | 0.917 | 23.767 | PASS |
+| E3.super-ro | Compressor | 22.024 | 0.905 | 23.787 | PASS |
+| G3.super-ro | Collector | 22.565 | 0.939 | 25.309 | PASS |
+| G3.super-ro | Compressor | 22.848 | 0.981 | 28.671 | PASS |
+
+All eight transitions met the 100 ms, 5 ms and five-second limits.
+Each grant used two matching inventories of the isolated scratch devices,
+namespace views, holders, descriptors and mappings. The separate
+hash-linked journal bound each request to the ticket and participants.
+The A bind showed rw/ro at W0. The descriptor, mount ID, device, inode,
+UUID and capacity sample agreed. Write access returned EROFS and the
+assessment reported filesystem_read_only, blocked with automatic retry.
+Scratch B stayed unchanged. Each case restored rw/rw before ordinary
+teardown, passed its independent C1.valid control and passed postflight.
+
+The second session continued an independently identified idle shell after
+a login presentation rejection. Framed identity and isolation checks
+preceded elevation. The logout presentation check rejected a control byte.
+Independent console inspection confirmed only the serial getty remained.
+These controller events are separate from native execution outcomes.
+
+The reconciled inventory contains **134 PASS, 28 NOT_RUN and 938 case
+objects** across 162 selectable guest role records. No native execution
+failed or was incomplete. The four journals contain 72 additional entries
+outside the case count. Both roles remain NOT_RUN for A3.permit, A3.deny,
+A5.filtered, D2.baseline, D2.translated, F1.allocation, F2.object, F2.mount,
+F2.restriction, F3.namespace, F3.profile, G2.unavailable, G3.disputed and
+G4.prefix. Production interlocks remain in force.
 
 ### Private evidence index
 
@@ -905,6 +949,12 @@ cover session evidence and the sealed manifests identify the private workflows.
 | F4.deep workflow | `tools/kepler-serial/pilot-06/sealed29.sha256` | `7ccc7f863ba1bf6422fa3d5fba01b8de7317c22fb07c5face6e112a46bc1afe1` |
 | F4.cycles evidence | `tools/kepler-serial/pilot-06/checkpoint30.sum` | `cd107c2dda720c2e39e83ee12da3df4a9e80bd09fb01ad00b1d32645195ecf00` |
 | F4.cycles workflow | `tools/kepler-serial/pilot-06/sealed30.sha256` | `e05d30c68d9aa73ae3b91095a84f06ccec49ce0f61c0cca30a76f0042b9d0a1d` |
+| F4.pressure evidence | `tools/kepler-serial/pilot-06/checkpoint31.sum` | `9bed913027492293b657a7829d1c51d6fcef06cccd5242b44de476f989553ca1` |
+| A4.uuid evidence | `tools/kepler-serial/pilot-06/checkpoint32.sum` | `debb9e75ce1fab8ce51548ca2230b3357d2b54e0f9a3fb79849e99855b60a03d` |
+| Read-only and wrong-volume evidence | `tools/kepler-serial/pilot-06/checkpoint33.sum` | `3825d37da36bbee89b1b9a97683624851b95090bf7f45299d4063af871174649` |
+| E3.super-ro collector | `tools/kepler-serial/ro3-native-01-resume/checkpoint.sum` | `91ae8d5647dc27cef06e2422022a130c6ff989cbd453c9e8e4f68e27f590b099` |
+| RO-3 completion | `tools/kepler-serial/ro3-native-02-resume/checkpoint.sum` | `366289e11d3fd673ca6e9976ab53231a98b6eb11379f63969b21d430d93549d7` |
+| Cumulative inventory | `tools/kepler-serial/ro3-native-02-resume/inventory134.json` | `10ed41da95f23f63a751b9f3c9304d5f2e72adb2189099eaf8ec31cc6efce0b3` |
 
 ### Remaining work and batch sizing
 
@@ -915,9 +965,8 @@ F5.withdrawal remains outside the selectable inventory and requires
 separate withdrawal and recovery authorization. All five gates remain closed.
 
 For planning, the two F4 sessions took 33.30 and 43.74 seconds for two
-records each. Review F4.pressure separately for application versus tracing
-exhaustion and safe recovery. G2.unavailable requires syscall filtering.
-Read-only and transition experiments need separate preparation. Lagrange
+records each. A5.filtered and G2.unavailable still require
+separate filter qualification. Lagrange
 target and actual service contexts remain NOT_RUN. Further batches require
 separate approval.
 

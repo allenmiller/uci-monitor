@@ -66,8 +66,11 @@ require separate authorization at each increment.
 - [x] Accepted laboratory restoration, eight G2/G3 records and two F4.deep records.
 - [x] Accepted both F4.cycles passes and the consolidated 12-record checkpoint.
   See [restoration and G2/G3/F4 results](native-runner.md#laboratory-restoration-and-subsequent-guest-results).
-  Phase e.2c remains in progress. Of 162 selectable guest records, 118 are
-  accepted and 44 remain NOT_RUN.
+- [x] Verified both roles for F4.pressure, A4.uuid, D4.readonly, E3.bind-ro,
+  G3.bind-ro and G3.wrong.
+- [x] Verified genuine E3.super-ro and G3.super-ro transitions and restoration
+  in both roles. See [RO-3 and cumulative results](native-runner.md#ro-3-and-cumulative-results).
+  Phase e.2c remains in progress with 134 PASS, 28 NOT_RUN and 938 case objects.
   No native execution failed or was incomplete.
 - [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.
