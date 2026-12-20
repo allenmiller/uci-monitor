@@ -53,7 +53,11 @@ require separate authorization at each increment.
   completes e.2a laboratory preparation.
 - [x] [e.2b runner and fixtures](native-runner.md) complete and published with 73 passing synthetic runner tests.
 - [x] Six e.2c pilot records accepted. See [Kepler guest results](native-runner.md#kepler-guest-results).
-- [x] All 12 A2 and B1 records accepted. Cumulative guest results are 18 of 162 passed.
+- [x] All 12 A2 and B1 records accepted.
+- [x] C1, C2 and C3 accepted (12, 12 and 10 records).
+- [x] Eight C4 ACL records accepted with restoration verified. Guest total
+  is 60 of 162 passed and 102 NOT_RUN.
+- [x] Consolidated C1–C4 results accepted.
 - [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.
   Production startup remains prohibited.

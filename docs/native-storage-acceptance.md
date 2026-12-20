@@ -45,7 +45,8 @@ tested installation with the [firmware limitation](lab-qualification.md#local-co
 The 1,158 primary tests on Kepler cover application regression only.
 The [e.2b implementation](native-runner.md) is complete and published.
 The six-record e.2c pilot and 12-record A2/B1 batch are accepted.
-Of 162 selectable guest role records, 18 passed and 144 remain NOT_RUN. See [Kepler guest results](native-runner.md#kepler-guest-results).
+The consolidated C1–C4 results add 42 accepted records, including eight C4 passes.
+Of 162 selectable guest role records, 60 passed and 102 remain NOT_RUN. See [Kepler guest results](native-runner.md#kepler-guest-results).
 Target repeats and actual service contexts remain pending. Subsequent
 batches require separate approval.
 Review each output before authorizing the next activity. The e.2 estimate

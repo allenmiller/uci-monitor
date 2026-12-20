@@ -37,7 +37,9 @@ At lab close Kepler and UTM were stopped and no native cases had run.
 [Nondestructive Lagrange preparation](lagrange-hardware.md) is complete.
 SSD commissioning awaits independent SD backup and recovery qualification.
 The six-record Kepler pilot and 12-record A2/B1 batch are accepted.
-Guest execution remains in progress with 18 of 162 selectable role records passed.
+The 42 C1–C4 records, including all eight C4 ACL results, are accepted.
+Guest execution remains in progress with 60 of 162 selectable role records
+passed and 102 NOT_RUN.
 See [Kepler guest results](native-runner.md#kepler-guest-results).
 Further acceptance work and hardware operations require separate authorization.
 The Debian-managed packaging decision remains deferred
@@ -971,7 +973,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.2a.4c | [Offline application verification](lab-qualification.md#offline-application-verification) | PASS, 1,158 primary tests on Kepler |
 | 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
 | 13.2.2e.2b | [Native acceptance runner and fixtures](native-runner.md) | Complete and published. 73 synthetic runner tests passed |
-| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 18 of 162 selectable V records passed, 144 NOT_RUN. Later batches require separate approval |
+| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 60 of 162 selectable V records passed, 102 NOT_RUN. Later batches require separate approval |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |

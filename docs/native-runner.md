@@ -421,6 +421,63 @@ including controller overhead. No manual commands or GUI steps were needed.
 The clone remained running with the serial session logged out. The
 original Kepler stayed stopped.
 
+### C1–C4 guest results
+
+Both roles passed every variant below. All 42 C1–C4 records are accepted.
+They exclude C1.valid, counted once per role in the pilot.
+Each record had a separate ticket, a coherent dedicated
+stable control, verified fixture restoration and supervisor teardown.
+The host checked the exported evidence and its digests. Each batch used
+one grouped session with two local credential prompts.
+
+| Batch | Passes | Session (s) | Runner total (ms) | Peak case MiB | Case log bytes |
+|---|---:|---:|---:|---:|---:|
+| C1 | 12 | 82.70 | 303.252 | 28.96 | 231,924 |
+| C2 | 12 | 79.93 | 273.212 | 27.09 | 223,771 |
+| C3 | 10 | 71.73 | 233.350 | 27.08 | 188,810 |
+| C4 | 8 | 64.86 | 208.908 | 27.32 | 160,720 |
+
+Session time includes authentication and transfer. Case logs exclude
+preflight. Peak task count was three.
+
+- **C1 ownership and mode.** uid retained metadata on the root-owned
+  0700 leaf with descriptor access denied and no trusted identity.
+  gid (0700) and mode (0710) retained valid dedicated storage identity
+  despite policy violations. owner (0755), group (0775) and other
+  (0757) identified the first unsafe ancestor at component six.
+- **C2 obstructions.** Both pinned walks agreed on parent-link and
+  parent-file at component six and leaf-link and leaf-file at seven.
+  Links were detected without following them and files stopped traversal.
+  missing established absence. inaccessible established permission
+  denial without reporting a missing directory. These fixtures used the
+  disposable root filesystem, separate from the dedicated controls.
+- **C2 host audit correction.** A post-export check decoded a Linux device
+  number using Darwin major/minor rules. Comparing the guest device
+  number directly with the preserved guest root and corroborating it
+  against guest mountinfo, walk mount IDs and the ticket resolved the
+  discrepancy. No native replay or criteria change was needed.
+- **C3 fallback.** All five root-backed cases reported `mount_absent`
+  without trusted dedicated identity. writable (0777, `fallback_writable`)
+  and missing required operator action. protected (0755, write denied),
+  inaccessible (permission denial without false absence) and unreadable
+  (0111, metadata retained without readable conversion or capacity)
+  allowed automatic retry. C3 wrote no archive data and made no changes
+  to fallback archive ownership.
+- **C4 ACLs.** user-allow and group-allow granted search, read and write
+  through a named rwx entry and rwx mask (0770). user-mask and group-mask
+  retained the entry with an r-x mask (0750). Descriptor checks permitted
+  search and read and returned EACCES for write. Numeric ACLs matched
+  the observer UID or primary GID on the root-owned scratch fixture.
+  Credential maps were unchanged, supplementary groups empty and all
+  capability sets zero. All eight assessments remained blocked. Access
+  checks wrote no archive data. Both scratch roots returned to root
+  ownership and 0755 with no residual ACLs or other extended attributes.
+
+Before the C4 launch, profile verification caught an unintended kernel
+version substitution during batch identifier replacement. The rejected
+draft was preserved privately. The corrected profile passed normalized
+supervisor comparison before execution.
+
 ### Private evidence index
 
 Paths are relative to the private laboratory root. The checkpoint manifests
@@ -432,23 +489,33 @@ cover session evidence and the sealed manifests identify the private workflows.
 | Pilot workflow | `tools/kepler-serial/pilot-06/sealed09.sha256` | `52ab840c80924cf428ff49bfc64b5af4f07c9429f51d4d528bfb559b31ecca55` |
 | A2/B1 evidence | `tools/kepler-serial/pilot-06/checkpoint10.sum` | `874def2d3049f355ed3ef598d266d61ac66459953ab684ba39f4fd51df05c0f3` |
 | A2/B1 workflow | `tools/kepler-serial/pilot-06/sealed10.sha256` | `d74b63265a5001358e07493e8ff71228b831224f95e70e2d9c9f6b9523217d10` |
+| C1 evidence | `tools/kepler-serial/pilot-06/checkpoint11.sum` | `5f4b7cbcc6d1929d25b562d519dc8f8dac83906984d3081f3efca2e07e603d0d` |
+| C1 workflow | `tools/kepler-serial/pilot-06/sealed11.sha256` | `574700cc8204a6dcb5b9e4e77f284115c0a8af59ac38dcf1bbec542190a131df` |
+| C2 evidence | `tools/kepler-serial/pilot-06/checkpoint12.sum` | `f6502e70c2e46c74a4400a98442463a327f314ecd9a2733d9381fac00b448c4b` |
+| C2 workflow | `tools/kepler-serial/pilot-06/sealed12.sha256` | `21e795fbf23e181d110bd25f9eaff7fc555984eac33b1587cbd88b0d2146bf55` |
+| C3 evidence | `tools/kepler-serial/pilot-06/checkpoint13.sum` | `27e84a3e65f6a2bb6638e8dababac0c91e0c290ad908a36ccbf9b7742279de9c` |
+| C3 workflow | `tools/kepler-serial/pilot-06/sealed13.sha256` | `c278c2789093dca6b78b9840973d2212be07c95d2758125aa25fc4de20617f42` |
+| C4 evidence | `tools/kepler-serial/pilot-06/checkpoint14.sum` | `eba18926d070b3f50aacb5ddf2d626d9c7b63f73fa0f71d678fb8875f92ca951` |
+| C4 workflow | `tools/kepler-serial/pilot-06/sealed14.sha256` | `2a1e8d997f12b61581f22b42949356e063d4244ebadd7a62314f1d78fe788b4e` |
 
 ### Remaining work and batch sizing
 
 Phase e.2c remains in progress. The six pilot and 12 A2/B1 records are
-accepted. Of 162 selectable V role records, 18 passed and 144 remain
+accepted. Of 162 selectable V role records, 60 passed and 102 remain
 NOT_RUN. No native execution failed or was incomplete. Subsequent batches
 require separate authorization. D4.unexplained still needs
 an independently established condition. F5.withdrawal remains outside
 the selectable inventory. Neither is authorized. Target and service
 records remain NOT_RUN. The guest gate stays open. No device withdrawal, transition experiment
-or deliberate fault injection was performed in either session.
+or deliberate fault injection was performed in these batches.
 
-Verified records arrived 4.96–5.05 seconds apart. Allow about 18 seconds
-of session overhead plus five seconds per comparable record. Plan **12–16
-records** (six to eight paired variants) for a separately approved ordinary
-batch, about 78–98 seconds and roughly 0.22–0.30 MiB of exports at the
-observed sizes. This estimate excludes review and recovery. Group only
+C4 verified records arrived 4.95–5.04 seconds apart. Allow 20–25 seconds
+of overhead plus five seconds per comparable record. Consider B2.wrong-uuid,
+B2.other-volume, B2.wrong-type and B2.sub-bind for separate review as
+eight privileged records (about 60–65 seconds and 0.16 MiB of case logs).
+First review each source, filesystem prerequisite, mount association
+and rollback. Split any case requiring a different fixture or privilege
+profile. For ordinary 12–16 record groups allow about 80–105 seconds. This estimate excludes review and recovery. Group only
 compatible cases. Size pressure, transition and other higher-risk work
 separately after reviewing its prerequisites. No further ticket is
 authorized here.
