@@ -1,7 +1,9 @@
 """One disposable private mount namespace. Never open a block device for writing."""
 from contextlib import contextmanager
 import ctypes
+import errno
 import json
+from select import select as readable
 import socket
 import os
 from pathlib import Path
@@ -91,6 +93,55 @@ def visible(path):
         return rows[0][:6], info.st_dev, info.st_ino
     finally:
         os.close(fd)
+
+
+def churn_quiet(sock):
+    require(not readable([sock], [], [], 0)[0], "churn.unexpected-packet")
+
+
+def churn_exchange(sock):
+    churn_quiet(sock)
+    sock.send(b"change")
+    require(sock.recv(8) == b"held", "churn.ack")
+    churn_quiet(sock)
+
+
+def verify_churn(p, record):
+    """Cross-check the restricted observer against the administrator's owned layers."""
+    obs = record["observations"]
+    windows = obs["churn"]
+    base = ROOT / p["run"]
+    depth = len((base / "parent" / "leaf").parts)
+    check(record["barrier"] == ["W0", "change", "held", "W1-finalized"]
+          and windows["events"] == ["W0", "change", "held", "W1"], "churn.sequence")
+    check(windows["target"] == str(base / "other"), "churn.target")
+    archive, sibling = json.loads(json.dumps(record["layers"]))
+    root, leaf = obs["before"]
+    check(obs["before"] == obs["observed_topology"] == obs["after"]
+          and root[3] == p["system"]["device"] and sibling["covered"][0] == root[:6]
+          and archive["mounted"][0] == leaf[:6], "churn.topology")
+    check(len({root[1], leaf[1], sibling["mounted"][0][1]}) == 3, "churn.mount-ids")
+    for layer, key, level in ((archive, "a", depth), (sibling, "b", depth - 1)):
+        row, dev, ino = layer["mounted"]
+        check(row[0] == level and row[2:] == [root[1], p[key]["device"], "/", "ext4"]
+              and row[3] == f"{os.major(dev)}:{os.minor(dev)}" and ino == 2, "churn.backing")
+    first, last = obs["walks"]
+    check(first == last and len(first) == depth and first[-1][3:] ==
+          [*archive["mounted"][1:], leaf[1]] and obs["uuid"] == [[0, 17, 16, p["a"]["uuid"]]] * 2,
+          "churn.archive")
+    indices = [i for i in range(depth - 1) for _ in range(2)] + [depth - 1] * 3
+    expected = [[os.X_OK, 0, 0], [os.W_OK, -1, errno.EACCES]] * (depth - 1)
+    expected.extend([mode, 0, 0] for mode in (os.X_OK, os.R_OK, os.W_OK))
+    for name, origin, state in (("W0", "application", "covered"), ("W1", "runner", "mounted")):
+        window = windows[name]
+        check(window["origin"] == origin and window["sibling"] == sibling[state]
+              and window["walk"] == first, "churn.window")
+        check(window["uid"] == p["uid"] and window["gid"] == p["gid"]
+              and window["tid"] == obs["tid"] and window["namespace"] ==
+              obs["namespace"]["mnt"] == p["namespace"] != p["initial_namespace"], "churn.context")
+        check(window["indices"] == obs["indices"] == indices
+              and window["access"] == obs["access"] == expected,
+              "churn.probes")
 
 
 def verify_b2(p, record):
@@ -353,10 +404,14 @@ class Fixture:
                     require(time.monotonic() < self.end)
 
                     def barrier():
+                        if self.case == "B5.churn":
+                            return churn_exchange(child)
                         child.send(b"change")
                         require(child.recv(8) == b"held", "fixtures.barrier-ack")
 
                     result = observe(p, self.path, barrier if change else None, self.end, self.reference, evidence)
+                    if self.case == "B5.churn":
+                        churn_quiet(child)
                     child.send(json.dumps(result).encode())
                     os._exit(0)
                 except BaseException as exc:
@@ -389,6 +444,9 @@ class Fixture:
                 check((raw[3], raw[4], *raw[:3]) == self.objects["replacement"], "object.observed")
             if change:
                 record["barrier"].append("W1-finalized")
+            if self.case == "B5.churn":
+                check(visible(self.other) == self.stack[-1][1], "churn.final-held")
+                verify_churn(p, record)
 
     def restore(self):
         check(identity(A)[:2] == self.before[A][:2] and identity(B)[:2] == self.before[B][:2], "fixtures.cleanup-source")

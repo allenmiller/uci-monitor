@@ -167,6 +167,85 @@ class Trace(linux_storage._Linux):
         return result
 
 
+class ChurnTrace(Trace):
+    """Borrow the application's pinned paths only while their walk is live."""
+
+    def __init__(self, path, barrier, ticket, facts):
+        super().__init__(path, self.change)
+        self.exchange = barrier
+        self.ticket = ticket
+        self.other = path.parent.parent / "other"
+        self.handles = [[], []]
+        self.profile = facts["maps"]
+        self.events = []
+        self.windows = facts["churn"] = dict(target=str(self.other), events=self.events)
+
+    def open_path(self, name, parent):
+        fd = super().open_path(name, parent)
+        self.handles[len(self.walks) - 1].append(fd)
+        return fd
+
+    def snapshot(self, index):
+        from .fixtures import visible
+        p = self.ticket
+        check(credentials(p) == self.profile, "churn.profile")
+        fds = self.handles[index]
+        pins = self.handles[0] + self.handles[1]
+        check(len(fds) == len(self.path.parts) and len(set(pins)) == len(pins)
+              and set(pins) <= self.live,
+              "churn.pins")
+        walk = [descriptor(fd) for fd in fds]
+        check(walk == self.walks[index] == self.walks[0], "churn.objects")
+        return dict(walk=walk, sibling=visible(self.other), uid=p["uid"], gid=p["gid"],
+                    namespace=p["namespace"], tid=threading.get_native_id())
+
+    def bind(self):
+        # Only the application enters this hook. Preserve its original call log.
+        check(len(self.walks) == 1 and not self.events, "churn.application-order")
+        self.windows["W0"] = self.snapshot(0)
+        self.events.append("W0")
+        call = super().bind()
+
+        def application(fd, mode):
+            check(self.events == ["W0"] and fd in self.handles[0] and fd in self.live,
+                  "churn.application-fd")
+            return call(fd, mode)
+        return application
+
+    def change(self):
+        check(self.events == ["W0"] and len(self.uuid) == 1, "churn.change-order")
+        w0 = self.windows["W0"]
+        check(w0 == self.snapshot(0), "churn.before-change")
+        w0.update(origin="application", indices=list(self.access_indices), access=list(self.calls))
+        self.events.append("change")
+        self.exchange()
+        self.events.append("held")
+
+    def get_uuid(self, fd, buffer):
+        check(fd in self.live and descriptor(fd) == self.walks[-1][-1], "churn.uuid-object")
+        result = super().get_uuid(fd, buffer)
+        if len(self.walks) == 2:
+            # The final identity query runs with both walks pinned, after the ack.
+            check(self.events == ["W0", "change", "held"] and len(self.uuid) == 2,
+                  "churn.held-order")
+            w1 = self.windows["W1"] = self.snapshot(1)
+            check([descriptor(h) for h in self.handles[0]] == w1["walk"], "churn.primary")
+            check(w1["sibling"][0][3] == self.ticket["b"]["device"], "churn.held-device")
+            call = linux_storage._Linux.bind()
+            access, indices = [], []
+            for i, handle in enumerate(self.handles[1]):
+                leaf = i == len(self.path.parts) - 1
+                modes = (os.X_OK, os.R_OK, os.W_OK) if leaf else (os.X_OK, os.W_OK)
+                for mode in modes:
+                    indices.append(i)
+                    access.append([mode, *call(handle, mode)])
+            check(w1 == self.snapshot(1), "churn.during-probes")
+            w1.update(origin="runner", indices=indices, access=access)
+            self.events.append("W1")
+            check(indices == self.access_indices and access == self.calls, "churn.access")
+        return result
+
+
 def compare_components(parts, walk, path, case):
     terminal = case.endswith((".missing", ".inaccessible"))
     expected = [*reversed(path.parents), path]
@@ -485,7 +564,10 @@ def observe(p, path, barrier, end, reference, evidence=None):
         for i in range(iterations):
             require(time.monotonic() < end, "observe.deadline")
             start = time.monotonic()
-            trace = Trace(path, barrier, case == "F4.pressure")
+            if case == "B5.churn":
+                trace = ChurnTrace(path, barrier, p, facts)
+            else:
+                trace = Trace(path, barrier, case == "F4.pressure")
             facts.update(iteration=i+1, exhaustion=trace.exhaustion, walks=trace.walks,
                          conversions=trace.conversions, access=trace.calls)
             obs = linux_storage.acquire_storage_observation(policy, role, expected, operations=trace)

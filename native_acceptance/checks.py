@@ -768,3 +768,150 @@ class B2Evidence(unittest.TestCase):
                      dict(super_options="rw,size=1m,size=2m"), dict(super_options="rw,size=1%")):
             with self.subTest(args=args), self.assertRaises(c.Blocked):
                 self.capture(**args)
+
+
+class Churn(unittest.TestCase):
+    def simulate(self, fault=None):
+        self.p = p = ticket("B5.churn")
+        path = c.ROOT / p["run"] / "parent" / "leaf"
+        n = len(path.parts)
+        root = [1, 50, 4, "9:1", "/", "ext4"]
+        leaf = [n, 37, 50, "9:2", "/", "ext4"]
+        other = [n-1, 10, 50, "9:3", "/", "ext4"]
+        sysdev, a, b = (os.makedev(9, i) for i in (1, 2, 3))
+        covered = [root, sysdev, 77]
+        mounted = [other, b, 2]
+        topology = [root + ["rw", "rw"], leaf + ["rw", "rw"]]
+        facts = dict(maps={}, namespace={"mnt": 6}, tid=observe.threading.get_native_id(),
+                     before=topology, after=topology, observed_topology=topology)
+        held = False
+
+        def exchange():
+            nonlocal held
+            held = True
+
+        trace = observe.ChurnTrace(path, exchange, p, facts)
+        fds = [list(range(start, start+n)) for start in (10, 30)]
+        objects = [[0o40755, 0, 0, sysdev, i+2, 50] for i in range(n-1)]
+        objects.append([0o40700, 1001, 1002, a, 2, 37])
+        table = dict(zip(fds[0] + fds[1], objects * 2))
+        table[19] = table[39] = objects[-1]
+        calls = [[], []]
+
+        def probe(fd, mode):
+            self.assertIn(fd, fds[held])
+            calls[held].append((fd, mode))
+            if held and fault == "interrupt":
+                raise InterruptedError()
+            if held and fault == "access":
+                return 0, 0
+            return (-1, errno.EACCES) if mode == os.W_OK and fd != fds[held][-1] else (0, 0)
+
+        def sibling(target):
+            self.assertEqual(target, path.parent.parent / "other")
+            return mounted if held and fault != "unchanged" else covered
+
+        provider = observe.linux_storage._Linux
+        with contextlib.ExitStack() as stack:
+            mock = lambda *args, **kw: stack.enter_context(patch.object(*args, **kw))
+            mock(observe, "credentials", return_value={})
+            mock(observe, "descriptor", side_effect=table.__getitem__)
+            mock(fixtures, "visible", side_effect=sibling)
+            mock(provider, "open_path", side_effect=fds[0] + fds[1])
+            mock(provider, "get_uuid", return_value=0)
+            mock(provider, "bind", return_value=probe)
+            mock(observe.os, "fstat")
+            close = mock(provider, "close")
+            try:
+                for j, group in enumerate(fds):
+                    parent = None
+                    for part in path.parts:
+                        parent = trace.open_path(part, parent)
+                    trace.get_uuid(trace.own((19, 39)[j]), bytes([16]) + UUID(int=2).bytes)
+                    if not j:
+                        call = trace.bind()
+                        for fd in group:
+                            for mode in ([1, 4, 2] if fd == parent else [1, 2]):
+                                call(fd, mode)
+            finally:
+                close.assert_not_called()
+                owned = set(trace.live)
+                for fd in owned:
+                    trace.close(fd)
+                self.assertEqual(close.call_count, len(owned))
+                self.assertFalse(trace.live)
+        self.assertEqual(len(calls[0]), len(calls[1]))
+        self.assertEqual(len(trace.calls), len(calls[0]))
+        facts.update(walks=trace.walks, access=trace.calls, indices=trace.access_indices, uuid=trace.uuid)
+        record = dict(observations=facts, barrier=["W0", "change", "held", "W1-finalized"],
+                      layers=[dict(mounted=[leaf, a, 2]), dict(covered=covered, mounted=mounted)])
+        return json.loads(json.dumps(record))
+
+    def test_borrowed_windows(self):
+        record = self.simulate()
+        fixtures.verify_churn(self.p, record)
+
+    def test_interrupted_borrow(self):
+        with self.assertRaises(InterruptedError):
+            self.simulate("interrupt")
+
+    def test_changed_access(self):
+        with self.assertRaises(c.Failed):
+            self.simulate("access")
+
+    def test_no_transition(self):
+        with self.assertRaises(c.Failed):
+            self.simulate("unchanged")
+
+    def test_ack(self):
+        for ack, before, after in ((b"held", [], []), (b"", [], []), (b"change", [], []),
+                                   (b"held", [1], []), (b"held", [], [1])):
+            sock = Mock()
+            sock.recv.return_value = ack
+            with self.subTest(ack=ack, before=before, after=after), patch.object(
+                    fixtures, "readable", side_effect=[(before,), (after,)]):
+                if ack == b"held" and not before and not after:
+                    fixtures.churn_exchange(sock)
+                    sock.send.assert_called_once_with(b"change")
+                else:
+                    with self.assertRaises(c.Blocked):
+                        fixtures.churn_exchange(sock)
+
+    def test_bad_barriers(self):
+        record = self.simulate()
+        for seq in (["W0", "change", "W1-finalized"], ["W0", "held", "change", "W1-finalized"],
+                    ["W0", "change", "held", "held", "W1-finalized"]):
+            with self.assertRaises(c.Failed):
+                fixtures.verify_churn(self.p, dict(record, barrier=seq))
+
+    def test_bad_associations(self):
+        for key, value in (("origin", "application"), ("namespace", 4), ("uid", 0),
+                           ("tid", -1), ("indices", []), ("access", []), ("walk", []),
+                           ("sibling", None)):
+            record = self.simulate()
+            record["observations"]["churn"]["W1"][key] = value
+            with self.subTest(key=key), self.assertRaises(c.Failed):
+                fixtures.verify_churn(self.p, record)
+
+    def test_substituted_object_or_mount(self):
+        for field in ("inode", "mid", "device", "target"):
+            record = self.simulate()
+            windows = record["observations"]["churn"]
+            if field == "inode":
+                windows["W1"]["walk"][-1][4] += 1
+            elif field == "target":
+                windows["target"] += "/leaf"
+            else:
+                for item in (windows["W1"]["sibling"], record["layers"][1]["mounted"]):
+                    item[0][1 if field == "mid" else 3] = 37 if field == "mid" else "9:2"
+            with self.subTest(field=field), self.assertRaises(c.Failed):
+                fixtures.verify_churn(self.p, record)
+
+    def test_sibling_fd_cleanup(self):
+        with patch.object(fixtures, "os") as api:
+            api.O_PATH = api.O_DIRECTORY = api.O_NOFOLLOW = 1
+            api.open.return_value = 88
+            api.fstat.side_effect = InterruptedError()
+            with self.assertRaises(InterruptedError):
+                fixtures.visible(Path("/mock"))
+            api.close.assert_called_once_with(88)

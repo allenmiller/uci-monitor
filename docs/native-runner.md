@@ -335,7 +335,43 @@ the pinned ticket, fixture layer and independently established inventory.
 The accepted and published extension passed 80 synthetic runner tests,
 including the 73 tests from e.2b. The 60 accepted guest records retain
 their original runner revision (`7bba9e2`) and need no new fields.
-B2 remains NOT_RUN until verified deployment and successful execution.
+At publication of that extension, B2 was still NOT_RUN.
+
+### Published B5.churn evidence extension
+
+The application measures access during the primary walk (W0). Its second
+walk (W1) rechecks identity. Only for B5.churn, the runner records the
+application calls separately from supplemental W1 probes. At the second
+UUID query, the restricted observer borrows the still-pinned W1 path
+descriptors for effective search and write checks on each ancestor and
+search, read and write checks on the archive. These checks write no files.
+The application retains descriptor ownership and its original probe sequence.
+
+Compare both windows in private `observations.churn` against the ticket,
+thread, restricted credentials, mount namespace, component indices, object
+identities and application trace. Require the same archive mount on A,
+both A UUID readings and coherent associated storage. Capacity remains
+a single application sample. The observer checks the sibling before the
+change and brackets the supplemental probes with descriptor-selected
+observations of the held B bind. Cross-check those observations against
+the administrator's covered and mounted objects and the intended sibling
+path. Require W0, change, held and W1 finalization in order. Stop on
+missing or conflicting evidence. The post-restoration C1.valid control
+cannot establish W1 access.
+
+The accepted extension passed 89 synthetic runner tests. A separate
+scripted integration check exercised real application acquisition for
+both roles. Both walks remained pinned during supplemental probes and
+the application observations, access logs and cleanup matched controls.
+
+At publication, 74 of 162 selectable guest records are accepted, including
+60 on `7bba9e2` and 14 B2–B4 records on `bdf89ca`. The remaining 88,
+including both B5 variants, are NOT_RUN. The C4 checkpoint below is
+historical. Pin the seven published runner sources and verify the
+complete bounded serial envelope before delivery. Use a fresh exclusive
+release alongside the previous releases, recheck the unchanged application
+and immutable runtime, and verify source hashes, permissions and isolated
+import origins before issuing tickets.
 
 ## Kepler guest results
 
@@ -525,6 +561,7 @@ cover session evidence and the sealed manifests identify the private workflows.
 
 ### Remaining work and batch sizing
 
+The following status and projections describe the C4 checkpoint.
 Phase e.2c remains in progress. The six pilot and 12 A2/B1 records are
 accepted. Of 162 selectable V role records, 60 passed and 102 remain
 NOT_RUN. No native execution failed or was incomplete. Subsequent batches
