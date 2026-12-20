@@ -48,7 +48,9 @@ The six-record e.2c pilot and 12-record A2/B1 batch are accepted.
 The consolidated C1–C4 results add 42 accepted records, including eight C4 passes.
 B2–B5 added 18 accepted records. Six more passes in E1.accounting,
 E3.writable and F1.quiet are accepted. Phase e.2c remains in progress.
-Of 162 selectable guest role records, 84 are accepted and 78 remain NOT_RUN.
+The 14 D1, D3 and protected D4 records and eight E2 threshold passes
+are accepted. Of 162 selectable guest role records, 106 are accepted
+and 56 remain NOT_RUN.
 No native execution failed or was incomplete. See [Kepler guest results](native-runner.md#kepler-guest-results).
 Target repeats and actual service contexts remain pending. Subsequent
 batches require separate approval.

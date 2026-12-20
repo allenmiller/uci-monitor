@@ -610,9 +610,10 @@ supervisor comparison before execution.
 
 Both roles passed every variant below. All 24 additional records
 and this consolidated checkpoint are accepted.
-Together with the original 60 on `7bba9e2`, 84 of 162 selectable guest
-records are accepted and 78 remain NOT_RUN. No native execution failed or was
-incomplete. Phase e.2c remains in progress.
+At the 84-record checkpoint, the original 60 on `7bba9e2` and these 24
+records were accepted. The remaining 78 were NOT_RUN. The six-record
+E1/E3/F1 session took 63.63 seconds including authentication, historical
+verification and delivery. Verified records arrived 4.84–5.05 seconds apart.
 
 | Runner | Variants for collector and compressor | Passes |
 |---|---|---:|
@@ -668,6 +669,62 @@ Every record had a coherent dedicated stable control, restored fixtures,
 verified supervisor teardown and independent host verification. These
 laboratory results confer no production readiness or startup authority.
 
+### Identity, access and capacity results
+
+Both roles passed every variant below on `e69d7c3`. All 22 records and
+this consolidated checkpoint are accepted. Phase e.2c remains in progress
+with 106 of 162 selectable guest records accepted and 56 NOT_RUN. No native execution failed or was incomplete.
+
+| Cases | Role records | Independent comparisons |
+|---|---:|---|
+| D1.profile, D1.mismatch, D3.allowed | 6 | All four UID and GID positions, supplementary groups, expected identity and descriptor access |
+| D3.denied, D3.fallback | 4 | Leaf denial after successful ancestor search and protected fallback without a dedicated mount |
+| D4.ancestor, D4.fallback | 4 | Raw denials and conservative classification |
+| E2.equal, E2.bytes, E2.inodes, E2.both | 8 | Exact available-capacity boundaries and combined shortages |
+
+For D1.profile, guest and application credential checks confirmed that
+all five capability sets were empty and NoNewPrivs was set. Exports
+retain actual and expected IDs and groups. D1.mismatch changed only
+the expected UID. Both roles blocked with service_identity_mismatch,
+required operator intervention and issued no access probes.
+
+D3.allowed and D4.ancestor observed successful search and denied writes
+on protected ancestors. The dedicated archive allowed search, read and
+write probes. D3.denied retained metadata on the observer-owned mode
+0100 leaf, allowed search, denied read and write and withheld trusted
+identity. Both fallback cases confirmed a root-owned mode 0755 directory
+on the system filesystem, denied writes and reported mount_absent with
+automatic retry. D4 inferred neither administrative denial nor a temporary
+restriction. These access probes wrote no archive data. An incomplete
+application observation was expected where evidence was unavailable.
+
+E2 used the unprivileged observer on scratch A. Both walks, both UUID
+queries and the administrator's mount record agreed. The descriptor
+sample matched all seven independently sampled filesystem counters.
+Available bytes were 954,367 available blocks × 4,096 bytes per fragment.
+Available inodes were 262,131. The supervisor checked the ext4 features
+and mount options for quotas and recorded no quota restriction. This
+result cannot guarantee writable capacity on a quota-managed volume.
+
+| Variant | Byte floor | Inode floor | Capacity result for both roles |
+|---|---:|---:|---|
+| E2.equal | 3,909,087,232 | 262,131 | capacity_valid |
+| E2.bytes | 3,909,087,233 | 262,131 | capacity_bytes_low |
+| E2.inodes | 3,909,087,232 | 262,132 | capacity_inodes_low |
+| E2.both | 3,909,087,233 | 262,132 | capacity_bytes_low and capacity_inodes_low |
+
+Equality passed both floors with no capacity retry. Overall readiness
+remained unknown with automatic retry. Every shortage blocked with
+automatic retry. Only policy floors changed to create shortages.
+No space or inodes were deliberately consumed.
+
+The four sessions verified 588, 630, 658 and 686 historical objects
+respectively before issuing tickets. The final split covered 420 + 98 +
+28 + 140 distinct objects. Each record passed its dedicated stable
+control, fixture restoration, ordinary teardown and independent export
+checks. These laboratory profiles do not qualify production service
+contexts or authorize startup.
+
 ### Private evidence index
 
 Paths are relative to the private laboratory root. The checkpoint manifests
@@ -702,6 +759,14 @@ cover session evidence and the sealed manifests identify the private workflows.
 | B5 integration | `records/b5-integration-01/manifest.sum` | `693f9660ac6ba410e5c6d0ddbec403ce0818a2c16f23bd8c5c4c8171f365de6d` |
 | E3 review | `records/e3-evidence-review-01/manifest.sum` | `ce9656912df7e327473c8fa0fe5a7aad27198d1d324d54f404d35e55f30a5136` |
 | Consolidated review | `records/consolidated-evidence-review-01/manifest.sum` | `dfaa6bc8df13086fa284cd62ee0f80c9474780192c658e704b10e238b2ac02ba` |
+| D1 and D3.allowed evidence | `tools/kepler-serial/pilot-06/checkpoint22.sum` | `300c130682a89b316ef9e3979b137fe7cdd60fb265dfcd759837a569f4627327` |
+| D1 and D3.allowed workflow | `tools/kepler-serial/pilot-06/sealed22.sha256` | `670e34bf5be5e62a14bb6851777f045fd3f113521ff36fe5849b1c61b78fc5b1` |
+| D3.denied and D3.fallback evidence | `tools/kepler-serial/pilot-06/checkpoint23.sum` | `f3a03a1a5397b8326f42a695f63e7827ccfc5eea4fccbf46bf38a1cbf10e20e0` |
+| D3.denied and D3.fallback workflow | `tools/kepler-serial/pilot-06/sealed23.sha256` | `baf4fede762bf508280502aa37ed17cdff4f2f77d1ad6d0fd118f4eb88510ca6` |
+| D4.ancestor and D4.fallback evidence | `tools/kepler-serial/pilot-06/checkpoint24.sum` | `48024c6e226344a8e5dab74558e4c37386f726b02a12d136c81c1a1e5a0928eb` |
+| D4.ancestor and D4.fallback workflow | `tools/kepler-serial/pilot-06/sealed24.sha256` | `b049f5316c47a91e7173cfa7e08df43c508b29eac1e37b35ddc14595512dd1ae` |
+| E2 evidence | `tools/kepler-serial/pilot-06/checkpoint25.sum` | `7f538b92b4de8ac6f51e102f59fb1fd9d0d027cea08657d90ab53d22de48aa13` |
+| E2 workflow | `tools/kepler-serial/pilot-06/sealed25.sha256` | `cc40d8a225673ac7d0f221fb33079af98580854e7206759618dffdb4f8d70381` |
 
 ### Remaining work and batch sizing
 
@@ -711,14 +776,13 @@ D4.unexplained still needs an independently established condition.
 F5.withdrawal remains outside the selectable inventory and requires
 separate withdrawal and recovery authorization. All five gates remain closed.
 
-The six-record session took 63.63 seconds including authentication,
-historical verification and delivery. Verified records arrived 4.84–5.05
-seconds apart. For separate authorization consider D1.profile, D1.mismatch
-and D3.allowed in both roles on the existing dedicated fixture. Allow
-about one minute for a comparable session without delivery. Recheck
-restricted credentials against policy, isolate the expected UID mismatch
-and verify descriptor access independently. Stop on any unexpected
-identity, access or restoration result. Pressure and transition cases
+The E2 session took 74.41 seconds including authentication and preflight.
+Verified records arrived 4.87–5.02 seconds apart. For separate review,
+consider G2.owner-low and G2.invalid in both roles. Allow about one
+minute for four records. Recheck privileged fixture preparation, the
+independent ownership and capacity findings, expected versus actual UUID
+and withholding of untrusted capacity. Review G2.unavailable separately
+because it uses a syscall filter. Pressure and transition cases
 need separate planning. Lagrange target and actual service contexts remain
 NOT_RUN. Further batches require separate approval.
 
