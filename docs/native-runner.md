@@ -312,6 +312,31 @@ redaction, cleanup and scripted application integration. The prior ARM64
 1,158 result and controller results (70 original, 88 phase-specific with
 70 inherited) remain separate. At e.2b publication all native cases were NOT_RUN.
 
+### Published B2 evidence extension
+
+For new B2 records, the restricted observer copies `policy_uuid` from
+the effective policy before acquisition. Compare it with the authorized
+ticket independently of the mounted source. Wrong-uuid expects B while
+observing A. Other-volume expects A while observing B. Both require two
+matching descriptor UUID observations of the actual volume. Wrong-type
+and sub-bind retain expectation A.
+
+Only wrong-type adds `observations.tmpfs`. Before the application probe,
+the observer selects the mountinfo row by descriptor mount ID and records
+the namespace, mount and parent IDs, path, root, filesystem, device,
+inode and separate ordered mount and superblock option lists. The parent
+checks the ticket namespace and fixture layer, including the restricted
+mount flags. Require the superblock size limit and the same descriptor's
+`f_blocks × f_frsize` to agree at 1 MiB. Free and available space vary
+with use and cannot establish the limit.
+
+Keep these fields in private evidence. Recheck them after export against
+the pinned ticket, fixture layer and independently established inventory.
+The accepted and published extension passed 80 synthetic runner tests,
+including the 73 tests from e.2b. The 60 accepted guest records retain
+their original runner revision (`7bba9e2`) and need no new fields.
+B2 remains NOT_RUN until verified deployment and successful execution.
+
 ## Kepler guest results
 
 Phase 13.2.2e.2c covers mechanism checks in environment V on a disconnected,

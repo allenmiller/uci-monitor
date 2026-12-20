@@ -5,6 +5,7 @@ import errno
 import os
 from pathlib import Path
 import platform
+import re
 import resource
 import stat
 import struct
@@ -376,6 +377,41 @@ def filter_call(number, code):
     require(ctypes.CDLL(None).prctl(22, 2, ctypes.byref(Program(4, instructions)), 0, 0) == 0)
 
 
+def b2_evidence(case, policy, facts):
+    """Measure only B2, before starting the application observation."""
+    facts["policy_uuid"] = policy.filesystem_uuid
+    if case != "B2.wrong-type":
+        return
+    path = policy.mountpoint
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        mid = mount_id(fd)
+        info = os.fstat(fd)
+        rows = [line.split() for line in Path("/proc/self/mountinfo").read_text().splitlines()
+                if line.partition(" ")[0] == str(mid)]
+        require(len(rows) == 1, "b2.visible-row")
+        row = rows[0]
+        require(len(row) >= 10 and row[-4] == "-" and row[4] == str(path)
+                and len(row[5]) + len(row[-1]) <= 1024, "b2.mount-fields")
+        fs = os.fstatvfs(fd)
+        facts["tmpfs"] = dict(namespace=os.stat("/proc/self/ns/mnt").st_ino,
+                              mount_id=mid, parent_id=int(row[1]), device=row[2],
+                              root=row[3], mountpoint=row[4], filesystem=row[-3],
+                              options=row[5].split(","), super_options=row[-1].split(","),
+                              inode=info.st_ino, st_dev=info.st_dev,
+                              blocks=fs.f_blocks, fragment_bytes=fs.f_frsize)
+        require(row[2] == f"{os.major(info.st_dev)}:{os.minor(info.st_dev)}",
+                "b2.descriptor-device")
+        sizes = [s for s in row[-1].split(",") if s.partition("=")[0] == "size"]
+        require(len(sizes) == 1, "b2.size-option")
+        match = re.fullmatch(r"size=([1-9][0-9]{0,9})([kKmM]?)", sizes[0])
+        require(match is not None, "b2.size-format")
+        unit = {"": 1, "k": 1024, "m": 1024**2}[match[2].lower()]
+        facts["tmpfs"]["size_bytes"] = int(match[1]) * unit
+    finally:
+        os.close(fd)
+
+
 def observe(p, path, barrier, end, reference, evidence=None):
     case = p["case"]
     facts = {} if evidence is None else evidence
@@ -432,6 +468,8 @@ def observe(p, path, barrier, end, reference, evidence=None):
                   inodes + int(case != "E2.equal" and case != "E2.bytes")]
     policy = DeploymentPolicy(path, Path("/") if case in ("B1.root", "F2.object") else path,
                               "ext4", uuid, *floors)
+    if case.startswith("B2."):
+        b2_evidence(case, policy, facts)
     baseline = counts()
     old = resource.getrlimit(resource.RLIMIT_NOFILE)
     iterations = 1000 if case == "F4.cycles" else 2 if case == "F1.quiet" else 1

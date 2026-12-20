@@ -641,3 +641,130 @@ class ComparisonReview(unittest.TestCase):
         result, trace = self.sample()
         with self.assertRaises(c.Failed):
             observe.compare_stable(dict(before=[]), result.observation, trace, [1])
+
+
+class B2Evidence(unittest.TestCase):
+    path = c.ROOT / "sample/parent/leaf"
+    mount_options = "rw,nosuid,nodev,noexec,relatime"
+    super_options = "rw,size=1024k,inode64"
+
+    def setUp(self):
+        self.p = ticket("B2.wrong-type")
+        self.policy = observe.DeploymentPolicy(self.path, self.path, "ext4",
+                                               self.p["a"]["uuid"], 1, 1)
+
+    def capture(self, super_options=None, device="0:12", repeated=False):
+        line = (f"19 80 {device} / {self.path} {self.mount_options} - tmpfs tmpfs "
+                f"{super_options or self.super_options}\n")
+        # A different row at the same path cannot choose the visible mount.
+        table = line.replace("19 80", "99 80") + line * (2 if repeated else 1)
+        facts = dict(namespace=dict(mnt=6))
+        with patch.object(observe, "os") as ops, \
+                patch.object(observe, "mount_id", return_value=19) as mid, \
+                patch.object(Path, "read_text", return_value=table):
+            ops.O_RDONLY, ops.O_DIRECTORY, ops.O_NOFOLLOW = os.O_RDONLY, os.O_DIRECTORY, os.O_NOFOLLOW
+            ops.open.return_value = 33
+            ops.major.return_value, ops.minor.return_value = 0, 12
+            ops.fstat.return_value = Mock(st_dev=12, st_ino=1)
+            ops.stat.return_value = Mock(st_ino=6)
+            ops.fstatvfs.return_value = Mock(f_blocks=256, f_frsize=4096, f_bavail=12, f_bfree=32)
+            try:
+                observe.b2_evidence(self.p["case"], self.policy, facts)
+            finally:
+                ops.close.assert_called_once_with(33)
+            mid.assert_called_once_with(33)
+            ops.fstatvfs.assert_called_once_with(33)
+        row = [len(self.path.parts), 19, 80, "0:12", "/", "tmpfs"]
+        facts.update(before=[row + ["rw", "rw"]], after=[row + ["rw", "rw"]])
+        return json.loads(json.dumps(dict(observations=facts, layers=[dict(mounted=[row, 12, 1])])))
+
+    def test_effective_policy_and_mount(self):
+        record = self.capture()
+        observations = record["observations"]
+        t = observations["tmpfs"]
+        self.assertEqual(t["options"], self.mount_options.split(","))
+        self.assertEqual(t["super_options"], self.super_options.split(","))
+        self.assertEqual(t["size_bytes"], 1048576)
+        self.assertEqual(t["blocks"] * t["fragment_bytes"], 1048576)
+        fixtures.verify_b2(self.p, record)
+        with tempfile.TemporaryDirectory() as d:
+            pin = c.publish(Path(d), "private.json", record)
+            raw = (Path(d) / "private.json").read_bytes()
+            self.assertEqual(c.digest(raw), pin)
+            fixtures.verify_b2(self.p, json.loads(raw))
+
+    def test_uuid_is_policy_value_and_must_match_ticket(self):
+        for case, expected in (("wrong-uuid", "b"), ("other-volume", "a"), ("sub-bind", "a")):
+            p = ticket("B2." + case)
+            for disk in ("a", "b"):
+                with self.subTest(case=case, disk=disk), patch.object(os, "open") as opened:
+                    policy = replace(self.policy, filesystem_uuid=p[disk]["uuid"])
+                    obs = {}
+                    observe.b2_evidence(p["case"], policy, obs)
+                    opened.assert_not_called()
+                    self.assertEqual(obs, {"policy_uuid": policy.filesystem_uuid})
+                    if disk == expected:
+                        fixtures.verify_b2(p, dict(observations=obs))
+                    else:
+                        with self.assertRaises(c.Failed):
+                            fixtures.verify_b2(p, dict(observations=obs))
+
+    def test_capture_precedes_acquisition_and_uses_same_policy(self):
+        p = ticket("B2.wrong-uuid")
+        evidence = {}
+        seen = []
+
+        def acquire(policy, *args, **kwargs):
+            self.assertEqual(evidence["policy_uuid"], policy.filesystem_uuid)
+            self.assertEqual(policy.filesystem_uuid, p["b"]["uuid"])
+            seen.append(policy)
+
+        def assess(policy, *args):
+            self.assertIs(policy, seen[0])
+            raise StopIteration
+
+        rows = [(1, 7, 5, "9:1", "/", "ext4", "rw", "rw")]
+        with patch.object(observe, "credentials", return_value={}), \
+                patch.object(observe, "mount", return_value=rows), \
+                patch.object(observe, "counts", return_value=(0, 1)), \
+                patch.object(observe, "os", stat=Mock(return_value=Mock(st_ino=6))), \
+                patch.object(observe.platform, "libc_ver", return_value=("", "")), \
+                patch.object(observe.linux_storage, "acquire_storage_observation", acquire), \
+                patch.object(observe, "assess_storage", assess), self.assertRaises(StopIteration):
+            observe.observe(p, self.path, None, float("inf"),
+                            dict(source="a", mounts=rows), evidence)
+
+    def test_disagreeing_mount_or_namespace(self):
+        for field, bad in (("namespace", 4), ("mount_id", 99), ("parent_id", 19),
+                           ("device", "0:23"), ("inode", 2), ("st_dev", 23),
+                           ("root", "/sub"), ("mountpoint", "/"), ("filesystem", "ext4")):
+            with self.subTest(field=field), self.assertRaises(c.Failed):
+                record = self.capture()
+                record["observations"]["tmpfs"][field] = bad
+                fixtures.verify_b2(self.p, record)
+
+    def test_restrictive_flags_are_per_mount(self):
+        for flag in ("nosuid", "nodev", "noexec"):
+            with self.subTest(flag=flag), self.assertRaises(c.Failed):
+                record = self.capture(self.super_options + "," + flag)
+                t = record["observations"]["tmpfs"]
+                t["options"].remove(flag)
+                fixtures.verify_b2(self.p, record)
+
+    def test_limit_and_measurement_must_both_match(self):
+        for field, value in (("blocks", 255), ("fragment_bytes", 8192), ("size_bytes", 0),
+                             ("super_options", ["rw", "size=512k"])):
+            with self.subTest(field=field), self.assertRaises(c.Failed):
+                record = self.capture()
+                record["observations"]["tmpfs"][field] = value
+                fixtures.verify_b2(self.p, record)
+        record = self.capture("rw,size=2m")
+        record["observations"]["tmpfs"]["blocks"] = 512
+        with self.assertRaises(c.Failed):
+            fixtures.verify_b2(self.p, record)
+
+    def test_ambiguous_or_incomplete_capture_closes_descriptor(self):
+        for args in (dict(repeated=True), dict(device="0:99"), dict(super_options="rw"),
+                     dict(super_options="rw,size=1m,size=2m"), dict(super_options="rw,size=1%")):
+            with self.subTest(args=args), self.assertRaises(c.Blocked):
+                self.capture(**args)

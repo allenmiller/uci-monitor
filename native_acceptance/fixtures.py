@@ -93,6 +93,40 @@ def visible(path):
         os.close(fd)
 
 
+def verify_b2(p, record):
+    """Compare the child's JSON with the pinned ticket and parent mount observations."""
+    obs = record["observations"]
+    expected = "b" if p["case"] == "B2.wrong-uuid" else "a"
+    check(obs.get("policy_uuid") == p[expected]["uuid"], "b2.policy-uuid")
+    if p["case"] != "B2.wrong-type":
+        return
+    t = obs.get("tmpfs")
+    require(isinstance(t, dict), "b2.tmpfs-evidence")
+    check(t["namespace"] == obs["namespace"]["mnt"] == p["namespace"]
+          != p["initial_namespace"], "b2.namespace")
+    path = ROOT / p["run"] / "parent" / "leaf"
+    check(t["mountpoint"] == str(path) and t["filesystem"] == "tmpfs"
+          and t["root"] == "/", "b2.tmpfs-target")
+    row = [len(path.parts), t["mount_id"], t["parent_id"], t["device"], "/", "tmpfs"]
+    layer, = record["layers"]
+    visible, device, inode = layer["mounted"]
+    check(row == list(visible) == obs["before"][-1][:6] == obs["after"][-1][:6]
+          and (t["st_dev"], t["inode"]) == (device, inode), "b2.visible-layer")
+    options = t["options"]
+    required = {"rw", "nosuid", "nodev", "noexec"}
+    check(len(set(options)) == len(options)
+          and required <= set(options) <= required | {"relatime"}, "b2.mount-options")
+    super_options = t["super_options"]
+    sizes = [s for s in super_options if s.partition("=")[0] == "size"]
+    check("rw" in super_options and "ro" not in super_options and "" not in super_options
+          and len(super_options) == len(set(super_options))
+          and len(sizes) == 1 and sizes[0].lower() in {"size=1024k", "size=1m", "size=1048576"},
+          "b2.super-options")
+    check(all(type(t[k]) is int and t[k] > 0 for k in ("blocks", "fragment_bytes", "size_bytes"))
+          and t["blocks"] * t["fragment_bytes"] == t["size_bytes"] == 1048576,
+          "b2.tmpfs-limit")
+
+
 class Fixture:
     def __init__(self):
         self.layers = []
@@ -347,6 +381,8 @@ class Fixture:
             code = record.get("observations", {}).get("checkpoint", "observer.exit")
             check(os.waitstatus_to_exitcode(status) != 2, code)
             require(status == 0 and 0 < len(raw) <= 65536, code)
+            if self.case.startswith("B2."):
+                verify_b2(p, record)
             check(not change or self.bound, "fixtures.barrier-missing")
             if self.case == "F2.object":
                 raw = record["observations"]["walks"][1][-1]
