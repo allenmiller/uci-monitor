@@ -915,3 +915,324 @@ class Churn(unittest.TestCase):
             with self.assertRaises(InterruptedError):
                 fixtures.visible(Path("/mock"))
             api.close.assert_called_once_with(88)
+
+
+class E3Evidence(unittest.TestCase):
+    def capture(self, mount, superblock):
+        from tests.test_linux_storage import Script, POLICY, EXPECTED, Role, ROOT, DATA
+        script = Script()
+        script.flags = int("ro" in (mount, superblock))
+        script.tables = [ROOT + DATA.replace("rw", mount, 1).replace("fake rw", "fake " + superblock)] * 4
+        trace = observe.Trace(POLICY.archive_directory, None)
+        with patch.object(observe.linux_storage._Linux, "sample", side_effect=script.sample) as sample:
+            script.sample = trace.sample
+            obs = observe.linux_storage.acquire_storage_observation(
+                POLICY, Role.COLLECTOR, EXPECTED, operations=script)
+            facts = {}
+            observe.retain_e3(facts, obs, trace)
+            sample.assert_called_once_with(3)
+        self.assertFalse(script.handles)
+        return facts["e3"], trace, obs
+
+    def record(self, case="E3.writable", flags=("rw", "rw")):
+        from tests.test_linux_storage import VALUE
+        sample, trace, _ = self.capture(*flags)
+        p = ticket(case)
+        p["a"].update(device="8:2", uuid=VALUE)
+        p["namespace"] = 1
+        root = [1, 10, 1, "8:1", "/", "ext4", "rw", "rw"]
+        leaf = [7, 20, 10, "8:2", "/", "ext4", *flags]
+        dev = os.makedev(8, 2)
+        walk = [[0o40755, 0, 0, os.makedev(8, 1), i+2, 10] for i in range(6)]
+        walk.append([0o40700, p["uid"], p["gid"], dev, 2, 20])
+        obs = dict(e3=sample, capacity=trace.samples, iteration=1, cycles=1, walks=[walk, walk],
+                   before=[root, leaf], after=[root, leaf], namespace={"mnt": 1},
+                   uuid=[[0, 17, 16, VALUE]] * 2)
+        return p, dict(observations=json.loads(json.dumps(obs)),
+                       reference=dict(source="a", valid=True, mounts=[tuple(root), tuple(leaf)]),
+                       layers=[dict(mounted=(tuple(leaf[:6]), dev, 2))])
+
+    def test_same_counters_distinct_flags(self):
+        writable, bind, superblock = [self.capture(*flags)[0] for flags in
+                                      (("rw", "rw"), ("ro", "rw"), ("rw", "ro"))]
+        self.assertIs(writable.pop("read_only"), False)
+        self.assertIs(bind.pop("read_only"), True)
+        self.assertIs(superblock.pop("read_only"), True)
+        self.assertEqual(writable, bind)
+        self.assertEqual(bind, superblock)
+        self.assertEqual(writable["counters"], [4096, 100, 90, 80, 50, 40, 30])
+
+    def test_effective_flags(self):
+        for case, flags in (("writable", ("rw", "rw")), ("bind-ro", ("ro", "rw")),
+                            ("super-ro", ("rw", "ro")), ("super-ro", ("ro", "ro"))):
+            with self.subTest(case=case, flags=flags):
+                fixtures.verify_e3(*self.record("E3." + case, flags))
+
+    def test_wrong_variant(self):
+        for case, flags in (("writable", ("ro", "rw")), ("bind-ro", ("rw", "ro")),
+                            ("super-ro", ("ro", "rw"))):
+            with self.subTest(case=case), self.assertRaises(c.Failed):
+                fixtures.verify_e3(*self.record("E3." + case, flags))
+
+    def test_read_only_cannot_report_writable(self):
+        for case, flags in (("bind-ro", ("ro", "rw")), ("super-ro", ("rw", "ro"))):
+            p, record = self.record("E3." + case, flags)
+            record["observations"]["e3"]["read_only"] = False
+            with self.subTest(case=case), self.assertRaises(c.Failed):
+                fixtures.verify_e3(p, record)
+
+    def test_missing_or_not_boolean(self):
+        p, record = self.record()
+        sample = record["observations"]["e3"]
+        del sample["read_only"]
+        with self.assertRaises(c.Failed):
+            fixtures.verify_e3(p, record)
+        for value in (True, 0, None, "false"):
+            sample["read_only"] = value
+            with self.subTest(value=value), self.assertRaises(c.Failed):
+                fixtures.verify_e3(p, record)
+        del record["observations"]["e3"]
+        with self.assertRaises(c.Blocked):
+            fixtures.verify_e3(p, record)
+
+    def test_wrong_sample_association(self):
+        for key, value in (("counters", [1]*7), ("window", "W1"), ("sample_index", 1),
+                           ("namespace", 4), ("mount_id", 10), ("inode", 44),
+                           ("device", "8:1"), ("uuid", str(UUID(int=7)))):
+            p, record = self.record()
+            record["observations"]["e3"][key] = value
+            with self.subTest(key=key), self.assertRaises(c.Failed):
+                fixtures.verify_e3(p, record)
+
+    def test_independent_mount_and_walk(self):
+        p, record = self.record()
+        record["observations"]["before"][-1][-2] = "ro"
+        with self.assertRaises(c.Failed):
+            fixtures.verify_e3(p, record)
+        p, record = self.record()
+        record["observations"]["walks"][1][-1][-1] = 30
+        with self.assertRaises(c.Failed):
+            fixtures.verify_e3(p, record)
+
+    def test_foreign_walk_and_duplicate_sample(self):
+        _, trace, obs = self.capture("rw", "rw")
+        _, _, other = self.capture("rw", "rw")
+        with self.assertRaises(c.Failed):
+            observe.retain_e3({}, Mock(capacity=other.capacity, directory=obs.directory,
+                                      identity=obs.identity), trace)
+        trace.samples *= 2
+        with self.assertRaises(c.Failed):
+            observe.retain_e3({}, obs, trace)
+
+
+class Retention(unittest.TestCase):
+    def acquisition(self, case):
+        """Run the real coordinator and assessment against scripted Linux operations."""
+        from tests.test_linux_storage import Script, EXPECTED, ROOT, DATA, VALUE
+        p = ticket(case)
+        p.update(namespace=1, uid=EXPECTED.uid, gid=EXPECTED.gid)
+        p["a"].update(device="8:2", uuid=VALUE)
+        p["b"]["device"] = "8:3"
+        path = c.ROOT / p["run"] / "parent" / "leaf"
+        s = Script()
+        prefix = case == "G4.prefix"
+        for sample in s.samples:
+            sample.docs = [b.replace(b"Groups: 8 7 8", b"Groups:") for b in sample.docs]
+        for start in (0, 10):
+            for i in range(8):
+                if i < 6:
+                    mode = 0o40775 if prefix and i == 5 else 0o40755
+                    s.metadata[start+i] = (mode, 0, 0, (8, 1), i+2)
+                    s.mounts[start+i] = 10
+                    s.answers[i, os.W_OK] = (-1, errno.EACCES)
+                else:
+                    s.metadata[start+i] = (0o40700, p["uid"], p["gid"], (8, 2), 2)
+                    s.mounts[start+i] = 20
+        readonly = case == "G3.wrong"
+        s.flags = int(readonly)
+        data = DATA.replace("/example/data", str(path))
+        remount = data.replace("rw", "ro", 1)
+        initial = ROOT + (remount if readonly else data)
+        final = initial
+        if prefix:
+            final += data.replace("20 10 8:2", "21 20 8:3")
+        if case == "G3.disputed":
+            final = ROOT + remount
+        if case == "G3.absent":
+            initial = final = ROOT
+            for fd in (6, 7, 16, 17):
+                s.metadata[fd] = (0o40755, 0, 0, (8, 1), 8)
+                s.mounts[fd] = 10
+            s.answers[6, os.W_OK] = (-1, errno.EACCES)
+            s.uuids = [p["system"]["uuid"]] * 2
+        s.tables = [initial]*2 + [final]*2
+        row = [7, 20, 10, "8:2", "/", "ext4"]
+        before = [[1, 10, 1, "8:1", "/", "ext4", "rw", "rw"],
+                  row + ["ro" if readonly else "rw", "rw"]]
+        after = before
+        layers = [dict(mounted=[row, os.makedev(8, 2), 2])]
+        if case == "G3.absent":
+            before = after = before[:1]
+            layers = []
+        if prefix:
+            upper = [7, 21, 20, "8:3", "/", "ext4"]
+            after = before + [upper + ["rw", "rw"]]
+            layers.append(dict(covered=layers[0]["mounted"], mounted=[upper, os.makedev(8, 3), 2]))
+        if case == "G3.disputed":
+            after = [before[0], row + ["ro", "rw"]]
+        facts = {}
+        ref = dict(source="a", mounts=before, valid=case.startswith("D1."))
+        original = observe.linux_storage.acquire_storage_observation
+
+        def acquire(policy, role, expected, operations):
+            if case in ("G2.invalid", "G3.wrong"):
+                self.assertEqual(facts["policy_uuid"], policy.filesystem_uuid)
+            if case.startswith("D1."):
+                self.assertEqual(facts["expected_identity"]["uid"], expected.uid)
+            with patch.object(observe.linux_storage._Linux, "get_uuid", side_effect=s.get_uuid), \
+                    patch.object(observe.linux_storage._Linux, "sample", side_effect=s.sample), \
+                    patch.object(observe.os, "fstat"):
+                s.get_uuid, s.sample = operations.get_uuid, operations.sample
+                result = original(policy, role, expected, operations=s)
+            self.assertFalse(s.handles)
+            for start in (0, 10):
+                operations.walks.append([[*s.metadata[j][:3], os.makedev(*s.metadata[j][3]),
+                                          s.metadata[j][4], s.mounts[j]]
+                                         for j in range(start, start + (6 if prefix else 7))])
+            operations.calls = [[m, *s.answers.get((fd, m), (0, 0))] for fd, m in s.calls]
+            return result
+
+        with patch.object(observe, "credentials", return_value={k: ["0", "0", "4294967295"]
+                                                                for k in ("uid", "gid")}), \
+                patch.object(observe, "mount", side_effect=[before, after]), \
+                patch.object(observe, "counts", return_value=(4, 1)), \
+                patch.object(observe, "os", wraps=os) as api, \
+                patch.object(observe.threading, "get_native_id", return_value=71), \
+                patch.object(observe.linux_storage, "acquire_storage_observation", acquire):
+            api.stat.side_effect = lambda name: Mock(st_dev=4, st_ino=2 if name.endswith("user") else 1)
+            api.getuid.return_value, api.getgid.return_value = p["uid"], p["gid"]
+            api.X_OK, api.R_OK, api.W_OK = os.X_OK, os.R_OK, os.W_OK
+            observe.observe(p, path, Mock() if case in fixtures.CHANGES else None, float("inf"), ref, facts)
+        return p, dict(observations=json.loads(json.dumps(facts)), reference=ref, layers=layers,
+                       barrier=["W0", "change", "held", "W1-finalized"])
+
+    def test_mismatches(self):
+        for case in ("G2.invalid", "G3.wrong"):
+            p, record = self.acquisition(case)
+            fixtures.verify_mismatch(p, record)
+            obs = record["observations"]
+            if case == "G3.wrong":
+                fixtures.verify_e3(p, record)
+                self.assertIs(obs["e3"]["read_only"], True)
+                self.assertEqual(obs["assessed_capacity"], "unavailable")
+                obs["checks"].append("filesystem_read_only: blocked")
+                with self.assertRaises(c.Failed):
+                    fixtures.verify_mismatch(p, record)
+                obs["checks"].pop()
+            for field, value in (("policy_uuid", p["a"]["uuid"]), ("uuid", [])):
+                with self.subTest(case=case, field=field), self.assertRaises(c.Failed):
+                    fixtures.verify_mismatch(p, dict(record, observations=dict(obs, **{field: value})))
+
+    def test_g3_flags(self):
+        for variant, flags in (("writable", ("rw", "rw")), ("bind-ro", ("ro", "rw")),
+                               ("super-ro", ("rw", "ro"))):
+            p, record = E3Evidence().record("G3." + variant, flags)
+            fixtures.verify_e3(p, record)
+            record["observations"]["e3"]["read_only"] = variant == "writable"
+            with self.assertRaises(c.Failed):
+                fixtures.verify_e3(p, record)
+
+    def test_no_discarded_sample(self):
+        for case in ("G3.disputed", "G3.absent"):
+            with self.subTest(case=case):
+                _, record = self.acquisition(case)
+                facts = record["observations"]
+                self.assertNotIn("capacity", facts)
+                self.assertNotIn("e3", facts)
+
+    def test_service_profile(self):
+        for case in ("D1.profile", "D1.mismatch"):
+            p, record = self.acquisition(case)
+            obs = record["observations"]
+            fixtures.verify_profile(p, obs)
+            for field in ("expected_identity", "actual_identity"):
+                wrong = dict(obs[field], supplementary_gids=[77])
+                with self.assertRaises(c.Failed):
+                    fixtures.verify_profile(p, dict(obs, **{field: wrong}))
+            obs["expected_identity"]["uid"] += 1
+            with self.assertRaises(c.Failed):
+                fixtures.verify_profile(p, obs)
+
+    def test_prefix_projection(self):
+        p, record = self.acquisition("G4.prefix")
+        fixtures.verify_prefix(p, record)
+        prefix = record["observations"]["ancestors"]
+        self.assertEqual(len(prefix), 6)
+        for field, value in (("access", {}), ("path", "/wrong"), ("object", [])):
+            old = prefix[-1][field]
+            prefix[-1][field] = value
+            with self.assertRaises(c.Failed):
+                fixtures.verify_prefix(p, record)
+            prefix[-1][field] = old
+        record["layers"][-1]["mounted"][0][1] += 1
+        with self.assertRaises(c.Failed):
+            fixtures.verify_prefix(p, record)
+
+    def test_cycle_count_failure(self):
+        facts = {"iteration": 918}
+        with patch.object(observe, "counts", return_value=(5, 1)) as counts:
+            with self.assertRaises(c.Failed):
+                observe.check_counts("F4.cycles", facts, (4, 1), "iteration")
+            counts.assert_called_once_with()
+        self.assertEqual(facts["cycle_counts"], dict(stage="iteration", iteration=918,
+                                                    baseline=(4, 1), observed=(5, 1)))
+
+    def test_bounded_cycle_counts(self):
+        facts = {}
+        with patch.object(observe, "counts", return_value=(4, 1)) as counts:
+            for i in range(1, 1001):
+                facts["iteration"] = i
+                observe.check_counts("F4.cycles", facts, (4, 1), "iteration")
+            observe.check_counts("F4.cycles", facts, (4, 1), "final")
+            self.assertEqual(counts.call_count, 1001)
+        self.assertEqual(facts["cycle_counts"]["iteration"], 1000)
+        self.assertEqual(facts["cycle_counts"]["stage"], "final")
+        self.assertLess(len(json.dumps(facts)), 200)
+
+    def allocation(self):
+        p = ticket("F1.allocation")
+        dev = os.makedev(9, 2)
+        actor = fixtures.Fixture()
+        actor.case, actor.run_id, actor.path = p["case"], p["run"], Path("/mock")
+        actor.before = {fixtures.A: (dev, 2), fixtures.B: (os.makedev(9, 3), 2)}
+        def identity(path):
+            return actor.before.get(path, (dev, 71))
+        with patch.object(fixtures, "identity", side_effect=identity), \
+                patch.object(fixtures, "mount", return_value=[]), \
+                patch.object(fixtures, "os") as api, patch.object(Path, "open") as opened, \
+                patch.object(Path, "unlink") as unlink:
+            api.fstat.return_value = Mock(st_dev=dev, st_ino=71, st_blocks=128, st_size=65536)
+            actor.transition()
+            opened.return_value.__enter__.return_value.write.assert_called_once_with(bytes(65536))
+            api.fsync.assert_called_once()
+            api.fstat.assert_called_once()
+            unlink.assert_called_once()
+            self.assertFalse(actor.created)
+        return p, dict(allocation=actor.allocation, barrier=["W0", "change", "held", "W1-finalized"],
+                       layers=[dict(mounted=([7, 20, 10, "9:2", "/", "ext4"], dev, 2))])
+
+    def test_allocation_retention(self):
+        p, record = self.allocation()
+        with patch.object(Path, "lstat", side_effect=FileNotFoundError):
+            fixtures.verify_allocation(p, record)
+        self.assertTrue(record["allocation"]["absent_after_window"])
+        with patch.object(Path, "lstat", return_value=Mock()), self.assertRaises(c.Failed):
+            fixtures.verify_allocation(p, record)
+
+    def test_allocation_association(self):
+        p, record = self.allocation()
+        for field, value in (("blocks", 0), ("descriptor", (0, 7)), ("synced", False),
+                             ("before_unlink", (1, 1)), ("unlinked", False), ("name", "unknown")):
+            item = dict(record["allocation"], **{field: value})
+            with self.subTest(field=field), self.assertRaises(c.Failed):
+                fixtures.verify_allocation(p, dict(record, allocation=item))

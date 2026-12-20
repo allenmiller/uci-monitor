@@ -13,7 +13,7 @@ import time
 
 from .contract import ROOT, Failed, checkpoint, require, check, digest, inspect_guest
 from .matrix import select
-from .observe import mount, counters, mount_id
+from .observe import READ_ONLY_CASES, mount, counters, mount_id
 
 A, B = ROOT / "a", ROOT / "b"
 CHANGES = {"F1.allocation", "F2.object", "F2.mount", "F2.restriction",
@@ -142,6 +142,116 @@ def verify_churn(p, record):
         check(window["indices"] == obs["indices"] == indices
               and window["access"] == obs["access"] == expected,
               "churn.probes")
+
+
+def verify_e3(p, record):
+    """Compare the restricted W0 sample with the ticket and owned archive bind."""
+    obs = record["observations"]
+    sample = obs.get("e3")
+    require(isinstance(sample, dict), "e3.missing")
+    ref = record["reference"]
+    check(ref["valid"] == (p["case"] != "G3.wrong") and ref["source"] == "a" and len(ref["mounts"]) == 2
+          and [list(row) for row in ref["mounts"]] == obs["before"] == obs["after"],
+          "e3.topology")
+    root, row = obs["before"]
+    allowed = {"writable": {("rw", "rw")}, "bind-ro": {("ro", "rw")},
+               "super-ro": {("rw", "ro"), ("ro", "ro")}, "wrong": {("ro", "rw")}}
+    flags = tuple(row[6:])
+    check(flags in allowed[p["case"].split(".")[1]], "e3.variant")
+    check(sample.get("read_only") is ("ro" in flags), "e3.read-only")
+    values = sample.get("counters")
+    check(sample.get("window") == "W0" and type(sample.get("sample_index")) is int
+          and sample["sample_index"] == 0 and obs["iteration"] == obs["cycles"] == 1
+          and isinstance(values, list) and len(values) == 7 and all(type(v) is int for v in values)
+          and obs["capacity"] == [values],
+          "e3.capacity")
+    layer, = record["layers"]
+    visible_row, dev, inode = layer["mounted"]
+    first, last = obs["walks"]
+    path = ROOT / p["run"] / "parent" / "leaf"
+    check(sample.get("namespace") == obs["namespace"]["mnt"] == p["namespace"]
+          != p["initial_namespace"] and first == last and len(first) == len(path.parts)
+          and first[-1][3:] == [dev, inode, row[1]] and sample.get("inode") == inode
+          and sample.get("mount_id") == row[1] != root[1], "e3.object")
+    expected = [len(path.parts), row[1], root[1], p["a"]["device"], "/", "ext4"]
+    check(list(visible_row) == row[:6] == expected
+          and sample.get("device") == f"{os.major(dev)}:{os.minor(dev)}" == p["a"]["device"]
+          and sample.get("uuid") == p["a"]["uuid"]
+          and obs["uuid"] == [[0, 17, 16, p["a"]["uuid"]]] * 2, "e3.storage")
+
+
+def verify_mismatch(p, record):
+    obs = record["observations"]
+    actual = p["a"]
+    check(obs.get("policy_uuid") == p["b"]["uuid"] != actual["uuid"], "mismatch.policy")
+    layer, = record["layers"]
+    row, dev, inode = layer["mounted"]
+    depth = len((ROOT / p["run"] / "parent" / "leaf").parts)
+    check(record["reference"]["source"] == "a" and not record["reference"]["valid"]
+          and obs["namespace"]["mnt"] == p["namespace"]
+          and obs["before"] == obs["after"] and list(row) == obs["before"][-1][:6]
+          and row[0] == depth and row[2] == obs["before"][0][1]
+          and row[3] == actual["device"] == f"{os.major(dev)}:{os.minor(dev)}"
+          and len(obs["walks"]) == 2 and all(len(w) == depth and w[-1][3:] == [dev, inode, row[1]]
+                                            for w in obs["walks"])
+          and obs["uuid"] == [[0, 17, 16, actual["uuid"]]] * 2, "mismatch.backing")
+    reasons = {item.split(":")[0] for item in obs["checks"]}
+    check("uuid_mismatch" in reasons and not reasons.intersection(
+          {"storage_identity_valid", "filesystem_read_only"}), "mismatch.assessment")
+    if p["case"] == "G3.wrong":
+        check(obs.get("assessed_capacity") == "unavailable", "mismatch.capacity")
+
+
+def verify_profile(p, obs):
+    uid, gid = p["uid"], p["gid"]
+    check(obs.get("expected_identity") == dict(uid=uid + int(p["case"] == "D1.mismatch"),
+                                               gid=gid, supplementary_gids=[]), "d1.expected")
+    check(obs.get("actual_identity") == dict(uid=[uid]*4, gid=[gid]*4,
+                                            supplementary_gids=[]), "d1.actual")
+
+
+def verify_allocation(p, record):
+    item = record["allocation"]
+    layer, = record["layers"]
+    row, dev, _ = layer["mounted"]
+    check(record["barrier"] == ["W0", "change", "held", "W1-finalized"]
+          and item["name"] == p["run"] and item["created"] == item["descriptor"] == item["before_unlink"]
+          and item["created"][0] == dev and f"{os.major(dev)}:{os.minor(dev)}" == row[3] == p["a"]["device"],
+          "allocation.association")
+    check(item["synced"] is True and item["unlinked"] is True and item["size"] == 65536
+          and item["blocks"] > 0, "allocation.operation")
+    try:
+        (A / p["run"]).lstat()
+    except FileNotFoundError:
+        item["absent_after_window"] = True
+    else:
+        check(False, "allocation.remaining")
+
+
+def verify_prefix(p, record):
+    obs = record["observations"]
+    parent = ROOT / p["run"] / "parent"
+    paths = [*reversed(parent.parents), parent]
+    first, second = obs["walks"]
+    prefix = obs["ancestors"]
+    check(first == second and len(prefix) == len(first) == len(paths)
+          and first[-1][:3] == [stat.S_IFDIR | 0o775, 0, 0], "prefix.walks")
+    for path, component, raw in zip(paths, prefix, first, strict=True):
+        check(component == dict(path=str(path), status="present", access=None, object=raw),
+              "prefix.projection")
+    lower, upper = record["layers"]
+    check(record["barrier"] == ["W0", "change", "held", "W1-finalized"]
+          and lower["mounted"] == upper["covered"]
+          and upper["mounted"][0][2] == lower["mounted"][0][1]
+          and len(obs["before"]) == 2 and len(obs["after"]) == 3
+          and all(r in obs["after"] for r in obs["before"])
+          and obs["namespace"]["mnt"] == p["namespace"], "prefix.transition")
+    for layer, key, table in ((lower, "a", "before"), (upper, "b", "after")):
+        row, dev, _ = layer["mounted"]
+        check(list(row) in [r[:6] for r in obs[table]] and row[0] == len(paths)+1
+              and row[3] == p[key]["device"] == f"{os.major(dev)}:{os.minor(dev)}",
+              "prefix.backing")
+    check(list(upper["mounted"][0]) not in [r[:6] for r in obs["before"]], "prefix.new-layer")
 
 
 def verify_b2(p, record):
@@ -374,16 +484,24 @@ class Fixture:
             self.bind(B, self.other)
             check(mount(self.other)[-1][3] == mount(B)[-1][3], "fixtures.unrelated-bind")
         else:
+            require(self.case == "F1.allocation")
             require(os.path.samefile(A, self.path))
             extra = A / self.run_id
             with extra.open("xb") as f:
                 self.remember(extra)
+                self.allocation = dict(name=extra.name, created=self.created[-1][1])
                 f.write(bytes(65536))
                 f.flush()
                 os.fsync(f.fileno())
-                check(os.fstat(f.fileno()).st_blocks > 0)
-            check(identity(extra)[:2] == self.created[-1][1])
+                info = os.fstat(f.fileno())
+                self.allocation.update(synced=True, descriptor=(info.st_dev, info.st_ino),
+                                       size=info.st_size, blocks=info.st_blocks)
+                check(info.st_blocks > 0 and info.st_size == 65536 and
+                      (info.st_dev, info.st_ino) == self.created[-1][1], "allocation.descriptor")
+            self.allocation["before_unlink"] = identity(extra)[:2]
+            check(self.allocation["before_unlink"] == self.created[-1][1], "allocation.path")
             extra.unlink()
+            self.allocation["unlinked"] = True
             self.created.pop()
 
     def observe(self, p, end, record):
@@ -425,7 +543,11 @@ class Fixture:
             raw = parent.recv(65537)
             if raw == b"change":
                 require(change)
-                self.transition()
+                try:
+                    self.transition()
+                finally:
+                    if self.case == "F1.allocation" and hasattr(self, "allocation"):
+                        record["allocation"] = self.allocation
                 record["barrier"] = ["W0", "change", "held"]
                 parent.send(b"held")
                 raw = parent.recv(65537)
@@ -438,12 +560,22 @@ class Fixture:
             require(status == 0 and 0 < len(raw) <= 65536, code)
             if self.case.startswith("B2."):
                 verify_b2(p, record)
+            if self.case in READ_ONLY_CASES:
+                verify_e3(p, record)
+            if self.case in ("G2.invalid", "G3.wrong"):
+                verify_mismatch(p, record)
+            if self.case in ("D1.profile", "D1.mismatch"):
+                verify_profile(p, record["observations"])
             check(not change or self.bound, "fixtures.barrier-missing")
             if self.case == "F2.object":
                 raw = record["observations"]["walks"][1][-1]
                 check((raw[3], raw[4], *raw[:3]) == self.objects["replacement"], "object.observed")
             if change:
                 record["barrier"].append("W1-finalized")
+            if self.case == "G4.prefix":
+                verify_prefix(p, record)
+            if self.case == "F1.allocation":
+                verify_allocation(p, record)
             if self.case == "B5.churn":
                 check(visible(self.other) == self.stack[-1][1], "churn.final-held")
                 verify_churn(p, record)

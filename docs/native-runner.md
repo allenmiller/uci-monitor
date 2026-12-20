@@ -373,6 +373,73 @@ release alongside the previous releases, recheck the unchanged application
 and immutable runtime, and verify source hashes, permissions and isolated
 import origins before issuing tickets.
 
+### Published consolidated runner evidence revision
+
+The E3 preflight stopped before issuing tickets. The previous runner
+checked the descriptor read-only bit during acquisition but omitted it from
+the export. The accepted revision retains the Boolean in
+`observations.e3.read_only` from the same W0 capacity acquisition.
+The seven-counter array is unchanged. The single sample at index zero
+must match the retained counters, finalized primary walk, namespace,
+mount ID, device, inode and UUID. No additional filesystem call is needed.
+
+Compare the private export with the ticket and the administrator's
+archive bind on A. Require agreement across both walks and the before
+and after mount tables. The descriptor flag must agree with the effective
+mount and superblock flags independently of the account's write probe.
+
+| Variant | Per-mount | Superblock | Descriptor ST_RDONLY |
+| --- | --- | --- | --- |
+| E3.writable, G3.writable | rw | rw | false |
+| E3.bind-ro, G3.bind-ro, G3.wrong | ro | rw | true |
+| E3.super-ro, G3.super-ro | rw or ro | ro | true |
+
+Filesystem writability alone establishes neither account access nor
+service readiness. For G3.wrong, retain the raw restriction from A even
+though policy expects B. The assessment must report the UUID mismatch,
+withhold trusted identity and assessed capacity, and suppress the
+filesystem read-only finding. G3.absent and G3.disputed export no discarded
+capacity sample or associated flag.
+
+The following fields remain private. Compare them independently after
+export against the ticket, fixture and synchronization records.
+
+- G2.invalid and G3.wrong retain `policy_uuid` from the policy before
+  acquisition. Compare B against the actual A bind, descriptor device,
+  visible mount and both A UUID queries.
+- D1.profile and D1.mismatch separate `expected_identity` from
+  `actual_identity`. Compare the requested UID, GID and supplementary
+  groups with the observed real, effective, saved and filesystem IDs
+  and groups. Only the expected UID changes for the mismatch.
+- F1.allocation records the created object, descriptor identity, size,
+  allocated blocks, completed synchronization, pre-unlink identity and
+  successful unlink. After W1, one read-only pathname check confirms
+  absence. The allocation and release still occur before the held reply.
+- F4.cycles retains the baseline and latest descriptor and thread counts,
+  iteration and stage before comparison. A mismatch preserves that
+  comparison. The runner reuses existing enumerations.
+- G4.prefix exports the reconciled ancestors with their paths, status,
+  metadata and null access. Compare the projection against both pinned
+  walks and the administrator's A-to-B transition below the unsafe parent.
+
+A3 still needs independent filter qualification, D2 needs independent
+per-mount mapping evidence and F3 needs verified prior-record pairing.
+D4.unexplained and F5.withdrawal remain gated. This revision does not
+implement those prerequisites.
+
+The intermediate E3 candidate passed 97 synthetic runner tests. The
+published consolidated runner passed 106, including nine more tests.
+The complete prospective
+delivery script measured 56,166 bytes with a fixed-width placeholder
+revision. Rebuild and reverify the exact published envelope before
+delivery against the unchanged 65,536-byte ceiling.
+
+At publication the six E1.accounting, E3.writable and F1.quiet role
+records remain NOT_RUN. The 78 accepted records retain
+their original evidence and revisions (60 on `7bba9e2`, 14 on `bdf89ca`
+and four on `a333eb2`). The remaining 84 selectable guest records are
+NOT_RUN. These fields apply only to new records on the revised runner.
+
 ## Kepler guest results
 
 Phase 13.2.2e.2c covers mechanism checks in environment V on a disconnected,

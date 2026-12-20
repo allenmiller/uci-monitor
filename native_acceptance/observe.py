@@ -298,8 +298,20 @@ def evaluate(case, result, trace, facts):
     facts.update(conversions=trace.conversions, exhaustion=trace.exhaustion,
                  indices=trace.access_indices, state=obs.state.value, checks=[c.diagnostic for c in report.checks],
                  readiness=report.readiness.value, retry=report.retry.value,
-                 access=trace.calls, walks=trace.walks, capacity=trace.samples,
+                 access=trace.calls, walks=trace.walks,
                  uuid=trace.uuid, peak=trace.peak, sample_errors=trace.sample_errors)
+    if case not in ("G3.absent", "G3.disputed"):
+        facts["capacity"] = trace.samples
+    if case == "G3.wrong":
+        check(result.evidence is not None and result.evidence.capacity.measurement is None
+              and "storage_identity_valid" not in names and "filesystem_read_only" not in names,
+              "mismatch.withheld")
+        facts["assessed_capacity"] = result.evidence.capacity.acquisition.value
+    if case in ("D1.profile", "D1.mismatch"):
+        profile = obs.credentials
+        check(profile is not None, "d1.credentials")
+        facts["actual_identity"] = dict(uid=list(astuple(profile.uid)), gid=list(astuple(profile.gid)),
+                                        supplementary_gids=list(profile.supplementary_gids))
     check(not trace.live and report.readiness.value != "ready", "observe.descriptors-or-ready")
     check(result.evidence is None or not result.evidence.directory.context_verified, "observe.context")
     check("acquisition_cleanup_failed" not in names, "observe.provider-cleanup")
@@ -313,6 +325,14 @@ def evaluate(case, result, trace, facts):
             check(len(trace.samples) == 1, "transition.capacity")
         if case == "G4.prefix":
             check(obs.ancestors and "ancestor_writable" in names, "observe.prefix")
+            facts["ancestors"] = []
+            for part in obs.ancestors:
+                meta = part.metadata
+                check(meta is not None and part.access is None, "prefix.access")
+                identity = [meta.mode, meta.uid, meta.gid, os.makedev(*meta.device),
+                            meta.inode, meta.mount_id]
+                facts["ancestors"].append(dict(path=str(part.path), status=part.status.value,
+                                               access=part.access, object=identity))
         return
     if case == "B5.stack":
         check(len(trace.walks) == 2 and trace.walks[0] == trace.walks[1], "stack.repeat")
@@ -422,6 +442,30 @@ def evaluate(case, result, trace, facts):
                   sorted(structure(facts["maps"][key])))
 
 
+READ_ONLY_CASES = {"E3.writable", "E3.bind-ro", "E3.super-ro",
+                   "G3.writable", "G3.bind-ro", "G3.super-ro", "G3.wrong"}
+
+
+def retain_e3(facts, obs, trace):
+    """Export the application's single primary-window sample without resampling."""
+    sample = obs.capacity
+    check(sample is not None and obs.directory is not None and obs.identity is not None
+          and sample.matches_finalized_walk(obs.directory)
+          and sample.window is obs.identity.trace.window
+          and sample.namespace == obs.identity.trace.namespace, "e3.window")
+    storage = obs.identity.evidence
+    meta = sample.metadata
+    values = list(astuple(sample.evidence.measurement))
+    check(type(sample.read_only) is bool and trace.samples == [values], "e3.sample")
+    check(storage.uuid is not None and storage.uuid.device == meta.device
+          and storage.effective_mount_id == meta.mount_id
+          and obs.identity.trace.inode == meta.inode, "e3.identity")
+    facts["e3"] = dict(window="W0", sample_index=0, counters=values,
+                       read_only=sample.read_only, namespace=sample.namespace[1],
+                       device="%d:%d" % meta.device, inode=meta.inode,
+                       mount_id=meta.mount_id, uuid=storage.uuid.value)
+
+
 def compare_stable(facts, obs, trace, topology):
     check(obs.state.value == "coherent" and obs.identity is not None, "stable.coherence")
     storage = obs.identity.evidence
@@ -457,7 +501,7 @@ def filter_call(number, code):
 
 
 def b2_evidence(case, policy, facts):
-    """Measure only B2, before starting the application observation."""
+    """Pin the effective expectation before acquisition. Only B2 measures tmpfs."""
     facts["policy_uuid"] = policy.filesystem_uuid
     if case != "B2.wrong-type":
         return
@@ -489,6 +533,14 @@ def b2_evidence(case, policy, facts):
         facts["tmpfs"]["size_bytes"] = int(match[1]) * unit
     finally:
         os.close(fd)
+
+
+def check_counts(case, facts, baseline, stage):
+    observed = counts()
+    if case == "F4.cycles":
+        facts["cycle_counts"] = dict(baseline=baseline, observed=observed,
+                                     iteration=facts["iteration"], stage=stage)
+    check(observed == baseline, "observe.counts" if stage == "iteration" else "observe.final-profile")
 
 
 def observe(p, path, barrier, end, reference, evidence=None):
@@ -547,9 +599,14 @@ def observe(p, path, barrier, end, reference, evidence=None):
                   inodes + int(case != "E2.equal" and case != "E2.bytes")]
     policy = DeploymentPolicy(path, Path("/") if case in ("B1.root", "F2.object") else path,
                               "ext4", uuid, *floors)
-    if case.startswith("B2."):
+    if case.startswith("B2.") or case in ("G2.invalid", "G3.wrong"):
         b2_evidence(case, policy, facts)
+    if case in ("D1.profile", "D1.mismatch"):
+        facts["expected_identity"] = dict(uid=expected.uid, gid=expected.gid,
+                                          supplementary_gids=list(expected.supplementary_gids))
     baseline = counts()
+    if case == "F4.cycles":
+        facts["descriptors_threads"] = baseline
     old = resource.getrlimit(resource.RLIMIT_NOFILE)
     iterations = 1000 if case == "F4.cycles" else 2 if case == "F1.quiet" else 1
     peak = 0
@@ -571,6 +628,8 @@ def observe(p, path, barrier, end, reference, evidence=None):
             facts.update(iteration=i+1, exhaustion=trace.exhaustion, walks=trace.walks,
                          conversions=trace.conversions, access=trace.calls)
             obs = linux_storage.acquire_storage_observation(policy, role, expected, operations=trace)
+            if case in READ_ONLY_CASES:
+                retain_e3(facts, obs, trace)
             result = assess_storage(policy, role, expected, obs)
             evaluate(case, result, trace, facts)
             target = reference.get("terminal", reference.get("leaf"))
@@ -612,10 +671,11 @@ def observe(p, path, barrier, end, reference, evidence=None):
             if i % 100 == 0 or i == iterations - 1:
                 memory.append(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
             if case != "F4.pressure":
-                check(counts() == baseline, "observe.counts")
+                check_counts(case, facts, baseline, "iteration")
     finally:
         resource.setrlimit(resource.RLIMIT_NOFILE, old)
-    check(counts() == baseline and credentials(p) == facts["maps"], "observe.final-profile")
+    check_counts(case, facts, baseline, "final")
+    check(credentials(p) == facts["maps"], "observe.final-profile")
     facts.update(after=mount(path), cycles=iterations, maximum_seconds=max(latency),
                  peak=peak, rss=memory, descriptors_threads=baseline, floors=floors)
     if case in ("F2.mount", "F2.restriction", "G3.disputed", "G4.prefix"):
