@@ -52,8 +52,10 @@ require separate authorization at each increment.
   [firmware limitation](lab-qualification.md#local-cold-recovery). This
   completes e.2a laboratory preparation.
 - [x] [e.2b runner and fixtures](native-runner.md) complete and published with 73 passing synthetic runner tests.
-- [ ] Review rollback before separately authorizing e.2c. All native cases remain NOT_RUN.
-  Lagrange hardware and actual service contexts remain pending.
+- [ ] Independently reconcile the serial session before resuming the paused,
+  authorized six-record e.2c pilot. Review rollback before separately
+  authorizing later batches. All native cases remain NOT_RUN.
+  Lagrange target repeats and actual service contexts remain pending.
   Production startup remains prohibited.
 
 - [x] Exercise [13.2.1 configuration consistency](deployment.md#deployment-policy-and-configuration-checks)
@@ -198,8 +200,21 @@ was brought forward to inform Phase 13.2.
 
 #### Hardware commissioning
 
-All [ordered equipment](deployment.md#hardware-and-resilience-plan) remains
-pending. Obtain separate approval before installation or interruption tests.
+The [hardware checkpoint](lagrange-hardware.md) records preliminary
+observations only. Obtain separate approval for further hardware work,
+interruption tests and any production operation.
+
+- [x] Verify the SD boot, root and swap ancestry and exclude automatic
+  mounting before USB connection. Record the headless default and
+  [rollback procedure](lagrange-hardware.md#headless-operation-and-rollback).
+- [x] Identify the unmounted BX500, verify USB 3 at 5 Gbps with UAS and
+  record [SAT12 health and diagnostic limits](lagrange-hardware.md#smart-baseline).
+- [ ] After the replacement card arrives, verify a complete offline SD
+  image against its source. Restore to the spare, preserve the original
+  and demonstrate local console and independent SSH recovery without the
+  SSD. Verify actual headless cold boot. Defer destructive SSD commissioning
+  until recovery passes and the [target gates](native-storage-acceptance.md#target-commissioning)
+  permit it.
 
 - [ ] Confirm a CR1220 backup battery is available before RTC installation.
   Verify physical installation, Linux driver registration and RTC initialization
@@ -210,8 +225,10 @@ pending. Obtain separate approval before installation or interruption tests.
   failures may be undetectable.
 - [ ] Cold boot without WAN or external NTP. Demonstrate startup only within
   approved clock uncertainty bounds and recovery when trustworthy time returns.
-- [ ] Check USB 3 negotiation, UASP operation, SMART passthrough and available
-  health metrics. Validate TRIM end to end on disposable storage before use.
+- [ ] Reconfirm identity and transport before provisioning. Treat discard
+  as unavailable unless separately validated end to end on disposable media.
+  Qualify flush durability, endurance, thermal behavior and power margin.
+  Review production power-loss mitigation.
 - [ ] Sustain reads and writes with disposable data. Inspect USB resets, I/O
   errors and undervoltage indications. On isolated media test filesystem and
   archive recovery after unexpected power loss.

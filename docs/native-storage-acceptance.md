@@ -43,9 +43,11 @@ Phase 13.2.2e.2a laboratory preparation is complete. See the
 [e.2a.5](lab-qualification.md#scratch-storage-and-recovery) passed on the
 tested installation with the [firmware limitation](lab-qualification.md#local-cold-recovery).
 The 1,158 primary tests on Kepler cover application regression only.
-All native cases remain NOT_RUN. Lagrange hardware and actual service
+All native cases remain NOT_RUN. Target repeats and actual service
 contexts remain pending. The [e.2b implementation](native-runner.md) is complete and published.
-Native invocation requires separate e.2c approval.
+The authorized six-record Kepler e.2c pilot is paused pending independent
+serial-session reconciliation. No native case has run. Subsequent batches
+require separate approval.
 Review each output before authorizing the next activity. The e.2 estimate
 includes runner development and one clean run, excluding discrepancy fixes.
 
@@ -315,6 +317,15 @@ same finalized request in memory without further sampling.
 
 
 ## Target commissioning
+
+The [Lagrange checkpoint](lagrange-hardware.md) supplies preliminary H1
+and H2 observations only. It closes no native case. Reconcile the private
+inventory and SMART baseline with fresh observations at e.3. Review
+[discard, flush and power limitations](lagrange-hardware.md#commissioning-limits)
+before H3. Destructive work awaits verified independent SD backup,
+restoration and headless recovery on the replacement card, e.2 review
+and separate authorization. The hardware wait does not block separately
+authorized Kepler work or commissioning and packaging design.
 
 Use a local operator, non-serial recovery, verified SD backup and a stable power
 window. There is no UPS. Defer risky work during electrical instability or

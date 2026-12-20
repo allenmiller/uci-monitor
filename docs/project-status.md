@@ -1,6 +1,6 @@
 # UCI Monitor — Project Status
 
-**Latest reported operational checkpoint** — December 19, 2026 UTC
+**Latest reported operational checkpoint** — December 20, 2026 UTC
 
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
 Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
@@ -32,9 +32,13 @@ storage readiness implementation. The [native acceptance plan](native-storage-ac
 is approved. The [19 December UTC lab checkpoint](lab-qualification.md)
 closes e.2a laboratory preparation. [Scratch storage and lifecycle](lab-qualification.md#scratch-storage-and-recovery)
 passed with [local recovery limited to the tested UTM installation](lab-qualification.md#local-cold-recovery).
-Kepler and UTM are stopped. Native storage acceptance remains NOT_RUN.
+Kepler and UTM were stopped at that lab checkpoint. Native storage acceptance remains NOT_RUN.
 [13.2.2e.2b runner and fixtures](native-runner.md) are complete and published.
-Execution in e.2c requires separate approval. Lagrange hardware qualification remains pending.
+[Nondestructive Lagrange preparation](lagrange-hardware.md) is complete.
+SSD commissioning awaits independent SD backup and recovery qualification.
+The authorized six-record Kepler e.2c pilot is paused pending independent
+serial-session reconciliation. Subsequent acceptance work and hardware
+operations require separate authorization.
 The Debian-managed packaging decision remains deferred
 to Phase 13.2.7.
 Native Linux and actual service-context
@@ -967,12 +971,12 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.2a.4c | [Offline application verification](lab-qualification.md#offline-application-verification) | PASS, 1,158 primary tests on Kepler |
 | 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
 | 13.2.2e.2b | [Native acceptance runner and fixtures](native-runner.md) | Complete and published. 73 synthetic runner tests passed. Native cases NOT_RUN |
-| 13.2.2e.2c | Guest native execution | NOT_RUN, separate authorization required |
+| 13.2.2e.2c | Guest native execution | NOT_RUN. Authorized six-record pilot paused pending independent serial-session reconciliation. Later batches require separate approval |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.2.7 | [Debian packaging and release engineering](debian-packaging.md) | Direction approved in principle. Architecture, dependency compatibility and lifecycle decisions pending. Lifecycle acceptance in 13.4 and installation in 13.5 remain gated |
-| 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, read-only inventory complete |
+| 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, [nondestructive hardware preparation](lagrange-hardware.md) complete |
 | 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
 | 13.5 | Provisioning and real transport validation | Separate authorization |
 | 13.6 | Single-writer cutover to a new archive and rollback readiness | Pending |
@@ -986,8 +990,17 @@ selected for the gateway. Ordinary operator SSH succeeded. No tshark was
 found in PATH. Installation, native dependency checks, service-account
 transport and operational acceptance remain pending.
 
-On December 17 the operator ordered the DS3231 RTC, Crucial BX500 240 GB
-SSD and StarTech USB 3 adapter. Installation and validation are pending.
+The BX500 is attached and unmounted. At the December 19 Pacific checkpoint
+the operator expected the replacement microSD card in about one week.
+The DS3231 RTC also awaits delivery and separate commissioning.
+Defer the physical backup and recovery exercise until the card arrives.
+Verify headless cold boot during that exercise before destructive SSD work.
+
+While waiting, prioritize independent serial-session reconciliation before
+resuming the authorized Kepler pilot. Commissioning design and
+[Debian packaging planning](debian-packaging.md) can proceed independently
+under separate approval. This checkpoint authorizes none of those activities.
+
 The [resilience plan](deployment.md#hardware-and-resilience-plan) favors a
 1500 VA line-interactive UPS, model undecided. The existing UTR and phone
 have no configured or validated cellular failover.

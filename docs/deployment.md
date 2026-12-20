@@ -41,17 +41,18 @@ clock accuracy guarantee nor a holdover bound.
 
 ## Hardware and resilience plan
 
-The December 17, 2026 evening decisions follow the inventory above. Ordered
-items await installation and [commissioning](deployment-validation.md#hardware-commissioning).
-No new hardware or failover behavior has been validated.
+The December 17 selections below include updates from the
+[nondestructive hardware checkpoint](lagrange-hardware.md). Lagrange now
+runs headless over SSH. [Hardware commissioning](deployment-validation.md#hardware-commissioning)
+and failover validation remain pending.
 
 | Component | Selection | Status |
 |---|---|---|
 | Computer | Raspberry Pi 4 Model B Rev 1.5, 4 GB | Existing |
-| Boot storage | Approximately 32 GB SD/MMC | Existing, retain for the OS initially |
+| Boot storage | Approximately 32 GB SD/MMC | Protected OS storage, replacement card ordered for recovery |
 | RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Ordered |
-| Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Ordered |
-| USB 3 SATA adapter | StarTech USB3S2SAT3CB | Ordered |
+| Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Identified, attached and unmounted |
+| USB 3 SATA adapter | StarTech USB3S2SAT3CB | 5 Gbps UAS and SAT12 verified |
 | UPS | Conventional 1500 VA line-interactive unit | Preferred class, model undecided |
 | Cellular backup | UniFi UTR and Verizon-connected iPhone | Existing, failover unconfigured and untested |
 
@@ -59,7 +60,8 @@ No new hardware or failover behavior has been validated.
 
 Propose GPT and ext4 on the SSD, mounted by filesystem UUID at
 `/var/lib/uci-monitor/telemetry` with `noatime,nodev,nosuid,noexec`.
-Consider periodic TRIM only after verifying support through the adapter.
+[Discard is unavailable on the observed path](lagrange-hardware.md#commissioning-limits).
+Require separate validation before considering periodic TRIM.
 Keep archive fsync enabled, retain original archives and disable automatic
 deletion. Neither journaling nor a consumer SSD guarantees protection
 against power loss.
