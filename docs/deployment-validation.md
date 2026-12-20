@@ -55,9 +55,13 @@ require separate authorization at each increment.
 - [x] Six e.2c pilot records accepted. See [Kepler guest results](native-runner.md#kepler-guest-results).
 - [x] All 12 A2 and B1 records accepted.
 - [x] C1, C2 and C3 accepted (12, 12 and 10 records).
-- [x] Eight C4 ACL records accepted with restoration verified. Guest total
-  is 60 of 162 passed and 102 NOT_RUN.
+- [x] Eight C4 ACL records accepted with restoration verified.
 - [x] Consolidated C1–C4 results accepted.
+- [x] B2, B3/B4 and B5 accepted (eight, six and four records).
+- [x] Accepted the six E1.accounting, E3.writable and F1.quiet passes and
+  the [24-record checkpoint](native-runner.md#guest-results-after-c4).
+  Phase e.2c remains in progress with 84 of 162 selectable guest records
+  accepted and 78 NOT_RUN. No native execution failed or was incomplete.
 - [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.
   Production startup remains prohibited.

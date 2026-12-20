@@ -364,9 +364,9 @@ scripted integration check exercised real application acquisition for
 both roles. Both walks remained pinned during supplemental probes and
 the application observations, access logs and cleanup matched controls.
 
-At publication, 74 of 162 selectable guest records are accepted, including
+At B5 extension publication, 74 of 162 selectable guest records were accepted, including
 60 on `7bba9e2` and 14 B2–B4 records on `bdf89ca`. The remaining 88,
-including both B5 variants, are NOT_RUN. The C4 checkpoint below is
+including both B5 variants, were NOT_RUN. The C4 checkpoint below is
 historical. Pin the seven published runner sources and verify the
 complete bounded serial envelope before delivery. Use a fresh exclusive
 release alongside the previous releases, recheck the unchanged application
@@ -434,10 +434,10 @@ delivery script measured 56,166 bytes with a fixed-width placeholder
 revision. Rebuild and reverify the exact published envelope before
 delivery against the unchanged 65,536-byte ceiling.
 
-At publication the six E1.accounting, E3.writable and F1.quiet role
-records remain NOT_RUN. The 78 accepted records retain
+At consolidated runner publication the six E1.accounting, E3.writable and F1.quiet role
+records were NOT_RUN. The 78 accepted records retain
 their original evidence and revisions (60 on `7bba9e2`, 14 on `bdf89ca`
-and four on `a333eb2`). The remaining 84 selectable guest records are
+and four on `a333eb2`). The remaining 84 selectable guest records were
 NOT_RUN. These fields apply only to new records on the revised runner.
 
 ## Kepler guest results
@@ -606,6 +606,68 @@ version substitution during batch identifier replacement. The rejected
 draft was preserved privately. The corrected profile passed normalized
 supervisor comparison before execution.
 
+### Guest results after C4
+
+Both roles passed every variant below. All 24 additional records
+and this consolidated checkpoint are accepted.
+Together with the original 60 on `7bba9e2`, 84 of 162 selectable guest
+records are accepted and 78 remain NOT_RUN. No native execution failed or was
+incomplete. Phase e.2c remains in progress.
+
+| Runner | Variants for collector and compressor | Passes |
+|---|---|---:|
+| `bdf89ca` | B2.wrong-uuid, B2.other-volume, B2.wrong-type, B2.sub-bind | 8 |
+| `bdf89ca` | B3.absent, B3.restored, B4.intervening | 6 |
+| `a333eb2` | B5.stack, B5.churn | 4 |
+| `e69d7c3` | E1.accounting, E3.writable, F1.quiet | 6 |
+
+Three preflight stops preceded execution. B2 lacked the effective policy
+UUID and sufficient tmpfs evidence. B5 lacked W1 access measurements.
+E3 omitted the descriptor read-only flag from exports. The published
+extensions above filled those gaps before the respective tickets ran.
+The B5 integration check also verified application descriptor ownership
+and cleanup. The three successful serial deliveries used 44,267, 48,687
+and 56,167 bytes respectively. The last included one extra blank line
+relative to the estimate. Each installed seven pinned runner sources in
+a separate release with verified hashes, permissions and isolated import
+origins. The approved application and immutable runtime were reused.
+
+Historical checks grew from 420 objects before B2 to 476 before B3/B4,
+518 before B5 and 546 before the final six. Starting with B3/B4, bounded
+operations verified disjoint inventories within the 65,536-byte ceiling.
+The final session verified 420 + 98 + 28 objects against all 78 prior
+records, requiring complete coverage and matching boot and device
+identities before issuing tickets.
+
+- B2 distinguished actual A with policy B from actual B with policy A.
+  Both descriptor UUID readings agreed with the visible device. The
+  restricted tmpfs limit measured 1 MiB and the A sub-bind exposed a
+  root below the filesystem root. All four blocked for operator action.
+  Whole-filesystem binds and duplicate UUIDs remain limitations.
+- B3 verified the protected root-backed fallback and automatic retry.
+  Each restored ticket referenced its role's verified absence record.
+  Fresh fixtures established the dedicated association in a separate
+  observation. Continuous recovery was outside scope. B4 rejected
+  archive association through the intervening mount.
+- B5 verified stacked visibility by descriptor identity, withheld trusted
+  association and exposed each predecessor during reverse teardown.
+  The unrelated sibling mount was held between W0 and W1 finalization.
+  Application W0 and supplemental runner W1 access agreed with unchanged
+  archive identity, mount and associated storage.
+- E1 matched all seven scratch counters. At 4,096 bytes per fragment,
+  954,367 available blocks yielded 3,909,087,232 bytes. Free blocks
+  exceeded available blocks by 56,499. Free and available inodes both
+  measured 262,131. E3 retained a false descriptor read-only flag with
+  the matching sample and writable mount and superblock. Account access
+  is a separate observation. F1 preserved both coherent iterations per
+  role with matching walks, mount topology, access and UUID. Counters
+  matched in this trial. The repeat comparison permits counter drift.
+  This bounded observation establishes no long-duration guarantee.
+
+Every record had a coherent dedicated stable control, restored fixtures,
+verified supervisor teardown and independent host verification. These
+laboratory results confer no production readiness or startup authority.
+
 ### Private evidence index
 
 Paths are relative to the private laboratory root. The checkpoint manifests
@@ -625,29 +687,40 @@ cover session evidence and the sealed manifests identify the private workflows.
 | C3 workflow | `tools/kepler-serial/pilot-06/sealed13.sha256` | `c278c2789093dca6b78b9840973d2212be07c95d2758125aa25fc4de20617f42` |
 | C4 evidence | `tools/kepler-serial/pilot-06/checkpoint14.sum` | `eba18926d070b3f50aacb5ddf2d626d9c7b63f73fa0f71d678fb8875f92ca951` |
 | C4 workflow | `tools/kepler-serial/pilot-06/sealed14.sha256` | `2a1e8d997f12b61581f22b42949356e063d4244ebadd7a62314f1d78fe788b4e` |
+| B2 stop | `tools/kepler-serial/pilot-06/offline15.sum` | `c045a8c5980b0b2cb9a9e2f6ff1c7fbe4b98d8243b0d2546966fb7013c4a2fda` |
+| B2 evidence | `tools/kepler-serial/pilot-06/checkpoint16.sum` | `afda1263a524d54031ebe0557235cdafad823983505a0855357f4cd106bcbe1f` |
+| B2 workflow | `tools/kepler-serial/pilot-06/sealed16.sha256` | `932465b3c3aba12a7933051d3e1dd15e4804c90da5261b8f80285c42d8799b7d` |
+| B3/B4 evidence | `tools/kepler-serial/pilot-06/checkpoint17.sum` | `fce7b9e538d8bce7bfc738a41874ded76eb0fbf675ee966b6fa847d523ed4053` |
+| B3/B4 workflow | `tools/kepler-serial/pilot-06/sealed17.sha256` | `dd4d1444418d9d5d9503b8286b089b41d3bdaa68330362c83c59283d6aca5da0` |
+| B5 stop | `tools/kepler-serial/pilot-06/offline18.sum` | `31f7e19f0643c90dcc664bb4f5dd54e86420da40ab688d59a0eae1e6463287e3` |
+| B5 evidence | `tools/kepler-serial/pilot-06/checkpoint19.sum` | `45ad320915ab7760054f2ed8191d34dd77bbc7e4e08908ee25a80e1e8c076c11` |
+| B5 workflow | `tools/kepler-serial/pilot-06/sealed19.sha256` | `3b4a071fc64b0eda0dd818afba14048e6e3719dcd419287eb63f85ef2c0ef7ef` |
+| E3 stop | `tools/kepler-serial/pilot-06/offline20.sum` | `bb59fbd2053d241d27f7497aa4afe775b03ce83ad606e2f538e0ff8316ae8f77` |
+| E1/E3/F1 evidence | `tools/kepler-serial/pilot-06/checkpoint21.sum` | `1e3c51283ac1ae155914250a870a997228a35992df42d107c91fd82964b08c0a` |
+| E1/E3/F1 workflow | `tools/kepler-serial/pilot-06/sealed21.sha256` | `29fad490bbaddc1b85e780c28f6823d28037f791bf3c618088d44e0e5de23fef` |
+| B2 review | `records/b2-evidence-review-01/manifest.sum` | `b7230c6fb9494f9befc5df3ac217350b769e0c98b7fb1d7d821a80dd8574a7e5` |
+| B5 integration | `records/b5-integration-01/manifest.sum` | `693f9660ac6ba410e5c6d0ddbec403ce0818a2c16f23bd8c5c4c8171f365de6d` |
+| E3 review | `records/e3-evidence-review-01/manifest.sum` | `ce9656912df7e327473c8fa0fe5a7aad27198d1d324d54f404d35e55f30a5136` |
+| Consolidated review | `records/consolidated-evidence-review-01/manifest.sum` | `dfaa6bc8df13086fa284cd62ee0f80c9474780192c658e704b10e238b2ac02ba` |
 
 ### Remaining work and batch sizing
 
-The following status and projections describe the C4 checkpoint.
-Phase e.2c remains in progress. The six pilot and 12 A2/B1 records are
-accepted. Of 162 selectable V role records, 60 passed and 102 remain
-NOT_RUN. No native execution failed or was incomplete. Subsequent batches
-require separate authorization. D4.unexplained still needs
-an independently established condition. F5.withdrawal remains outside
-the selectable inventory. Neither is authorized. Target and service
-records remain NOT_RUN. The guest gate stays open. No device withdrawal, transition experiment
-or deliberate fault injection was performed in these batches.
+A3 requires independent filter qualification, D2 requires per-mount
+mapping evidence and F3 requires verified prior-record pairing.
+D4.unexplained still needs an independently established condition.
+F5.withdrawal remains outside the selectable inventory and requires
+separate withdrawal and recovery authorization. All five gates remain closed.
 
-C4 verified records arrived 4.95–5.04 seconds apart. Allow 20–25 seconds
-of overhead plus five seconds per comparable record. Consider B2.wrong-uuid,
-B2.other-volume, B2.wrong-type and B2.sub-bind for separate review as
-eight privileged records (about 60–65 seconds and 0.16 MiB of case logs).
-First review each source, filesystem prerequisite, mount association
-and rollback. Split any case requiring a different fixture or privilege
-profile. For ordinary 12–16 record groups allow about 80–105 seconds. This estimate excludes review and recovery. Group only
-compatible cases. Size pressure, transition and other higher-risk work
-separately after reviewing its prerequisites. No further ticket is
-authorized here.
+The six-record session took 63.63 seconds including authentication,
+historical verification and delivery. Verified records arrived 4.84–5.05
+seconds apart. For separate authorization consider D1.profile, D1.mismatch
+and D3.allowed in both roles on the existing dedicated fixture. Allow
+about one minute for a comparable session without delivery. Recheck
+restricted credentials against policy, isolate the expected UID mismatch
+and verify descriptor access independently. Stop on any unexpected
+identity, access or restoration result. Pressure and transition cases
+need separate planning. Lagrange target and actual service contexts remain
+NOT_RUN. Further batches require separate approval.
 
 ## Batch safeguards
 
