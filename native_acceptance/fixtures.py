@@ -15,6 +15,7 @@ from .boundary import Boundary, CASES as SUPERBLOCK_CASES
 from .boundary import encode, process, receive, remaining, send
 from .contract import unique, ROOT, Failed, checkpoint, require, check, digest, inspect_guest
 from .matrix import select
+from . import mapping
 from .observe import READ_ONLY_CASES, mount, counters, mount_id
 
 A, B = ROOT / "a", ROOT / "b"
@@ -461,6 +462,7 @@ class Fixture:
         self.end = end
         require(time.monotonic() < end)
         self.filter_ticket = p if p["case"] in FILTERS else None
+        self.mapping_ticket = p if p["case"] in mapping.CASES else None
         self.run_id = p["run"]
         self.descriptors = len(os.listdir("/proc/self/fd"))
         self.children = Path("/proc/thread-self/children").read_text()
@@ -642,6 +644,11 @@ class Fixture:
 
     def child(self, p, record, change):
         from .observe import observe
+        mapped = self.mapping_ticket
+        if mapped:
+            first = mapping.capture(mapped)
+            mapping.validate(mapped, first)
+            record["mount_evidence"] = [first]
         ticket = self.filter_ticket
         if ticket:
             end = int(self.end * 1e9)
@@ -667,7 +674,11 @@ class Fixture:
 
                     if ticket:
                         filter_pause(child, "before", end)
+                    if mapped:
+                        sample = mapping.thread_sample(mapped)
                     result = observe(p, self.path, barrier if change else None, self.end, self.reference, evidence)
+                    if mapped:
+                        result["thread_samples"] = [sample, mapping.thread_sample(mapped)]
                     if ticket:
                         filter_pause(child, "after", end)
                     if self.case == "B5.churn":
@@ -698,11 +709,15 @@ class Fixture:
                     raw = parent.recv(65537)
                 _, status = os.waitpid(pid, 0)
             if raw and raw != b"change":
-                record["observations"] = json.loads(raw, object_pairs_hook=unique if ticket else None)
+                record["observations"] = json.loads(raw, object_pairs_hook=unique if ticket or mapped else None)
             record["child_exit"] = os.waitstatus_to_exitcode(status)
             code = record.get("observations", {}).get("checkpoint", "observer.exit")
             check(os.waitstatus_to_exitcode(status) != 2, code)
             require(status == 0 and 0 < len(raw) <= 65536, code)
+            if mapped:
+                record["mount_evidence"].append(mapping.capture(mapped))
+                record["observer_pid"] = pid
+                mapping.reconcile(mapped, record, pid)
             if self.case.startswith("B2."):
                 verify_b2(p, record)
             if self.case in READ_ONLY_CASES:

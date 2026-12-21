@@ -1618,3 +1618,157 @@ class FilterWitness(unittest.TestCase):
                                 future.result()
                         elif failure in ("early", "order"):
                             future.result()
+
+
+class NamespaceEvidence(unittest.TestCase):
+    """Synthetic mount tables only. Never open a real namespace or mount."""
+
+    def example(self, case="D2.baseline", role="collector"):
+        from . import mapping as m
+        p = ticket(case)
+        p.update(role=role, approval=f"P/sample/{case}/{role}", uid=59001, gid=59001)
+        for k, n in zip(("system", "a", "b"), (3, 17, 33)):
+            p[k]["device"] = f"254:{n}"
+        paths = list(map(str, m.targets(p)))
+        maps = dict.fromkeys(("uid_map", "gid_map"), "0 0 4294967295\n")
+        p.update({k: c.digest(v.encode()) for k, v in maps.items()})
+        ns = dict(mnt=6, user=1, pid=42)
+        rows = {"/proc": "31 11 0:22 / /proc rw,nosuid,nodev,noexec - proc proc rw\n"}
+        ids = []
+        for i, k in enumerate(("system", "a", "b", "a")):
+            d = p[k]
+            opts = "rw,relatime" if not i else "rw,nosuid,nodev,noexec,relatime"
+            source = "/dev/" + d["node"] + ("1" if i else "3")
+            rows[paths[i]] = (f"{11+i} {11 if i else 10} {d['device']} / {paths[i]} {opts}"
+                              f" - ext4 {source} rw,errors=remount-ro\n")
+            ids.append(([0o40700, 59001, 59001] if k == "a" else [0o40755, 0, 0])
+                       + [65024 + int(d["device"].split(":")[1]), 2, 11+i])
+        snap = dict(rows=rows, descriptors=ids, parent=51, maps=maps, namespace=ns)
+        root, leaf = m.validate(p, snap)
+        thread = dict(pid=52, tid=52, parent=51, uid=[59001]*4, gid=[59001]*4, namespace=ns)
+        walk = [ids[0]]*6 + [ids[-1]]
+        obs = dict(kernel=m.KERNEL, before=[root, leaf], after=[root, leaf], walks=[walk, walk],
+                   conversions=[[j, 6, ids[-1], ids[-1]] for j in (1, 2)], tid=52, namespace=ns,
+                   maps={k: maps[k+"_map"].split() for k in ("uid", "gid")}, thread_samples=[thread]*2)
+        record = dict(observations=obs, layers=[dict(covered=[root[:6], 65027, 77],
+                      mounted=[leaf[:6], 65041, 2])], observer_pid=52, mount_evidence=[snap]*2)
+        return p, json.loads(json.dumps(record))
+
+    def test_identical_before_unwind(self):
+        from . import mapping as m
+        for case in m.CASES:
+            for role in ("collector", "compressor"):
+                p, r = self.example(case, role)
+                m.reconcile(p, r, 52)
+                self.assertIn("errors=remount-ro", r["mount_evidence"][0]["rows"]["/"])
+
+    def test_mount_rejections(self):
+        from . import mapping as m
+        p, r = self.example()
+        snap = r["mount_evidence"][0]
+        for point, line in list(snap["rows"].items()):
+            for bad in (line.replace(" rw,", " rw,idmapped,"), line + line,
+                        line.rstrip(), line.replace(" rw,", " rw,unsupported,"), line.replace(" - ", " ")):
+                with self.subTest(point=point, row=bad), patch.dict(snap["rows"], {point: bad}):
+                    with self.assertRaises(c.Blocked):
+                        m.validate(p, snap)
+            with patch.dict(snap["rows"]):
+                del snap["rows"][point]
+                with self.assertRaises(c.Blocked):
+                    m.validate(p, snap)
+
+    def test_reject_substitution(self):
+        from . import mapping as m
+        for path in ("observer_pid", "mount_evidence 1 namespace mnt", "mount_evidence 0 descriptors 3 5",
+                     "observations walks 1 6 4", "observations conversions 0 3 5", "layers 0 mounted 2",
+                     "observations thread_samples 0 uid 1", "observations thread_samples 1 tid",
+                     "observations thread_samples 1 parent", "observations namespace pid"):
+            p, r = self.example()
+            target = r
+            for part in path.split():
+                key = int(part) if part.isdigit() else part
+                parent, target = target, target[key]
+            parent[key] += 1
+            with self.subTest(path=path), self.assertRaises((c.Blocked, c.Failed)):
+                m.reconcile(p, r, 52)
+
+    def test_unrelated_cases(self):
+        from . import mapping as m
+        self.assertEqual(set(m.CASES), {"D2.baseline", "F3.namespace"})
+
+    def test_parent_capture_closes_descriptors(self):
+        from . import mapping as m
+        p, r = self.example()
+        expected = r["mount_evidence"][0]
+        rows = "".join(expected["rows"].values()).encode()
+        for raw in (rows, rows + rows, rows[:-1]):
+            with patch.object(m, "os") as api, patch.object(m, "namespace", return_value=expected["namespace"]), \
+                    patch.object(m, "descriptor", side_effect=expected["descriptors"] * 2), \
+                    patch.object(Path, "samefile", return_value=True), \
+                    patch.object(Path, "read_bytes", return_value=b"0 0 4294967295\n"), \
+                    patch.object(Path, "open", return_value=io.BytesIO(raw)):
+                api.uname.return_value.release = m.KERNEL
+                api.fsdecode.side_effect = os.fsdecode
+                api.getpid.return_value = 51
+                api.O_PATH = 0
+                api.O_DIRECTORY, api.O_NOFOLLOW = os.O_DIRECTORY, os.O_NOFOLLOW
+                api.open.side_effect = [7, 8, 9, 10]
+                api.close.side_effect = lambda fd: None
+                if raw == rows:
+                    self.assertEqual(m.capture(p), expected)
+                else:
+                    with self.assertRaises(c.Blocked):
+                        m.capture(p)
+                self.assertEqual([x.args[0] for x in api.close.call_args_list], [10, 9, 8, 7])
+
+    def test_parent_checks_before_return(self):
+        from . import mapping as m
+        for case in m.CASES:
+            for stable in (False, True):
+                for drift in (False, True):
+                    p, r = self.example(case)
+                    actor = fixtures.Fixture()
+                    actor.filter_ticket, actor.mapping_ticket = None, p
+                    actor.end = fixtures.time.monotonic() + 5
+                    actor.case = "C1.valid" if stable else case
+                    samples = r.pop("mount_evidence")
+                    if drift:
+                        samples[1]["rows"].pop("/")
+                    parent = Mock()
+                    parent.recv.return_value = json.dumps(r.pop("observations")).encode()
+                    r.pop("observer_pid")
+                    with patch.object(m, "capture", side_effect=samples), patch.object(fixtures, "os") as api, \
+                            patch.object(fixtures, "channel", return_value=contextlib.nullcontext((parent, Mock()))):
+                        api.fork.return_value = 52
+                        api.waitpid.return_value = (52, 0)
+                        api.waitstatus_to_exitcode.return_value = 0
+                        if drift:
+                            with self.assertRaises(c.Failed):
+                                actor.observe(dict(p, case=actor.case), 0, r)
+                        else:
+                            actor.observe(dict(p, case=actor.case), 0, r)
+                            self.assertEqual(r["observer_pid"], 52)
+                        self.assertEqual(r["mount_evidence"], samples)
+
+    def test_restricted_thread_binding(self):
+        from . import mapping as m
+        p, r = self.example()
+        expected = r["observations"]["thread_samples"][0]
+        status = ("Pid: 52\nTgid: 52\nPPid: 51\nThreads: 1\nTracerPid: 0\nNoNewPrivs: 1\nGroups:\n"
+                  "Uid: 59001 59001 59001 59001\nGid: 59001 59001 59001 59001\n"
+                  "CapInh: 0\nCapPrm: 0\nCapEff: 0\nCapBnd: 0\nCapAmb: 0\n")
+        with patch.object(m, "os") as api, patch.object(m, "namespace", return_value=expected["namespace"]), \
+                patch.object(m.threading, "get_native_id", return_value=52), \
+                patch.object(Path, "samefile", return_value=True), patch.object(Path, "read_text") as read, \
+                patch.object(Path, "read_bytes", return_value=b"0 0 4294967295\n") as maps:
+            api.getpid.return_value, api.getppid.return_value = 52, 51
+            read.return_value = status
+            self.assertEqual(m.thread_sample(p), expected)
+            for term in ("Threads: 1", "NoNewPrivs: 1", "TracerPid: 0", "CapEff: 0", "Groups:", "Uid: 59001"):
+                read.return_value = status.replace(term, term+"2")
+                with self.assertRaises(c.Blocked):
+                    m.thread_sample(p)
+            read.return_value = status
+            maps.return_value = b"0 1 65536\n"
+            with self.assertRaises(c.Blocked):
+                m.thread_sample(p)
