@@ -7,7 +7,7 @@ import threading
 from .contract import ROOT, check, digest, require
 from .observe import descriptor
 
-CASES = ("D2.baseline", "F3.namespace")
+CASES = ("D2.baseline", "F3.namespace", "F3.profile")
 KERNEL = "6.12.117+deb13-arm64"
 PROC = Path("/proc/thread-self")
 

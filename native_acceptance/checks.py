@@ -1626,7 +1626,8 @@ class NamespaceEvidence(unittest.TestCase):
     def example(self, case="D2.baseline", role="collector"):
         from . import mapping as m
         p = ticket(case)
-        p.update(role=role, approval=f"P/sample/{case}/{role}", uid=59001, gid=59001)
+        identity = 59002 if case == "F3.profile" else 59001
+        p.update(role=role, approval=f"P/sample/{case}/{role}", uid=identity, gid=identity)
         for k, n in zip(("system", "a", "b"), (3, 17, 33)):
             p[k]["device"] = f"254:{n}"
         paths = list(map(str, m.targets(p)))
@@ -1641,11 +1642,11 @@ class NamespaceEvidence(unittest.TestCase):
             source = "/dev/" + d["node"] + ("1" if i else "3")
             rows[paths[i]] = (f"{11+i} {11 if i else 10} {d['device']} / {paths[i]} {opts}"
                               f" - ext4 {source} rw,errors=remount-ro\n")
-            ids.append(([0o40700, 59001, 59001] if k == "a" else [0o40755, 0, 0])
+            ids.append(([0o40700, identity, identity] if k == "a" else [0o40755, 0, 0])
                        + [65024 + int(d["device"].split(":")[1]), 2, 11+i])
         snap = dict(rows=rows, descriptors=ids, parent=51, maps=maps, namespace=ns)
         root, leaf = m.validate(p, snap)
-        thread = dict(pid=52, tid=52, parent=51, uid=[59001]*4, gid=[59001]*4, namespace=ns)
+        thread = dict(pid=52, tid=52, parent=51, uid=[identity]*4, gid=[identity]*4, namespace=ns)
         walk = [ids[0]]*6 + [ids[-1]]
         obs = dict(kernel=m.KERNEL, before=[root, leaf], after=[root, leaf], walks=[walk, walk],
                    conversions=[[j, 6, ids[-1], ids[-1]] for j in (1, 2)], tid=52, namespace=ns,
@@ -1661,6 +1662,17 @@ class NamespaceEvidence(unittest.TestCase):
                 p, r = self.example(case, role)
                 m.reconcile(p, r, 52)
                 self.assertIn("errors=remount-ro", r["mount_evidence"][0]["rows"]["/"])
+
+    def test_profile_rejects_predecessor_credentials(self):
+        from . import mapping as m
+        for role in ("collector", "compressor"):
+            for key in ("uid", "gid"):
+                with self.subTest(role=role, key=key):
+                    p, record = self.example("F3.profile", role)
+                    for sample in record["observations"]["thread_samples"]:
+                        sample[key] = [59001] * 4
+                    with self.assertRaises(c.Failed):
+                        m.reconcile(p, record, 52)
 
     def test_mount_rejections(self):
         from . import mapping as m
@@ -1694,7 +1706,7 @@ class NamespaceEvidence(unittest.TestCase):
 
     def test_unrelated_cases(self):
         from . import mapping as m
-        self.assertEqual(set(m.CASES), {"D2.baseline", "F3.namespace"})
+        self.assertEqual(set(m.CASES), {"D2.baseline", "F3.namespace", "F3.profile"})
 
     def test_parent_capture_closes_descriptors(self):
         from . import mapping as m
