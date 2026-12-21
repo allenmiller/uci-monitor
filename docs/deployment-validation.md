@@ -70,7 +70,10 @@ require separate authorization at each increment.
   G3.bind-ro and G3.wrong.
 - [x] Verified genuine E3.super-ro and G3.super-ro transitions and restoration
   in both roles. See [RO-3 and cumulative results](native-runner.md#ro-3-and-cumulative-results).
-  Phase e.2c remains in progress with 134 PASS, 28 NOT_RUN and 938 case objects.
+- [x] Verified A5.filtered, G2.unavailable, F1.allocation, A3.permit, A3.deny,
+  D2.baseline, F3.namespace and F3.profile in both roles.
+  The [150-record checkpoint](native-runner.md#150-record-checkpoint)
+  contains 150 PASS, 12 NOT_RUN and 1,050 case objects. Phase e.2c remains open.
   No native execution failed or was incomplete.
 - [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.

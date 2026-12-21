@@ -887,13 +887,45 @@ preceded elevation. The logout presentation check rejected a control byte.
 Independent console inspection confirmed only the serial getty remained.
 These controller events are separate from native execution outcomes.
 
-The reconciled inventory contains **134 PASS, 28 NOT_RUN and 938 case
-objects** across 162 selectable guest role records. No native execution
-failed or was incomplete. The four journals contain 72 additional entries
-outside the case count. Both roles remain NOT_RUN for A3.permit, A3.deny,
-A5.filtered, D2.baseline, D2.translated, F1.allocation, F2.object, F2.mount,
-F2.restriction, F3.namespace, F3.profile, G2.unavailable, G3.disputed and
-G4.prefix. Production interlocks remain in force.
+At RO-3 completion, 134 records had passed and 28 remained NOT_RUN.
+The 938 case objects excluded 72 additional entries in four journals.
+
+### 150-record checkpoint
+
+As of December 21, 2026 UTC, **150 of 162 selectable guest records passed**.
+The sealed inventory contains 1,050 case objects, seven per record.
+No native execution failed or was incomplete.
+
+| Subsequent guest results | Collector | Compressor | Cumulative PASS |
+|---|---|---|---:|
+| A5.filtered and G2.unavailable | PASS | PASS | 138 |
+| F1.allocation | PASS | PASS | 140 |
+| A3.permit and A3.deny | PASS | PASS | 144 |
+| D2.baseline and F3.namespace | PASS | PASS | 148 |
+| F3.profile | PASS | PASS | 150 |
+
+The filter cases combined independent process observations with provider
+results and clean controls. F1.allocation exercised a 64 KiB allocation and
+unlink. D2.baseline and F3.namespace used the pinned ARM64 kernel and full
+mount rows bound to descriptors. F3.namespace used a distinct mount
+namespace from its authenticated same-role D1.profile predecessor.
+
+Revision `815f91544a2c3b3265144aaa3a8403e9d59aa363` extended the same
+mapping capture to F3.profile. The ARM64 release passed 1,158 application
+tests and 134 runner checks. Both roles used dedicated numeric UID and GID
+59002 instead of the same-role D1.profile values of 59001. No permanent
+account was created. The supervisor checked for identity use before and
+after each run. Paired thread samples matched the parent-observed child
+PID and the requested credentials. The observer retained no supplementary
+groups or capabilities and ran with no new privileges. Application source,
+storage backing and UID/GID maps matched the predecessor. The comparison
+used separate runs without a credential switch during acquisition.
+
+Each F3.profile ticket passed mount and descriptor reconciliation, a coherent
+C1.valid repeat and restoration checks. The collector seal preceded compressor
+authorization. Automated logout validation rejected a presentation byte after
+each of the release and native sessions. Independent console inspection
+confirmed only the serial getty remained in each case.
 
 ### Private evidence index
 
@@ -955,20 +987,28 @@ cover session evidence and the sealed manifests identify the private workflows.
 | E3.super-ro collector | `tools/kepler-serial/ro3-native-01-resume/checkpoint.sum` | `91ae8d5647dc27cef06e2422022a130c6ff989cbd453c9e8e4f68e27f590b099` |
 | RO-3 completion | `tools/kepler-serial/ro3-native-02-resume/checkpoint.sum` | `366289e11d3fd673ca6e9976ab53231a98b6eb11379f63969b21d430d93549d7` |
 | Cumulative inventory | `tools/kepler-serial/ro3-native-02-resume/inventory134.json` | `10ed41da95f23f63a751b9f3c9304d5f2e72adb2189099eaf8ec31cc6efce0b3` |
+| A5.filtered and G2.unavailable | `tools/kepler-serial/sf23-03/checkpoint.sum` | `605b458b00af486265002835747aaf4ba11daaa9d6b9fd99eac779ef4790fb87` |
+| F1.allocation | `tools/kepler-serial/al1-01/checkpoint.sum` | `d4113dab5affeb754721ee116a85883f80f982d7e73e3c64b6d558e0d6c1dbee` |
+| A3.permit and A3.deny | `tools/kepler-serial/a3-02/checkpoint.sum` | `3acedf0cc096a9f7b24e8b4dd629cb031e835aa360718489cd107c91821f7601` |
+| D2.baseline and F3.namespace | `tools/kepler-serial/nsnative-01/checkpoint.sum` | `30803f814ada46b6c000de04629cdf58c2d8b3bcddad3cfb6d936ca67fa39e07` |
+| F3.profile ARM64 release | `tools/kepler-serial/fprelease-01/release.sum` | `4619215938ece012b6ac9320c364d078428860393a1a39e16dd0f45270fa6b3e` |
+| F3.profile completion | `tools/kepler-serial/fpnative-01/checkpoint.sum` | `c825b5ba143939efc029e0cb08f8a0d0ca2e2c908d44d230a3d9138536f636d2` |
+| 150-record inventory | `tools/kepler-serial/fpnative-01/inventory150.json` | `17f8883edd9cc6922b95cb5768b4a8ff8b6c906314644b1b5a0f828397ddf4f9` |
 
 ### Remaining work and batch sizing
 
-A3 requires independent filter qualification, D2 requires per-mount
-mapping evidence and F3 requires verified prior-record pairing.
+Both roles remain NOT_RUN for D2.translated, F2.object, F2.mount,
+G4.prefix, F2.restriction and G3.disputed. D2.translated still requires
+independent evidence of the translated mapping. Retain all individual
+destructive approvals and fresh-clone boundaries for the transition cases.
 D4.unexplained still needs an independently established condition.
 F5.withdrawal remains outside the selectable inventory and requires
-separate withdrawal and recovery authorization. All five gates remain closed.
+separate withdrawal and recovery authorization.
 
 For planning, the two F4 sessions took 33.30 and 43.74 seconds for two
-records each. A5.filtered and G2.unavailable still require
-separate filter qualification. Lagrange
-target and actual service contexts remain NOT_RUN. Further batches require
-separate approval.
+records each. Lagrange target and actual service contexts remain NOT_RUN.
+Further batches require separate approval. Both production interlocks remain
+in force.
 
 ## Batch safeguards
 
