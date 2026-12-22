@@ -413,6 +413,7 @@ def verify_filters(p, pin, record):
 
 class Fixture:
     def __init__(self):
+        self.translated = False
         self.layers = []
         self.stack = []
         self.created = []
@@ -462,6 +463,7 @@ class Fixture:
         self.end = end
         require(time.monotonic() < end)
         self.filter_ticket = p if p["case"] in FILTERS else None
+        self.translated = p["case"] == "D2.translated"
         self.mapping_ticket = p if p["case"] in mapping.CASES else None
         self.run_id = p["run"]
         self.descriptors = len(os.listdir("/proc/self/fd"))
@@ -644,6 +646,10 @@ class Fixture:
 
     def child(self, p, record, change):
         from .observe import observe
+        if self.translated:
+            from .translated import collect
+            require(not change and self.case in ("C1.valid", "D2.translated"))
+            return collect(p, self.path, self.reference, self.end, record)
         mapped = self.mapping_ticket
         if mapped:
             first = mapping.capture(mapped)

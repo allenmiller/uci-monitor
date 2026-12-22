@@ -327,6 +327,73 @@ unsafe temperature or unstable power. Require file and directory flushes,
 remount readback and health comparisons. Quarantine failures. No fill,
 endurance, discard, abrupt loss or power experiment is authorized.
 
+## D2.translated runner contract
+
+This V-only P case and its restored C1.valid control each require a fresh
+restricted observer. Both roles remain NOT_RUN. The ordinary request fields
+are unchanged. The application, parent identity maps, initial user namespace
+and private mount namespace remain independently pinned.
+
+Before issuing a ticket, check both sealed D2.baseline exports against the
+accepted inventory, including case, role, PASS, cleanup, request and summary
+digests. The independently pinned regression proof adds a `d2` object with
+exactly three distinct lowercase SHA-256 values. `collector` and `compressor`
+identify the respective private record bytes. `rehearsal` identifies the
+approved witness manifest. Never populate these pins from the proposed
+ticket. The provenance proof must supply the same-role `prior_record` and
+a `translation` object with these exact fields.
+
+| Field | Value |
+|---|---|
+| uid | `"0 0 1\n1000 45000 1\n"` |
+| gid | `"1001 45001 1\n"` |
+| inner | `[1000, 1001]` |
+| rehearsal | Reviewed rehearsal digest from the independent proof |
+
+Each map row is child ID, parent ID and count. Reserve the outer identities
+45000 and 45001 independently. UID zero preserves root anchor ownership
+and requires trusted setup. GID zero is unmapped. The initial-view parent
+owns preparation and restoration. It pins the blocked supervisor's PID,
+start time and mount namespace before granting setup. The supervisor uses
+SETUID, SETGID, SETFCAP, SETPCAP and SYS_PTRACE for bootstrap, retaining
+only SYS_PTRACE for cross-process checks after mapping. Deny setgroups.
+Complete bootstrap within five seconds and the original absolute deadline.
+
+Require genuine procfs, direct namespace ancestry and matching boot, process,
+thread, parent and namespace identities. Before granting acquisition and
+again after it, verify all four UID and GID positions in both views, empty
+groups, all five capability sets empty and NoNewPrivs. Retain independent
+anchors continuously through both walks. Verify statx unique mount identity,
+statmount basic filesystem and mount fields with ID mapping clear, fdinfo
+mount IDs and associated mount rows for the root, ancestors, scratch roots,
+bound leaf and procfs. Compare each ordered component of each walk against
+its projected anchor including mode, UID, GID, device, inode and mount ID.
+Check both readable conversions. No between-walk transition is permitted.
+
+The private record stores the parent pin, worker and observer exits,
+`translated` witness data and separate `observations` for each action.
+Require canonical, run-bound completions and matching wait status at both
+hops. Exit 0 requires complete evidence. Exit 2 carries a verified
+contradiction, 3 a blocked prerequisite and 4 an uncertain outcome.
+Preserve checkpoints and available partial observations. Missing, malformed,
+truncated, late or inconsistent completions cannot certify a result.
+Keep uncertain execution or cleanup blocked, retain evidence and stop
+without replay regardless of the application's storage retry advice.
+
+Keep packets within 8,192 bytes and the worker frame within 49,152 bytes.
+Budget 24,576 serialized bytes per action for the translated report so
+both actions and fixture metadata fit the 65,536-byte private record.
+Check the complete seven-object export and enclosing log. Split oversized
+delivery inputs into separately size- and digest-pinned data parts within
+the existing 65,536-byte upload limit. Validate ordered reconstruction,
+bounded decompression, exact source inventory and import origins before use.
+
+Offline checks do not qualify scratch visibility, process authority or
+restoration on the guest. Require an actual reviewed release, independent
+supervisor qualification and separate role approvals. Verify namespace
+release, descriptor closure, restoration, markers and export before any
+further ticket.
+
 ## Records and verification
 
 The fresh directory name is run-environment-case.variant-role. Schema 1

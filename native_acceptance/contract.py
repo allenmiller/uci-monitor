@@ -102,9 +102,8 @@ def inspect_guest(p):
     if os.getuid() == 0:
         require(os.stat("/proc/1/ns/mnt").st_ino == p["initial_namespace"], "contract.initial-namespace")
     if p["case"] == "D2.translated":
-        require(all(any(int(line.split()[0]) != int(line.split()[1])
-                        for line in Path("/proc/self", name).read_text().splitlines())
-                    for name in ("uid_map", "gid_map")), "contract.translation")
+        from .translated import check_parent
+        check_parent(p)
     require(os.listdir("/sys/class/net") == ["lo"], "contract.isolation")
     table = Path("/proc/self/mountinfo").read_text().splitlines()
     require(all("shared:" not in line and "master:" not in line and
@@ -180,6 +179,9 @@ def run(p, pin, target, actor):
         try:
             actor.cleanup(p, end, record)
         except Exception as exc:
+            if p["case"] == "D2.translated" and not isinstance(exc, Failed):
+                # An incomplete translated control is uncertain, even during cleanup.
+                raise
             check(False, checkpoint(exc, "cleanup.operation"))
         require(time.monotonic() < end, "deadline.expired")
         record.update(cleanup="PASS", status="PASS", reason="verified", phase="complete")
@@ -242,6 +244,9 @@ def compare_proofs(p, proofs):
                 "proof.access-filter")
     if p["case"] in ("F3.profile", "F3.namespace", "B3.restored", "D2.translated"):
         require(re.fullmatch("[a-f0-9]{64}", provenance["prior_record"]))
+        if p["case"] == "D2.translated":
+            from .translated import check_provenance
+            check_provenance(p, provenance, proofs["regression"])
         if p["case"] == "F3.profile":
             require(provenance["prior_uid"] != p["uid"])
         if p["case"] == "F3.namespace":

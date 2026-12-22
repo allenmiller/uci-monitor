@@ -1784,3 +1784,235 @@ class NamespaceEvidence(unittest.TestCase):
             maps.return_value = b"0 1 65536\n"
             with self.assertRaises(c.Blocked):
                 m.thread_sample(p)
+
+
+class Translated(unittest.TestCase):
+    """Synthetic paired views. No namespace, fixture or application operations."""
+
+    def setUp(self):
+        from . import translated as t
+        self.t = t
+        self.p = p = ticket("D2.translated")
+        p.update(uid=45000, gid=45001)
+        self.leaf = leaf = t.ROOT/p["run"]/"parent"/"leaf"
+        self.run = "a"*32
+        self.end = t.now() + 45*t.SEC
+        self.supervisor = [7, 8, 6]
+        self.pins = pins = dict(boot=p["boot"], run=self.run, user=1, child=2, mnt=6, pid=4,
+                                subject=[5, 6, 6], supervisor=self.supervisor.copy(), overflow=65534)
+        rows, objects, walk = {}, {}, []
+        for i, path in enumerate((*reversed(leaf.parents), leaf, t.PROC, t.A, t.B)):
+            point = t.mountpoint(str(path), leaf)
+            mid, dev = {str(t.A): (2, p["a"]["device"]), str(t.B): (3, p["b"]["device"]),
+                        str(leaf): (4, p["a"]["device"]), "/proc": (5, "0:7")}.get(point, (1, "9:1"))
+            fs = "proc" if mid == 5 else "ext4"
+            rows[point] = f"{mid} 1 {dev} / {point} rw,nodev,noexec,nosuid - {fs} disk rw"
+            major, minor = map(int, dev.split(":"))
+            ino = i+10 if mid == 1 else 2
+            owner = path in (t.A, leaf)
+            mode = 0o40700 if owner else 0o40755
+            mount = [mid+100, mid, 14, t.PROC_FS if mid == 5 else t.ROOT_FS, major, minor, 3]
+            objects[str(path)] = [dev, ino, mode, *(t.OUTER if owner else (0, 0)), mount]
+            if i < len(leaf.parts):
+                walk.append([mode, *(t.INNER if owner else (0, 65534)), os.makedev(major, minor), ino, mid])
+        pins["control"] = dict(objects=objects, rows=rows)
+        pair = dict(direct=1)
+        for key, (u, g) in (("child", t.INNER), ("outer", t.OUTER)):
+            task = dict(uid_ids=[u]*4, gid_ids=[g]*4, uid_map=t.UIDMAP, gid_map=t.GIDMAP,
+                        process=[5, 6], tid=5, parent_pid=7, user_namespace=2, mount_namespace=6,
+                        pid_namespace=4, tracer_pid=0, no_new_privs=True, groups=[], capabilities=[0]*5)
+            view = pair[key] = dict(self.clone(pins["control"]), boot=p["boot"], task=task)
+            if key == "child":
+                for item in view["objects"].values():
+                    item[3:5] = [u, g] if item[3] else [0, 65534]
+        self.pair = pair
+        ns = dict(user=2, mnt=6, pid=4)
+        sample = dict(tid=5, pid=5, parent=7, namespace=ns, uid=[1000]*4, gid=[1001]*4)
+        self.facts = dict(tid=5, namespace=ns, maps=dict(uid=t.UIDMAP.split(), gid=t.GIDMAP.split()),
+                          walks=self.clone([walk, walk]), thread_samples=[sample, sample],
+                          conversions=[[i, len(walk)-1, walk[-1], walk[-1]] for i in (1, 2)],
+                          cycles=1, iteration=1, before=[[1], [2]], after=[[1], [2]], state="coherent",
+                          checks=["ok"]*18, capacity=[[1]*7], uuid=[[0, 17, 16, p["a"]["uuid"]]]*2,
+                          access=[[1, 0, 0]]*15, indices=list(range(15)), terminal="present",
+                          descriptors_threads=[18, 1], endian="little", exhaustion=[], floors=[1, 1],
+                          kernel=t.KERNEL, libc=["glibc", "2.41"], maximum_seconds=0.1, peak=17,
+                          python="3.13", readiness="unknown", retry="automatic", rss=[1000],
+                          sample_errors=[], widths=[8, 8, 4])
+
+    @staticmethod
+    def clone(value):
+        return json.loads(json.dumps(value))
+
+    def report(self, action=lambda: None, partial=None):
+        t = self.t
+        msg = t.completion(action, self.facts if partial is None else partial)
+        return dict(pins=self.pins, before=self.pair, after=self.clone(self.pair),
+                    start=self.end-45*t.SEC, ready=self.end-44*t.SEC,
+                    bootstrap_end=self.end-40*t.SEC, end=self.end, observation=msg,
+                    observer_status=t.validate_completion(msg) << 8)
+
+    def envelope(self, data):
+        t = self.t
+        def action():
+            t.reconcile(data, self.p, self.leaf, self.run, self.supervisor, self.end)
+        msg = t.completion(action, data)
+        return t.encode(t.packet(self.run, "worker", self.supervisor, msg)), t.validate_completion(msg) << 8
+
+    def finish(self, raw, status, record):
+        self.t.finish(raw, status, self.supervisor, self.p, self.leaf, self.run, self.end, record)
+
+    def exercise(self, raw, status, cleanup=False):
+        actor = Mock()
+        def receive(p, end, record):
+            self.finish(raw, status, record)
+        (actor.cleanup if cleanup else actor.observe).side_effect = receive
+        with tempfile.TemporaryDirectory() as td, patch.object(self.t, "released"):
+            c.run(self.p, "a"*64, Path(td), actor)
+            return json.loads((Path(td)/"private.json").read_bytes())
+
+    def test_typed_failures_through_both_boundaries(self):
+        for action, reason, code in ((lambda: c.check(False, "observe.identity"), "contradiction", "observe.identity"),
+                                     (lambda: c.require(False, "observe.ids"), "prerequisite-or-limit", "observe.ids"),
+                                     (lambda: 1/0, "interrupted-or-unknown", "observe.exception")):
+            partial = dict(iteration=1, walks=[[1]])
+            result = self.exercise(*self.envelope(self.report(action, partial)))
+            self.assertEqual(result["observations"], partial)
+            self.assertEqual((result["reason"], result["checkpoint"]), (reason, code))
+            self.assertEqual(result["status"], "FAIL" if reason == "contradiction" else "BLOCKED")
+            self.assertTrue(result["retain"])
+
+    def test_incomplete_results_are_uncertain(self):
+        raw, status = self.envelope(self.report())
+        self.assertEqual(status, 0)
+        for bad in (b"", raw[:-1], raw+raw, b"{}", raw.replace(b'"ok"', b'"bad"'),
+                    raw.replace(b'"observer_status":0', b'"observer_status":512')):
+            result = self.exercise(bad, 0)
+            self.assertEqual((result["reason"], result["execution"]), ("interrupted-or-unknown", "uncertain"))
+        for rc in (9, 81 << 8, 2 << 8):
+            self.assertEqual(self.exercise(raw, rc)["reason"], "interrupted-or-unknown")
+        for field in ("observation", "observer_status", "after"):
+            report = self.report()
+            del report[field]
+            self.assertEqual(self.exercise(*self.envelope(report))["reason"], "interrupted-or-unknown")
+        for field in ("kind", "evidence", "checkpoint"):
+            report = self.report()
+            del report["observation"][field]
+            self.assertEqual(self.exercise(*self.envelope(report))["reason"], "interrupted-or-unknown")
+        failed, exit_status = self.envelope(self.report(lambda: c.check(False, "observe.identity")))
+        frame = self.t.decode(failed, self.t.REPORT_LIMIT)
+        del frame["data"]["evidence"]["observation"]
+        self.assertEqual(self.exercise(self.t.encode(frame), exit_status)["reason"], "interrupted-or-unknown")
+        self.facts.pop("state")
+        self.assertEqual(self.exercise(*self.envelope(self.report()))["reason"], "interrupted-or-unknown")
+
+    def test_uncertain_control(self):
+        result = self.exercise(b"", 0, cleanup=True)
+        self.assertEqual((result["status"], result["cleanup"], result["retain"]), ("BLOCKED", "uncertain", True))
+
+    def test_both_wrong_walks(self):
+        for i in range(len(self.leaf.parts)):
+            for column in range(6):
+                bad = self.clone(self.facts)
+                for walk in bad["walks"]:
+                    walk[i][column] += 1
+                with self.assertRaises(c.Failed):
+                    self.t.compare_provider(bad, self.pins, self.leaf, self.pair["child"])
+        for walk in self.facts["walks"]:
+            walk[-2][4] += 1
+        result = self.exercise(*self.envelope(self.report()))
+        self.assertEqual(result["checkpoint"], "translated.provider-descriptors")
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["observations"], self.facts)
+
+    def test_order_coverage_and_conversion(self):
+        for which in range(2):
+            for change in ("order", "missing", "conversion"):
+                bad = self.clone(self.facts)
+                walk = bad["walks"][which]
+                if change == "order":
+                    walk[0], walk[1] = walk[1], walk[0]
+                elif change == "missing":
+                    walk.pop(1)
+                else:
+                    bad["conversions"][which][3][5] += 1
+                with self.assertRaises(ValueError if change == "missing" else c.Failed):
+                    self.t.compare_provider(bad, self.pins, self.leaf, self.pair["child"])
+
+    def test_supervisor_and_window_pins(self):
+        raw, status = self.envelope(self.report())
+        self.supervisor[1] += 1
+        self.assertEqual(self.exercise(raw, status)["reason"], "interrupted-or-unknown")
+        self.assertEqual(self.exercise(*self.envelope(self.report()))["reason"], "interrupted-or-unknown")
+        self.supervisor[1] -= 1
+        report = self.report()
+        report["after"]["child"]["task"]["process"][1] += 1
+        self.assertEqual(self.exercise(*self.envelope(report))["reason"], "interrupted-or-unknown")
+
+    def test_credential_and_mount_gates(self):
+        for side in ("child", "outer"):
+            for field in ("uid_ids", "gid_ids", "groups", "capabilities", "no_new_privs",
+                          "user_namespace", "pid_namespace", "mount_namespace", "parent_pid", "tid"):
+                pair = self.clone(self.pair)
+                pair[side]["task"][field] = None
+                with self.assertRaises((ValueError, TypeError)):
+                    self.t.check_pair(pair, self.pins, self.leaf)
+        for name in self.pair["child"]["objects"]:
+            pair = self.clone(self.pair)
+            pair["child"]["objects"][name][5][2] |= self.t.IDMAP
+            with self.assertRaises(ValueError):
+                self.t.check_pair(pair, self.pins, self.leaf)
+
+    def test_separate_role_receipt(self):
+        t = self.t
+        pins = dict(collector="a"*64, compressor="b"*64, rehearsal="c"*64)
+        for role in ("collector", "compressor"):
+            proof = dict(prior_record=pins[role], translation=dict(
+                uid=t.UIDMAP, gid=t.GIDMAP, inner=list(t.INNER), rehearsal=pins["rehearsal"]))
+            t.check_provenance(dict(role=role), proof, dict(d2=pins))
+            with self.assertRaises(c.Blocked):
+                t.check_provenance(dict(role=role), proof, {})
+            with self.assertRaises(c.Blocked):
+                t.check_provenance(dict(role=role), proof, dict(d2=dict(pins, **{role:"d"*64})))
+
+    def test_complete_record(self):
+        raw, status = self.envelope(self.report())
+        self.assertEqual(self.exercise(raw, status)["status"], "PASS")
+        with patch.object(self.t, "released") as release:
+            record = dict(control={})
+            self.finish(raw, status, record)
+            self.finish(raw, status, record["control"])
+            self.assertEqual(release.call_count, 2)
+        self.assertLess(len(json.dumps(record)), 65536)
+
+    def test_acquisition_retains_partial_evidence(self):
+        t = self.t
+        ref = dict(source="a", valid=True, leaf=(9, 2, 0o40700, *t.OUTER))
+        def observe(inner, path, barrier, deadline, reference, evidence):
+            self.assertIsNone(barrier)
+            self.assertEqual(reference["leaf"][3:], t.INNER)
+            self.assertEqual((inner["uid"], inner["gid"]), t.INNER)
+            evidence["iteration"] = 1
+            c.check(False, "observe.access")
+        facts = {}
+        with patch.object(t, "CONTEXT", (self.p, ref)), patch.object(t, "observe", observe), \
+             patch("native_acceptance.mapping.thread_sample", return_value={}), \
+             patch.object(Path, "read_bytes", side_effect=[t.UIDMAP.encode(), t.GIDMAP.encode()]):
+            msg = t.completion(lambda: t.acquire(self.leaf, self.end, facts), facts)
+        self.assertEqual(ref["leaf"][3:], t.OUTER)
+        self.assertEqual(msg, dict(kind="failed", checkpoint="observe.access", evidence=dict(iteration=1)))
+
+    def test_limits_and_canonical_frames(self):
+        t = self.t
+        for limit in (t.LIMIT, t.REPORT_LIMIT):
+            frame = t.encode(dict(x="a"*(limit-8)))
+            self.assertEqual(len(frame), limit)
+            t.decode(frame, limit)
+            for raw in (frame+b" ", b'{"a":1,"a":2}', b'{"x": 1}', b'{"x":NaN}'):
+                with self.assertRaises(ValueError):
+                    t.decode(raw, limit)
+        raw, status = self.envelope(self.report())
+        self.assertLess(len(raw), t.REPORT_LIMIT)
+        for value in (self.report()["observation"], self.pair["child"]):
+            packet = t.packet(self.run, "walks", self.pins["subject"], value)
+            self.assertLess(len(t.encode(packet)), t.LIMIT)
+        self.assertEqual(self.exercise(raw, status, cleanup=True)["status"], "PASS")
