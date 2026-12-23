@@ -393,7 +393,7 @@ endurance, discard, abrupt loss or power experiment is authorized.
 ## D2.translated runner contract
 
 This V-only P case and its restored C1.valid control each require a fresh
-restricted observer. Both roles remain NOT_RUN. The ordinary request fields
+restricted observer. Both roles passed in the [152-record checkpoint](#152-record-checkpoint). The ordinary request fields
 are unchanged. The application, parent identity maps, initial user namespace
 and private mount namespace remain independently pinned.
 
@@ -493,7 +493,8 @@ Never publish raw records, UUIDs, serials, device numbers, credentials,
 unrelated host details or telemetry. FAIL denotes contradiction or cleanup
 failure. BLOCKED denotes missing prerequisites or uncertain completion.
 Invalid tickets and missing records require supervisor reconciliation.
-NOT_RUN means no attempt. Only an independent reviewed applicability
+NOT_RUN means native execution never started. Host preparation, clone startup
+and qualification-only rehearsals do not change it. Only an independent reviewed applicability
 disposition can assign NOT_APPLICABLE. The runner never assigns it.
 Runner PASS covers only the scoped comparison and local cleanup. A failed
 outer cleanup invalidates acceptance even with a passing inner record.
@@ -1125,15 +1126,81 @@ cover session evidence and the sealed manifests identify the private workflows.
 | F3.profile completion | `tools/kepler-serial/fpnative-01/checkpoint.sum` | `c825b5ba143939efc029e0cb08f8a0d0ca2e2c908d44d230a3d9138536f636d2` |
 | 150-record inventory | `tools/kepler-serial/fpnative-01/inventory150.json` | `17f8883edd9cc6922b95cb5768b4a8ff8b6c906314644b1b5a0f828397ddf4f9` |
 
-### Remaining work and batch sizing
+### 152-record checkpoint
 
-Both roles remain NOT_RUN for D2.translated, F2.object, F2.mount,
-G4.prefix, F2.restriction and G3.disputed. D2.translated still requires
-independent evidence of the translated mapping. Retain all individual
-destructive approvals and fresh-clone boundaries for the transition cases.
+Both separately authorized `D2.translated` records passed on 22 December
+2026 Pacific time. The sealed 150-record inventory remains the historical
+checkpoint. The two additional records bring the selectable Kepler
+inventory to **152 PASS and 10 NOT_RUN**.
+
+| Case | Collector | Compressor | Published runner |
+| --- | --- | --- | --- |
+| D2.translated | PASS | PASS | `a2b0fcc` |
+
+The witness-only rehearsal established effective UID and GID translation.
+The subsequent scratch integration qualified the witness against the actual
+mounts and held descriptors. The first scratch integration stopped during
+fixture preparation. Independent restoration verification and focused
+harness corrections preceded a fresh successful integration. That incident
+occurred during qualification, before native execution.
+
+Each role used its own accepted `D2.baseline` predecessor and sealed evidence.
+The independent witness bound the observer and supervisor to their process,
+namespace and descriptor identities. It reconciled all seven components in
+both application walks, confirmed zero observer capabilities and empty
+supplementary groups with NoNewPrivs, and used kernel mount fields to
+confirm the absence of mount-local ID translation. Both roles and their
+restored controls reported coherent observations with valid storage
+identity and capacity. Application readiness remained unknown because access
+evidence was unavailable. The acceptance records establish the scoped
+comparison and restoration, with production readiness still unqualified.
+
+### Transition RC2 and F2.object rehearsal
+
+Published runner `5b3e4a3` pins unique mount identities from fixture setup
+through W0, W1 and restoration. It ties authorized mount identity changes
+to the detached mount descriptor, requires descriptor-bound verification
+of the F2.object replacement before metadata changes, and requires
+complete case-specific observations and assessment before W1 finalization.
+Independent reconstruction passed 168 runner checks and 1,158 application
+tests. Focused synthetic checks rejected changed unique IDs with unchanged
+legacy associations, replacement substitution and incomplete results.
+
+The qualification-only F2.object rehearsal on that release verified
+pre-mutation ownership, descriptor association for all seven pathname
+components in each walk, synchronized W0 and W1, the expected disputed
+assessment and withholding, restoration of the exact original object and a
+coherent control. The 17,719-byte evidence export fit the existing limit.
+The rehearsal exercised object replacement with mount identity held fixed.
+The distinct mount-transition variants still need live qualification.
+
+### Interrupted work and remaining acceptance
+
+The F2.object collector increment passed host admission and started the
+clone. It stopped before guest authentication, fixture work or native
+dispatch. Both serial endpoints were free and the clone shut down
+gracefully with its scratch disk digests unchanged. The G4.prefix increment
+ended after verification of the cold copy and saved two-port configuration.
+The clone stayed unregistered and unbooted, with guest provisioning and
+qualification still pending. Both closeouts preserved their prior evidence
+and verified a stopped laboratory. These interruptions did not start
+native execution and therefore did not produce acceptance failures.
+
+Both roles remain **NOT_RUN** for F2.object, F2.mount, G4.prefix,
+F2.restriction and G3.disputed. Renew clone and host admission, exact
+runner delivery, runtime integrity, scratch identity and role-specific
+evidence pins before a separately authorized ticket. G4.prefix can be
+qualified independently of the F2 native records. Its rehearsal must
+verify the writable prefix and downstream mount association. Qualify the
+owned-layer cover for F2.mount and the per-mount restriction and evidence
+requirements for F2.restriction and G3.disputed before their native tickets.
+See the [remaining execution plan](native-remaining-execution-plan.md).
+
 D4.unexplained still needs an independently established condition.
 F5.withdrawal remains outside the selectable inventory and requires
 separate withdrawal and recovery authorization.
+
+### Remaining work and batch sizing
 
 For planning, the two F4 sessions took 33.30 and 43.74 seconds for two
 records each. Lagrange target and actual service contexts remain NOT_RUN.

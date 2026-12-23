@@ -54,9 +54,11 @@ add 12 passes across both roles. The next 16 passes include F4.pressure
 and all four RO-3 records. See [RO-3 and cumulative results](native-runner.md#ro-3-and-cumulative-results).
 The [150-record checkpoint](native-runner.md#150-record-checkpoint) adds
 16 passes across both roles for filter, allocation, mapping, namespace and
-profile cases. The 162 selectable guest role records comprise 150 PASS and
-12 NOT_RUN.
-No native execution failed or was incomplete. See [Kepler guest results](native-runner.md#kepler-guest-results).
+profile cases. The [152-record checkpoint](native-runner.md#152-record-checkpoint)
+adds both accepted D2.translated records. The current selectable inventory
+is 152 PASS and 10 NOT_RUN. The F2.object rehearsal qualified the object
+transition, and subsequent F2 and G4 interruptions ended before native
+dispatch. See [Kepler guest results](native-runner.md#kepler-guest-results).
 Target repeats and actual service contexts remain pending. Subsequent
 batches require separate approval.
 Review each output before authorizing the next activity. The e.2 estimate

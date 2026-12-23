@@ -73,8 +73,12 @@ require separate authorization at each increment.
 - [x] Verified A5.filtered, G2.unavailable, F1.allocation, A3.permit, A3.deny,
   D2.baseline, F3.namespace and F3.profile in both roles.
   The [150-record checkpoint](native-runner.md#150-record-checkpoint)
-  contains 150 PASS, 12 NOT_RUN and 1,050 case objects. Phase e.2c remains open.
-  No native execution failed or was incomplete.
+  contains 150 PASS, 12 NOT_RUN and 1,050 case objects at that checkpoint.
+- [x] Accepted D2.translated for both roles using an independently qualified
+  mapping witness. The [current checkpoint](native-runner.md#152-record-checkpoint)
+  is 152 PASS and 10 NOT_RUN. Phase e.2c remains open.
+- [x] Qualified F2.object on Transition RC2. Native F2 execution and G4
+  rehearsal remain pending after verified closeout before dispatch.
 - [ ] Review rollback and obtain separate authorization before another batch.
   Lagrange target repeats and actual service contexts remain pending.
   Production startup remains prohibited.

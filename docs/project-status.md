@@ -47,9 +47,15 @@ G3.writable, G3.absent, F4.deep and F4.cycles. The next
 and G3.wrong in both roles. Both roles also passed E3.super-ro and G3.super-ro.
 Both roles subsequently passed A5.filtered, G2.unavailable, F1.allocation,
 A3.permit, A3.deny, D2.baseline, F3.namespace and F3.profile.
-The [150-record checkpoint](native-runner.md#150-record-checkpoint)
-covers 150 PASS and 12 NOT_RUN across 162 selectable guest records.
-No native execution failed or was incomplete.
+The historical [150-record checkpoint](native-runner.md#150-record-checkpoint)
+is preserved. Both D2.translated roles then passed on runner `a2b0fcc`,
+bringing the [current checkpoint](native-runner.md#152-record-checkpoint)
+to **152 PASS and 10 NOT_RUN** across 162 selectable guest records.
+Transition RC2 (`5b3e4a3`) passed the F2.object rehearsal. The F2 collector
+and G4 provisioning interruptions closed safely before native dispatch.
+The [remaining execution plan](native-remaining-execution-plan.md) tracks
+qualification and individual approval requirements for the five pending
+pairs.
 Lagrange target and actual service-context acceptance remain pending.
 See [Kepler guest results](native-runner.md#kepler-guest-results).
 Further acceptance work and hardware operations require separate authorization.
@@ -984,7 +990,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.2a.4c | [Offline application verification](lab-qualification.md#offline-application-verification) | PASS, 1,158 primary tests on Kepler |
 | 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
 | 13.2.2e.2b | [Native acceptance runner and fixtures](native-runner.md) | Complete and published. 73 synthetic runner tests passed |
-| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 150 of 162 selectable V records passed, 12 NOT_RUN. Later batches require separate approval |
+| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 152 of 162 selectable V records passed, 10 NOT_RUN. Remaining qualification and tickets require separate approval |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
