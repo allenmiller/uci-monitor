@@ -317,6 +317,9 @@ def evaluate(case, result, trace, facts):
     check("acquisition_cleanup_failed" not in names, "observe.provider-cleanup")
     check(len(trace.samples) <= 1 and trace.peak <= 67, "observe.sample-budget")
     if case in ("F2.object", "F2.mount", "F2.restriction", "G3.disputed", "G4.prefix"):
+        facts["assessment"] = dict(findings=len(report.checks), samples=len(trace.samples),
+            withheld=result.evidence is None and
+            obs.capacity is obs.access is obs.identity is obs.directory is None)
         check("filesystem_read_only" not in names, "observe.disputed-ro")
         check(obs.state.value == "disputed" and result.evidence is None
               and obs.capacity is obs.access is obs.identity is obs.directory is None
@@ -621,7 +624,10 @@ def observe(p, path, barrier, end, reference, evidence=None):
         for i in range(iterations):
             require(time.monotonic() < end, "observe.deadline")
             start = time.monotonic()
-            if case == "B5.churn":
+            from .transitions import Pause, WindowTrace
+            if isinstance(barrier, Pause):
+                trace = WindowTrace(path, barrier)
+            elif case == "B5.churn":
                 trace = ChurnTrace(path, barrier, p, facts)
             else:
                 trace = Trace(path, barrier, case == "F4.pressure")

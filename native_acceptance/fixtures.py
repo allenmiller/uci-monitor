@@ -5,6 +5,7 @@ import errno
 import json
 from select import select as readable
 import socket
+import secrets
 import os
 from pathlib import Path
 import stat
@@ -15,7 +16,7 @@ from .boundary import Boundary, CASES as SUPERBLOCK_CASES
 from .boundary import encode, process, receive, remaining, send
 from .contract import unique, ROOT, Failed, checkpoint, require, check, digest, inspect_guest
 from .matrix import select
-from . import mapping
+from . import mapping, transitions
 from .observe import READ_ONLY_CASES, mount, counters, mount_id
 
 A, B = ROOT / "a", ROOT / "b"
@@ -231,7 +232,7 @@ def verify_allocation(p, record):
         check(False, "allocation.remaining")
 
 
-def verify_prefix(p, record):
+def verify_prefix(p, record, *, pending=False):
     obs = record["observations"]
     parent = ROOT / p["run"] / "parent"
     paths = [*reversed(parent.parents), parent]
@@ -243,7 +244,8 @@ def verify_prefix(p, record):
         check(component == dict(path=str(path), status="present", access=None, object=raw),
               "prefix.projection")
     lower, upper = record["layers"]
-    check(record["barrier"] == ["W0", "change", "held", "W1-finalized"]
+    phases = ["W0", "change", "held"]
+    check(record["barrier"] == (phases if pending else phases + ["W1-finalized"])
           and lower["mounted"] == upper["covered"]
           and upper["mounted"][0][2] == lower["mounted"][0][1]
           and len(obs["before"]) == 2 and len(obs["after"]) == 3
@@ -414,11 +416,13 @@ def verify_filters(p, pin, record):
 class Fixture:
     def __init__(self):
         self.translated = False
+        self.case = None
         self.layers = []
         self.stack = []
         self.created = []
         self.changed = {}
         self.bound = False
+        self.replacement = None
 
     def remember(self, path):
         self.created.append((path, identity(path)[:2]))
@@ -475,6 +479,8 @@ class Fixture:
         self.case = c = "C1.valid" if stable else p["case"]
         if self.filter_ticket and not stable:
             self.filter_pin = record["qualification" if p["approval"] == "qualification-only" else "request"]
+        if c in transitions.CASES:
+            transitions.platform_gate()
         if c in SUPERBLOCK_CASES:
             self.boundary = Boundary(p, record, end)
         self.uid, self.gid = uid, gid = p["uid"], p["gid"]
@@ -509,6 +515,13 @@ class Fixture:
         if node.is_symlink() or c.endswith(("-file", ".fifo")):
             self.remember(node)
         self.fallback = identity(self.path) if self.path.is_dir() else None
+        if c in transitions.CASES:
+            require(self.fallback and self.created[-1] == (self.path, self.fallback[:2])
+                    and self.fallback[2:] == (0o40755, 0, 0)
+                    and len(mount(self.path)) == 1 and
+                    Path("/proc/self/mountinfo").read_bytes() == self.layout,
+                    "transition.setup")
+            transitions.establish(self, p, record)
         dedicated = not (c in ABSENT | ROOTED or c.startswith(("C2.", "C3."))
                          or c in ("A2.link", "A2.fifo", "B4.intervening"))
         if c in ROOTED:
@@ -539,8 +552,11 @@ class Fixture:
                     require(self.fallback and self.fallback[3] == 0
                             and not self.fallback[2] & 0o022 and len(mount(self.path)) == 1)
                     record["before_restore"] = self.fallback
-                self.mode(source, uid, gid, 0o700)
-                self.bind(source, self.path)
+                if c in transitions.MOUNTS:
+                    transitions.prepare_mount(self, p)
+                else:
+                    self.mode(source, uid, gid, 0o700)
+                    self.bind(source, self.path)
                 if c == "B5.stack":
                     self.bind(B, self.path)
                 if c in ("C1.uid", "G2.owner-low"):
@@ -598,25 +614,26 @@ class Fixture:
                     mounts=rows, valid=valid, counters=counters(os.statvfs(source)),
                     leaf=identity(self.path) if self.path.is_symlink() or self.path.exists() else None)
 
-    def transition(self):
+    def transition(self, anchors=None, recheck=None):
         require(self.case in CHANGES and not self.bound)
         self.bound = True
         require(identity(A)[:2] == self.before[A][:2] and identity(B)[:2] == self.before[B][:2], "fixtures.transition-source")
-        old = mount(self.path)
+        if self.case not in transitions.CASES:
+            mount(self.path)
         if self.case == "F2.object":
             check(identity(self.path) == self.objects["prepared"] and
                   not os.path.lexists(self.other / "initial"), "object.before-rename")
-            self.path.rename(self.other / "initial")
-            self.directory(self.path)
-            self.mode(self.path, self.uid, self.gid, 0o700)
-            replacement = self.objects["replacement"] = identity(self.path)
-            check(replacement[:2] != self.fallback[:2] and
-                  replacement[2:] == self.objects["prepared"][2:], "object.replacement")
-        elif self.case in ("F2.mount", "G4.prefix"):
-            self.bind(B, self.path)
-            check(mount(self.path) != old, "fixtures.mount-change")
-        elif self.case in ("F2.restriction", "G3.disputed"):
-            self.readonly()
+            require(callable(recheck), "transition.no-witness")
+            owner = transitions.Replacement(self)
+            try:
+                owner.change(recheck)
+                self.replacement = owner
+            except BaseException:
+                owner.close()
+                raise
+        elif self.case in transitions.MOUNTS:
+            require(anchors is not None and callable(recheck), "transition.no-witness")
+            transitions.change_mount(self, anchors, recheck)
         elif self.case == "B5.churn":
             self.bind(B, self.other)
             check(mount(self.other)[-1][3] == mount(B)[-1][3], "fixtures.unrelated-bind")
@@ -642,7 +659,12 @@ class Fixture:
             self.created.pop()
 
     def observe(self, p, end, record):
-        self.child(p, record, self.case in CHANGES)
+        try:
+            self.child(p, record, self.case in CHANGES)
+        except BaseException:
+            if self.replacement is not None:
+                self.replacement.close()
+            raise
 
     def child(self, p, record, change):
         from .observe import observe
@@ -660,6 +682,11 @@ class Fixture:
             end = int(self.end * 1e9)
             binding = filter_binding(ticket, self.filter_pin, self.case)
             witness = record["filter_observation"] = dict(binding=binding)
+        guarded = change and self.case in transitions.CASES
+        if guarded:
+            end = int(self.end * 1e9)
+            key = digest(encode([record["request"], p["run"], p["case"], p["role"],
+                                 p["boot"], p["namespace"], secrets.token_hex(16)]))
         with channel() as pair:
             parent, child = pair
             supervisor = os.getpid()
@@ -678,6 +705,9 @@ class Fixture:
                         child.send(b"change")
                         require(child.recv(8) == b"held", "fixtures.barrier-ack")
 
+                    if guarded:
+                        barrier = transitions.Pause(child, key, end)
+                        barrier.exchange("ready", [])
                     if ticket:
                         filter_pause(child, "before", end)
                     if mapped:
@@ -698,7 +728,9 @@ class Fixture:
                     finally:
                         os._exit(2 if isinstance(exc, Failed) else 3)
             child.close()
-            if ticket:
+            if guarded:
+                raw, status = transitions.supervise(self, p, parent, key, end, record, pid)
+            elif ticket:
                 raw, status = filter_exchange(parent, pid, p, witness, end)
             else:
                 parent.settimeout(max(0.001, self.end - time.monotonic()))
@@ -715,7 +747,7 @@ class Fixture:
                     raw = parent.recv(65537)
                 _, status = os.waitpid(pid, 0)
             if raw and raw != b"change":
-                record["observations"] = json.loads(raw, object_pairs_hook=unique if ticket or mapped else None)
+                record["observations"] = json.loads(raw, object_pairs_hook=unique if ticket or mapped or guarded else None)
             record["child_exit"] = os.waitstatus_to_exitcode(status)
             code = record.get("observations", {}).get("checkpoint", "observer.exit")
             check(os.waitstatus_to_exitcode(status) != 2, code)
@@ -736,10 +768,10 @@ class Fixture:
             if self.case == "F2.object":
                 raw = record["observations"]["walks"][1][-1]
                 check((raw[3], raw[4], *raw[:3]) == self.objects["replacement"], "object.observed")
+            if self.case == "G4.prefix":
+                verify_prefix(p, record, pending=True)
             if change:
                 record["barrier"].append("W1-finalized")
-            if self.case == "G4.prefix":
-                verify_prefix(p, record)
             if self.case == "F1.allocation":
                 verify_allocation(p, record)
             if self.case == "B5.churn":
@@ -747,6 +779,13 @@ class Fixture:
                 verify_churn(p, record)
 
     def restore(self):
+        try:
+            self.restore_owned()
+        finally:
+            if self.replacement is not None:
+                self.replacement.close()
+
+    def restore_owned(self):
         check(identity(A)[:2] == self.before[A][:2] and identity(B)[:2] == self.before[B][:2], "fixtures.cleanup-source")
         if self.case.endswith("super-ro"):
             self.superblock("rw")
@@ -756,6 +795,8 @@ class Fixture:
     def unmount_owned(self):
         while self.stack:
             path, current, previous = self.stack[-1]
+            if self.case in transitions.MOUNTS:
+                transitions.cleanup_layer(self)
             check(path.resolve(strict=True) == path and visible(path) == current, "mount.before-unmount")
             tool(self.end, "umount", "-n", path)
             exposed = visible(path)
@@ -763,23 +804,18 @@ class Fixture:
             check(exposed == previous, "mount.after-unmount")
             self.stack.pop()
         check(self.layout == Path("/proc/self/mountinfo").read_bytes(), "mount.final-layout")
+        if self.case in transitions.CASES:
+            _, restored = transitions.reopen(map(Path, self.fallback_pins))
+            check(transitions.pins(restored) == self.fallback_pins, "mount.fallback-pins")
 
     def restore_objects(self):
         if self.case == "F2.object":
-            check(identity(self.other / "initial") == self.objects["prepared"], "object.parked")
-            check(identity(self.path) == self.objects["replacement"] and
-                  self.created[-1] == (self.path, self.objects["replacement"][:2]), "object.remove")
-            self.path.rmdir()
-            self.created.pop()
-            (self.other / "initial").rename(self.path)
-            check(identity(self.path) == self.objects["prepared"], "object.returned")
-        if self.fallback is not None:
+            check(self.replacement is not None, "object.unidentified")
+            self.replacement.reverse()
+        elif self.fallback is not None:
             check(identity(self.path)[:2] == self.fallback[:2], "fixtures.fallback")
             self.mode(self.path, 0, 0, 0o755)
-            restored = identity(self.path)
-            if self.case == "F2.object":
-                self.objects["restored"] = restored
-            check(restored == self.fallback, "object.restored")
+            check(identity(self.path) == self.fallback, "object.restored")
         for path, previous in self.changed.items():
             check(identity(path)[:2] == previous[:2], "fixtures.scratch-root")
             if self.case.startswith("C4."):

@@ -404,7 +404,7 @@ class Proofs(unittest.TestCase):
 
 
 class FixtureReview(unittest.TestCase):
-    def object_trial(self):
+    def object_trial(self, before_change=None):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
@@ -426,15 +426,44 @@ class FixtureReview(unittest.TestCase):
         mocks = contextlib.ExitStack()
         self.addCleanup(mocks.close)
         mocks.enter_context(patch.multiple(fixtures, ROOT=root, A=root/"a", B=root/"b",
-                                          identity=identity, validate=Mock(), mount=Mock(return_value=[])))
+                                          identity=identity, validate=Mock(), mount=Mock(return_value=[("root",)])))
         mocks.enter_context(patch.multiple(os, getuid=lambda: 0, geteuid=lambda: 0))
         mocks.enter_context(patch.object(Path, "read_bytes", return_value=b"layout"))
         mocks.enter_context(patch.object(Path, "read_text", return_value=""))
         mocks.enter_context(patch.object(os, "listdir", return_value=[]))
         mocks.enter_context(patch.object(fixtures.Fixture, "facts", return_value={}))
         fixture.mode = change_mode
-        fixture.prepare(ticket("F2.object"), float("inf"), record)
-        fixture.transition()
+        t = fixtures.transitions
+
+        def pin(f, p, record):
+            f.mount_pins = f.fallback_pins = {str(k):11 for k in (f.parent, f.path, f.other)}
+
+        def obj(fd):
+            st = os.fstat(fd)
+            uid, gid = owners.get(st.st_ino, (0, 0))
+            dev = f"{os.major(st.st_dev)}:{os.minor(st.st_dev)}"
+            return [dev, st.st_ino, st.st_mode, uid, gid, [11, 9, 0]]
+
+        def anchor(stack, path):
+            fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            stack.callback(os.close, fd)
+            return fd
+
+        def move(src, name, dst, target):
+            os.rename(name, target, src_dir_fd=src, dst_dir_fd=dst)
+
+        def own(fd, uid, gid):
+            owners[os.fstat(fd).st_ino] = (uid, gid)
+
+        mocks.enter_context(patch.multiple(t.kernel, obj=obj, anchor=anchor))
+        mocks.enter_context(patch.object(os, "fchown", side_effect=own))
+        mocks.enter_context(patch.multiple(t, establish=pin, move_exclusive=move, table=lambda:{}))
+        with patch.object(t, "platform_gate"):
+            fixture.prepare(ticket("F2.object"), float("inf"), record)
+        if before_change:
+            before_change(fixture)
+        fixture.transition(recheck=Mock())
+        self.addCleanup(fixture.replacement.close)
         return fixture, record["objects"]
 
     def test_object_sequence(self):
@@ -445,6 +474,38 @@ class FixtureReview(unittest.TestCase):
         f.restore()
         self.assertEqual(ids["restored"], ids["original"])
         self.assertFalse(f.base.exists())
+
+    def test_replacement_swapped_before_chown(self):
+        def substitute(f):
+            original = f.remember
+
+            def remember(path):
+                original(path)
+                path.rename(f.other/"held")
+                path.mkdir(mode=0o700)
+            f.remember = remember
+            self.attempt = f
+
+        with self.assertRaises(c.Failed) as failure:
+            self.object_trial(substitute)
+        self.assertEqual(failure.exception.checkpoint, "object.created")
+        os.fchown.assert_not_called()
+        self.assertIsNone(self.attempt.replacement)
+        self.assertTrue(self.attempt.path.is_dir())
+        self.assertTrue((self.attempt.other/"initial").is_dir())
+
+    def test_swapped_replacement_retained_on_cleanup(self):
+        f, _ = self.object_trial()
+        f.path.rename(f.other/"different")
+        f.path.mkdir(mode=0o700)
+        new = f.path.stat().st_ino
+        with self.assertRaises(c.Failed):
+            f.restore()
+        self.assertEqual(f.path.stat().st_ino, new)
+        self.assertTrue((f.other/"initial").exists())
+        self.assertEqual(os.fchown.call_count, 1)
+        with self.assertRaises(OSError):
+            os.fstat(f.replacement.new)
 
     def test_parked_change_retained(self):
         f, ids = self.object_trial()
@@ -1054,9 +1115,19 @@ class Retention(unittest.TestCase):
         remount = data.replace("rw", "ro", 1)
         initial = ROOT + (remount if readonly else data)
         final = initial
-        if prefix:
+        if case == "F2.object":
+            initial = final = ROOT
+            for fd in (6, 7, 16, 17):
+                s.metadata[fd] = (0o40700, p["uid"], p["gid"], (8, 1), 8 + fd//10)
+                s.mounts[fd] = 10
+            s.uuids = [p["system"]["uuid"]] * 2
+        if case == "F2.mount":
+            for fd in (16, 17):
+                s.metadata[fd] = (0o40755, 0, 0, (8, 3), 2)
+                s.mounts[fd] = 21
+        if prefix or case == "F2.mount":
             final += data.replace("20 10 8:2", "21 20 8:3")
-        if case == "G3.disputed":
+        if case in ("G3.disputed", "F2.restriction"):
             final = ROOT + remount
         if case == "G3.absent":
             initial = final = ROOT
@@ -1071,14 +1142,14 @@ class Retention(unittest.TestCase):
                   row + ["ro" if readonly else "rw", "rw"]]
         after = before
         layers = [dict(mounted=[row, os.makedev(8, 2), 2])]
-        if case == "G3.absent":
+        if case in ("G3.absent", "F2.object"):
             before = after = before[:1]
             layers = []
-        if prefix:
+        if prefix or case == "F2.mount":
             upper = [7, 21, 20, "8:3", "/", "ext4"]
             after = before + [upper + ["rw", "rw"]]
             layers.append(dict(covered=layers[0]["mounted"], mounted=[upper, os.makedev(8, 3), 2]))
-        if case == "G3.disputed":
+        if case in ("G3.disputed", "F2.restriction"):
             after = [before[0], row + ["ro", "rw"]]
         facts = {}
         ref = dict(source="a", mounts=before, valid=case.startswith("D1."))
@@ -1099,6 +1170,12 @@ class Retention(unittest.TestCase):
                 operations.walks.append([[*s.metadata[j][:3], os.makedev(*s.metadata[j][3]),
                                           s.metadata[j][4], s.mounts[j]]
                                          for j in range(start, start + (6 if prefix else 7))])
+            if case in fixtures.transitions.CASES:
+                operations.access_indices = [fd for fd, mode in s.calls]
+                if not prefix:
+                    operations.conversions = [[n, len(w)-1, w[-1], w[-1]]
+                                              for n, w in enumerate(operations.walks, 1)]
+                operations.peak = max(n for kind, n in s.events if kind == "credentials")
             operations.calls = [[m, *s.answers.get((fd, m), (0, 0))] for fd, m in s.calls]
             return result
 
@@ -1113,6 +1190,8 @@ class Retention(unittest.TestCase):
             api.getuid.return_value, api.getgid.return_value = p["uid"], p["gid"]
             api.X_OK, api.R_OK, api.W_OK = os.X_OK, os.R_OK, os.W_OK
             observe.observe(p, path, Mock() if case in fixtures.CHANGES else None, float("inf"), ref, facts)
+        if case in fixtures.transitions.CASES:
+            facts["kernel"] = fixtures.transitions.kernel.KERNEL
         return p, dict(observations=json.loads(json.dumps(facts)), reference=ref, layers=layers,
                        barrier=["W0", "change", "held", "W1-finalized"])
 
@@ -2016,3 +2095,531 @@ class Translated(unittest.TestCase):
             packet = t.packet(self.run, "walks", self.pins["subject"], value)
             self.assertLess(len(t.encode(packet)), t.LIMIT)
         self.assertEqual(self.exercise(raw, status, cleanup=True)["status"], "PASS")
+
+
+class TransitionReview(unittest.TestCase):
+    """Synthetic parent snapshots and scripted child messages. No mount or fork."""
+
+    def setUp(self):
+        self.t = fixtures.transitions
+
+    def fixture(self, case):
+        t = self.t
+        f, p = fixtures.Fixture(), ticket(case)
+        f.case, f.run_id = case, p["run"]
+        f.uid, f.gid = p["uid"], p["gid"]
+        f.base = c.ROOT / f.run_id
+        f.parent, f.other = f.base/"parent", f.base/"other"
+        f.path = f.parent/"leaf"
+        root = Path("/")
+        rows, before = {}, {}
+
+        def attach(path, mid, parent, key):
+            disk = p[key]
+            opts = "rw" if key == "system" else "rw,nosuid,nodev,noexec"
+            node = disk["node"] + ("3" if key == "system" else "1")
+            rows[mid] = f'{mid} {parent} {disk["device"]} / {path} {opts} - ext4 /dev/{node} rw'
+            minor = int(disk["device"][-1])
+            mount = [100+mid, mid, 0 if key == "system" else 14, 0xef53, 9, minor, 3]
+            return [disk["device"], 2, 0o40755, 0, 0, mount]
+
+        def identity(obj):
+            return tuple(t.projection(obj)[3:5] + obj[2:5])
+
+        before[root] = attach(root, 1, 0, "system")
+        for i, k in enumerate([*f.path.parents, f.other, f.path], 10):
+            if k != root:
+                before[k] = ["9:1", i, 0o40755, 0, 0, before[root][5]]
+        for k, mid, disk in ((t.A, 2, "a"), (t.B, 3, "b")):
+            before[k] = attach(k, mid, 1, disk)
+        f.before = {k:identity(before[k]) for k in (t.A, t.B, c.ROOT)}
+        f.layout = ("\n".join(rows.values())+"\n").encode()
+        f.created = [(k, identity(before[k])[:2]) for k in (f.base, f.other, f.parent, f.path)]
+        f.fallback = identity(before[f.path])
+        if case == "G4.prefix":
+            before[f.parent][2] = 0o40775
+        prepared = [0o40700, f.uid, f.gid]
+        if case in t.MOUNTS:
+            before[t.A][2:5] = prepared
+            leaf = before[f.path] = attach(f.path, 8, 1, "a")
+            leaf[2:5] = prepared
+            row = t.row_for(rows, f.path, leaf, 1, p["a"])
+            lower = t.layer(row, leaf)
+            covered = (t.row_for(rows, root, before[root], None, p["system"]), *f.fallback[:2])
+            f.stack = [(f.path, lower, covered)]
+            f.layers = [dict(covered=covered, mounted=lower)]
+        else:
+            before[f.path][2:5] = prepared
+            f.objects = dict(original=f.fallback, prepared=identity(before[f.path]))
+        initial = rows.copy()
+        after = before.copy()
+        if case in t.COVER:
+            after[f.path] = attach(f.path, 5, 8, "b")
+        elif case in t.RESTRICT:
+            rows[8] = rows[8].replace(" rw,", " ro,")
+            after[f.path] = leaf[:5] + [[108, 8, 15, 0xef53, 9, 2, 3]]
+        else:
+            after[f.path] = ["9:1", 99, *before[f.path][2:]]
+        f.mount_pins = t.pins(before)
+        f.fallback_pins = {**f.mount_pins, str(f.path):before[root][5][0]}
+        return f, p, initial, rows, before, after
+
+    def test_reject_foreign_or_misassociated_layers(self):
+        t = self.t
+        for case in t.MOUNTS:
+            for fault in ("cover", "inode", "parent", "source", "lower", "flags", "unique"):
+                f, p, old, _, before, _ = self.fixture(case)
+                if fault == "cover":
+                    old[7] = old[8].replace("8 1 ", "7 8 ")
+                elif fault == "inode":
+                    before[f.path][1] += 1
+                elif fault == "parent":
+                    old[8] = old[8].replace("8 1 ", "8 2 ")
+                elif fault == "source":
+                    old[8] = old[8].replace("vdb1", "vdc1")
+                elif fault == "lower":
+                    f.layers[0]["covered"] = None
+                elif fault == "flags":
+                    old[8] = old[8].replace("noexec", "exec")
+                else:
+                    before[f.path][5][0] = before[t.A][5][0]
+                with self.subTest(case=case, fault=fault), self.assertRaises(c.Blocked):
+                    t.validate_initial(f, p, old, before)
+
+    def test_no_unguarded_operation(self):
+        for case in self.t.MOUNTS:
+            f, *_ = self.fixture(case)
+            with patch.object(fixtures, "identity", side_effect=f.before.__getitem__), \
+                    patch.object(self.t, "syscall") as syscall, patch.object(fixtures, "tool") as tool:
+                with self.assertRaises(c.Blocked):
+                    f.transition()
+                syscall.assert_not_called()
+                tool.assert_not_called()
+
+    def test_late_substitution_closes_detached_copy(self):
+        for case in self.t.MOUNTS:
+            with patch.object(self.t, "detached_id", return_value=901), \
+                    patch.object(self.t, "syscall", return_value=90) as call, patch.object(os, "close") as close:
+                with self.assertRaises(c.Blocked):
+                    self.t.mutate(case, 43, 46, Mock(side_effect=c.Blocked()))
+                if case in self.t.COVER:
+                    call.assert_called_once_with(428, 43, b"", 0x1001 | os.O_CLOEXEC)
+                    close.assert_called_once_with(90)
+                else:
+                    call.assert_not_called()
+
+    def test_incomplete_or_wrong_transition(self):
+        for case in self.t.CASES:
+            f, p, old, new, before, after = self.fixture(case)
+            for table, view in ((old, before), ({**new, 70:"foreign"}, after)):
+                with self.assertRaises(c.Blocked):
+                    self.t.validate_delta(case, f.path, p, old, table, before, view)
+            if case in self.t.RESTRICT:
+                new[8] = new[8][:-2] + "ro"
+                with self.assertRaises(c.Blocked):
+                    self.t.validate_delta(case, f.path, p, old, new, before, after)
+
+    def test_restoration_rechecks_exposed_layer(self):
+        t = self.t
+        for case in t.COVER:
+            f, p, old, new, before, after = self.fixture(case)
+            f.transition_layout = new, after, old, before
+            f.end = 1
+            lower = f.stack[0][1]
+            upper = t.layer(t.row_for(new, f.path, after[f.path], 8, p["b"]), after[f.path])
+            with patch.object(fixtures, "visible", side_effect=[upper, upper, lower]), \
+                    patch.object(Path, "resolve", return_value=f.path), \
+                    patch.object(t, "reopen", side_effect=[(new, after), (new, after)]), \
+                    patch.object(fixtures, "tool") as tool:
+                f.own_mount(f.path, lower)
+                with self.assertRaises(c.Failed):
+                    f.unmount_owned()
+                self.assertEqual(tool.call_count, 1)
+                self.assertEqual(len(f.stack), 1)
+
+    def complete(self, result, p, task, paths):
+        case = p["case"]
+        prefix = case == "G4.prefix"
+        checks = ["evidence_inconsistent: unknown, retry=automatic"]
+        if prefix:
+            checks.insert(0, "ancestor_writable: blocked, retry=operator")
+            result["ancestors"] = [dict(path=str(k), object=w, status="present", access=None)
+                                   for k, w in zip(paths, result["walks"][0], strict=True)]
+        if case != "G3.disputed":
+            result["capacity"] = [] if prefix else [[4096, 100, 80, 70, 60, 50, 40]]
+        source = "system" if case == "F2.object" else "a"
+        uuid = [0, 17, 16, p[source]["uuid"]]
+        result.update(assessment=dict(findings=len(checks), samples=int(not prefix), withheld=True),
+                      checks=checks, state="disputed", readiness="blocked" if prefix else "unknown",
+                      retry="operator" if prefix else "automatic", cycles=1, iteration=1, rss=[128],
+                      maximum_seconds=0.01, descriptors_threads=[6, 1], widths=[8, 8, 4], floors=[1, 1],
+                      indices=[i for i in range(len(paths)-1) for _ in range(2)],
+                      access=[[1, 0, 0], [2, -1, errno.EACCES]] * (len(paths)-1),
+                      uuid=[] if prefix else [uuid] if case == "F2.mount" else [uuid, uuid],
+                      peak=19, exhaustion=[], sample_errors=[], endian="little",
+                      kernel=self.t.kernel.KERNEL, libc=["glibc", "2"], python="3.13.5",
+                      maps={k:task[k+"_map"].split() for k in ("uid", "gid")})
+        if not prefix:
+            result["access"].extend([[1, 0, 0], [4, 0, 0], [2, 0, 0]])
+            result["indices"].extend([len(paths)-1]*3)
+
+    def exercise(self, case, fault=None):
+        import time
+        t = self.t
+        f, p, old, new, before, after = self.fixture(case)
+        task = dict(mount_namespace=6, user_namespace=1, pid_namespace=10,
+                    uid_map="0 0 4294967295", gid_map="0 0 4294967295")
+        paths = [*reversed(f.path.parents), f.path]
+        if case == "G4.prefix":
+            paths.pop()
+        targets = paths if case == "G4.prefix" else paths + [paths[-1]]
+        first = list(range(10, 10+len(targets)))
+        last = list(range(20, 20+len(targets)))
+        pinned = after if case in t.RESTRICT else before
+        walks = [[t.projection(view[k]) for k in paths] for view in (before, after)]
+        conversions = [] if case == "G4.prefix" else [
+            [i, len(w)-1, w[-1], w[-1]] for i, w in enumerate(walks, 1)]
+        result = dict(walks=walks, tid=42, namespace=dict(mnt=6, user=1, pid=10),
+                      before=t.relevant(old, f.path), after=t.relevant(new, f.path),
+                      conversions=conversions)
+        self.complete(result, p, task, paths)
+        if callable(fault):
+            fault(result)
+        if fault == "matching-wrong":
+            for walk in walks:
+                walk[1][4] += 1
+        if fault == "wrong-row":
+            result["after"] = [row.copy() for row in result["after"]]
+            result["after"][0][1] += 1
+        if fault == "wrong-task":
+            result["tid"] += 1
+        state = dict(held=False, stage="")
+        self.record, self.acks = dict(request="pin", layers=f.layers), []
+        self.operations = []
+
+        def frame(phase, handles):
+            return t.encode(dict(phase=phase, handles=handles, key="key"))
+
+        def incoming(*args):
+            stage, raw = next(messages)
+            state["stage"] = stage
+            return raw, [], 0, None
+
+        messages = iter([("ready", frame("ready", [])),
+                         ("change", frame("change", [first])),
+                         ("final", frame("final", [first, last])),
+                         ("result", t.encode(result))])
+        sock = Mock()
+        sock.recvmsg.side_effect = incoming
+        sock.recv.return_value = b""
+        sock.send.side_effect = lambda b: self.acks.append(t.decode(b)["resume"]) or len(b)
+
+        def held(pid, fd, readable):
+            self.assertEqual(pid, 42)
+            self.assertEqual(readable, case != "G4.prefix" and fd in (first[-1], last[-1]))
+            if fault == "reordered" and fd == 10:
+                return before[paths[1]]
+            return (pinned if state["held"] else before)[targets[first.index(fd)]] if fd in first \
+                else after[targets[last.index(fd)]]
+
+        def reopen(anchors):
+            if f.other/"initial" in anchors:
+                return new, {f.other/"initial":before[f.path]}
+            if fault == "substitution" and state["stage"] == "change":
+                return new, after
+            if fault == "drift" and state["stage"] == "final":
+                return old, before
+            return (new, after) if state["held"] else (old, before)
+
+        def identity(path):
+            obj = (after if state["held"] else before)[path]
+            return tuple(t.projection(obj)[3:5] + obj[2:5])
+
+        def change(*args):
+            self.operations.append(args)
+            if fault == "syscall":
+                raise OSError()
+            state["held"] = fault != "no-op"
+            if case == "F2.object":
+                f.objects["replacement"] = t.identity(after[f.path])
+            return 12345 if fault == "wrong-cover" else after[f.path][5][0]
+
+        def visible(path):
+            if state["held"]:
+                return t.layer(t.row_for(new, path, after[path], 8, p["b"]), after[path])
+            return f.stack[0][1]
+
+        f.directory, f.mode = Mock(), Mock()
+        f.filter_ticket = f.mapping_ticket = None
+        f.end = time.monotonic()+5
+        owner = Mock()
+        owner.change.side_effect = change
+        with patch.multiple(t, subject=Mock(return_value=task), process=lambda n:[n, 7, 6],
+                            select=Mock(return_value=([], [], [])),
+                            mutate=change, held_fd=held, reopen=reopen,
+                            sample=lambda a:(new, pinned) if state["held"] else (old, before)), \
+                patch.object(os, "uname", return_value=Mock(machine="aarch64", release=t.kernel.KERNEL)), \
+                patch.object(os, "waitpid", return_value=(42, 0)), \
+                patch.object(os.path, "lexists", return_value=False), \
+                patch.object(t.kernel, "anchor", side_effect=lambda stack, k:k), \
+                patch.object(t.kernel, "obj", return_value=after[f.path]), \
+                patch.multiple(fixtures, identity=identity, visible=visible), \
+                patch.object(t, "Replacement", return_value=owner), \
+                patch.object(os, "fork", return_value=42), patch.object(fixtures, "digest", return_value="key"), \
+                patch.object(fixtures, "channel", return_value=contextlib.nullcontext((sock, Mock()))):
+            f.child(p, self.record, True)
+        self.assertLess(len(t.encode(self.record)), 65536)
+
+    def test_all_five_barriers(self):
+        for case in ["F2.object", *sorted(self.t.MOUNTS)]:
+            with self.subTest(case=case):
+                self.exercise(case)
+                self.assertEqual(self.acks, ["ready", "change", "final"])
+                self.assertEqual(len(self.operations), 1)
+                self.assertEqual(self.record["barrier"][-1], "W1-finalized")
+                self.assertEqual(self.record["transition"]["events"][-1][0], "exit")
+
+    def test_no_ack_on_unverified_change(self):
+        for case in self.t.MOUNTS:
+            for fault in ("substitution", "reordered", "syscall", "no-op", "drift"):
+                with self.subTest(case=case, fault=fault):
+                    with self.assertRaises((c.Blocked, OSError, c.Failed)):
+                        self.exercise(case, fault)
+                    self.assertEqual(self.acks, ["ready", "change"] if fault == "drift" else ["ready"])
+                    if fault in ("reordered", "substitution"):
+                        self.assertFalse(self.operations)
+
+    def test_setup_to_w0_identity(self):
+        for case in self.t.MOUNTS:
+            for k in ("leaf", self.t.A, self.t.B):
+                trial = self.fixture(case)
+                f, p, old, new, before, after = trial
+                path = f.path if k == "leaf" else k
+                before[path][5][0] += 1000
+                with self.subTest(case=case, path=path), patch.object(self, "fixture", return_value=trial):
+                    with self.assertRaises(c.Blocked) as error:
+                        self.exercise(case)
+                    self.assertEqual(error.exception.checkpoint, "transition.established-mounts")
+                    self.assertFalse(self.operations)
+                    self.assertFalse(self.acks)
+
+    def test_new_and_retained_mount_ids(self):
+        for case in self.t.COVER:
+            with self.assertRaises(c.Blocked) as error:
+                self.exercise(case, "wrong-cover")
+            self.assertEqual(error.exception.checkpoint, "transition.detached-cover")
+            self.assertEqual(self.acks, ["ready"])
+        for case in self.t.RESTRICT:
+            trial = self.fixture(case)
+            f, p, old, new, before, after = trial
+            after[f.path][5][0] += 1
+            with patch.object(self, "fixture", return_value=trial), self.assertRaises(c.Blocked):
+                self.exercise(case)
+            self.assertEqual(self.acks, ["ready"])
+
+    def test_incomplete_parent_evidence(self):
+        for case in self.t.CASES:
+            def strip(obs):
+                for key in ("state", "checks", "readiness", "retry", "assessment"):
+                    del obs[key]
+            for damage in (strip, lambda o:o.pop("rss"), lambda o:o.update(peak=True),
+                           lambda o:o.update(checks=[]), lambda o:o.update(after=[]),
+                           lambda o:o["access"].pop(), lambda o:o["assessment"].pop("withheld")):
+                with self.subTest(case=case), self.assertRaises(c.Blocked):
+                    self.exercise(case, damage)
+                self.assertEqual(self.record["child_exit"], 0)
+                self.assertIn("walks", self.record["observations"])
+                self.assertEqual(self.record["barrier"], ["W0", "change", "held"])
+
+    def test_suppression_is_case_specific(self):
+        for case in self.t.CASES:
+            if case == "G3.disputed":
+                damage = lambda o:o.update(capacity=[])
+            elif case == "G4.prefix":
+                damage = lambda o:o.pop("ancestors")
+            else:
+                damage = lambda o:o.update(capacity=[])
+            with self.assertRaises(c.Blocked):
+                self.exercise(case, damage)
+            self.assertNotIn("W1-finalized", self.record["barrier"])
+            if case == "G3.disputed":
+                self.assertNotIn("capacity", self.record["observations"])
+            with self.assertRaises(c.Failed):
+                self.exercise(case, lambda o:o["assessment"].update(withheld=False))
+            self.assertNotIn("W1-finalized", self.record["barrier"])
+        with self.assertRaises(c.Failed):
+            self.exercise("G4.prefix", lambda o:o["ancestors"][0].update(access="allowed"))
+        self.assertNotIn("W1-finalized", self.record["barrier"])
+
+    def test_assessment_contradictions(self):
+        for case in self.t.CASES:
+            for damage in (lambda o:o.update(state="coherent"), lambda o:o.update(readiness="ready"),
+                           lambda o:o.update(retry="none")):
+                with self.assertRaises(c.Failed):
+                    self.exercise(case, damage)
+                self.assertNotIn("W1-finalized", self.record["barrier"])
+
+    def test_real_assessment_shapes(self):
+        for case in self.t.CASES:
+            p, record = Retention().acquisition(case)
+            obs = record["observations"]
+            task = dict(uid_map="0 0 4294967295", gid_map="0 0 4294967295",
+                        mount_namespace=1, user_namespace=2, pid_namespace=1)
+            self.t.reconcile(obs, obs["walks"], [obs["before"], obs["after"]], task, 71, p)
+            self.assertEqual("capacity" in obs, case != "G3.disputed")
+
+    def test_independent_comparison(self):
+        for case in self.t.CASES:
+            for fault in ("matching-wrong", "wrong-row", "wrong-task"):
+                with self.assertRaises(c.Failed):
+                    self.exercise(case, fault)
+
+    def test_failed_and_incomplete_results(self):
+        import time
+        t = self.t
+        for exit_code in (0, 2, 3):
+            sock, record = Mock(), {}
+            raw = b'{"checkpoint":"partial","walks":[[]]}'
+            sock.recvmsg.return_value = raw, [], 0, None
+            sock.recv.return_value = b""
+            with patch.object(t, "prove", side_effect=t.EarlyResult(raw)), \
+                    patch.object(os, "waitpid", return_value=(42, exit_code << 8)):
+                args = (None, ticket("F2.object"), sock, "key", time.monotonic_ns()+10**9, record, 42)
+                if exit_code:
+                    self.assertEqual(t.supervise(*args), (raw, exit_code << 8))
+                else:
+                    with self.assertRaises(c.Blocked):
+                        t.supervise(*args)
+                self.assertEqual(record["observations"]["checkpoint"], "partial")
+
+    def test_wrong_sequence_loss_and_timeout(self):
+        import time
+        t = self.t
+        sock = Mock()
+        for key, phase, raw, end in (
+                ("other", "ready", None, 10**9), ("key", "change", None, 10**9),
+                ("key", "ready", b"", 10**9), ("key", "ready", None, -1)):
+            payload = raw if raw is not None else t.encode(dict(key=key, phase=phase, handles=[]))
+            sock.recvmsg.return_value = payload, [], 0, None
+            with self.assertRaises(c.Blocked):
+                t.expect_event(sock, "key", "ready", time.monotonic_ns()+end)
+
+    def test_real_trace_hook_order(self):
+        t = self.t
+        pause = Mock()
+        trace = t.WindowTrace(Path("/leaf"), pause)
+        snapshots = []
+        pause.exchange.side_effect = lambda phase, handles: snapshots.append(
+            (phase, [list(g) for g in handles]))
+        ops = observe.linux_storage._Linux
+        with patch.object(ops, "open_path", side_effect=[10, 11, 20, 21]), \
+                patch.object(ops, "open_readable", side_effect=[12, 22]), \
+                patch.object(ops, "credentials", return_value=None), \
+                patch.object(observe, "descriptor", return_value=[0o40700, 1, 2, 3, 4, 5]), \
+                patch.object(os, "O_PATH", 0x200000, create=True), \
+                patch("fcntl.fcntl", return_value=os.O_RDONLY):
+            trace.credentials(None)
+            for _ in range(2):
+                root = trace.open_path("/", None)
+                trace.open_readable(trace.open_path("leaf", root))
+                trace.credentials(None)
+        self.assertEqual(snapshots, [("change", [[10, 11, 12]]),
+                                    ("final", [[10, 11, 12], [20, 21, 22]])])
+
+    def test_subject_binding(self):
+        t, p = self.t, ticket("F2.object")
+        parent, child = [41, 101, 6], [42, 104, 6]
+        task = dict(parent_pid=41, mount_namespace=6, pid_namespace=77,
+                    user_namespace=1, uid_ids=[p["uid"]]*4, gid_ids=[p["gid"]]*4,
+                    uid_map="uid_map", gid_map="gid_map")
+        with patch.object(t, "process", return_value=parent), \
+                patch.object(os, "stat", return_value=Mock(st_ino=77)), \
+                patch.object(Path, "read_text", return_value=p["boot"]), \
+                patch.object(t.kernel, "capture_subject", return_value=task) as capture:
+            self.assertEqual(t.subject(p, parent, child), task)
+            capture.assert_called_with((42, 104), t.process, self_view=False)
+            for field in ("parent_pid", "mount_namespace", "pid_namespace", "user_namespace",
+                          "uid_ids", "gid_ids", "uid_map", "gid_map"):
+                capture.return_value = {**task, field:"wrong"}
+                with self.assertRaises(c.Blocked):
+                    t.subject(p, parent, child)
+            capture.return_value = task
+            t.process.return_value = [41, 111, 6]
+            with self.assertRaises(c.Blocked):
+                t.subject(p, parent, child)
+
+    def test_fdinfo_and_kernel_agreement(self):
+        t = self.t
+        obj = ["9:1", 100, 0o40755, 0, 0, [78, 10, 0, 0xef53, 9, 1, 3]]
+        with patch.object(t.kernel, "bounded_text") as info, patch.object(os, "open", return_value=45), \
+                patch.object(os, "O_PATH", 0x200000, create=True), patch.object(os, "close") as close, \
+                patch.object(t.kernel, "obj", return_value=obj):
+            info.return_value = "flags: 010000000\nmnt_id: 10\nino: 100\n"
+            self.assertEqual(t.held_fd(42, 17, False), obj)
+            with self.assertRaises(c.Blocked):
+                t.held_fd(42, 17, True)
+            info.return_value = "flags: 00\nmnt_id: 11\nino: 100\n"
+            with self.assertRaises(c.Blocked):
+                t.held_fd(42, 17, True)
+            self.assertEqual(close.call_count, 2)
+
+    def test_setup_pins_before_metadata_and_attachment(self):
+        import time
+        t = self.t
+        for case in t.MOUNTS:
+            for fault in (None, "foreign", "late"):
+                f, p, old, _, before, _ = self.fixture(case)
+                f.end = time.monotonic()+10
+                lower = f.stack.pop()[1]
+                f.layers.clear()
+                base = {k:v for k,v in old.items() if k != 8}
+                leaf = ["9:1", f.fallback[1], 0o40755, 0, 0, before[Path("/")][5]]
+                prepared = {**before, f.path:leaf}
+                if case == "G4.prefix":
+                    before[f.parent][2] = 0o40755
+                initial = {**prepared, t.A:["9:2", 2, 0o40755, 0, 0, before[t.A][5]]}
+                f.before[t.A] = t.identity(initial[t.A])
+                def sample(anchors):
+                    return (base, prepared) if chown.called else (base, initial)
+
+                def reopen(anchors):
+                    if fault == "foreign" or attach.called and fault == "late":
+                        return old, before
+                    return (old, before) if attach.called and attach.valid else sample(anchors)
+
+                def move(source, target, verify):
+                    self.assertEqual((source, target), (t.A, f.path))
+                    verify()
+                    attach.valid = True
+                    return before[f.path][5][0]
+
+                with patch.object(t.kernel, "anchor", side_effect=lambda stack, k:k), \
+                        patch.object(t.kernel, "obj", side_effect=lambda fd:sample(None)[1][t.A]), \
+                        patch.object(os, "open", return_value=92), patch.object(os, "close"), \
+                        patch.object(os, "fchown", create=True) as chown, patch.object(os, "fchmod"), \
+                        patch.multiple(t, sample=sample, reopen=reopen), \
+                        patch.object(fixtures, "visible", return_value=lower), \
+                        patch.object(t, "attach", side_effect=move) as attach:
+                    attach.valid = False
+                    if fault:
+                        with self.assertRaises(c.Blocked):
+                            t.prepare_mount(f, p)
+                        self.assertFalse(attach.valid)
+                        self.assertEqual(chown.called, fault == "late")
+                    else:
+                        t.prepare_mount(f, p)
+                        self.assertTrue(attach.valid)
+                        self.assertEqual(f.stack[-1][1], lower)
+
+    def test_unexpected_input_and_eof(self):
+        import socket
+        for pending in (True, False):
+            left, right = socket.socketpair()
+            with left, right:
+                self.t.quiet(left)
+                if pending:
+                    right.sendall(b"duplicate")
+                else:
+                    right.close()
+                with self.assertRaises(c.Blocked):
+                    self.t.quiet(left)

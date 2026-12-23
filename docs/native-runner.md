@@ -102,6 +102,69 @@ management loss, mismatched digests or incomplete cleanup as uncertain.
 Stop, retain and reconcile independently. Never replay. A hung kernel may
 require separately approved offline recovery.
 
+### Persistent between-walk changes
+
+[The fixture supervisor](../native_acceptance/transitions.py) witnesses
+F2.object, F2.mount, G4.prefix, F2.restriction and G3.disputed. This is a
+runner contract. It grants no live authority. Each role needs its own
+approval, isolated disposable clone, verified private namespace, sole
+administrator of the fixture and independent export review. A second
+console alone cannot establish the state between walks.
+
+Use the existing fork-local sequenced socket and absolute deadline.
+Each grant requires a fresh run binding, the expected phase, a quiet
+channel and a live restricted child with the verified parent, start times,
+namespaces, maps and credentials. The parent holds directory anchors and
+checks visible paths, mountinfo, statx and statmount. Compare every live
+path and readable descriptor via procfs at the second root open and again
+at the final credential sample, while both walks remain open. G4 stops
+at the writable prefix. The parent must still check the leaf below it.
+
+- F2.object parks the exact prepared object and requires a distinct
+  replacement with comparable ownership and mode on the same mount.
+- The four mount cases require the recorded system fallback and a unique
+  A bind. F2.mount and G4.prefix add exactly one B layer above A.
+  F2.restriction and G3.disputed set only the bind read-only while the
+  backing superblock remains writable. Qualify the pinned ARM64 kernel
+  and descriptor operations (open_tree, move_mount, mount_setattr)
+  before use. Unsupported interfaces stop the run.
+- Recheck pins and visible objects immediately before the operation.
+  Confirm the exact delta before granting W1 and verify it again at W1
+  and child exit. Require the disputed finding and withheld evidence.
+  G4 retains only its independently matched structural prefix.
+  G3.disputed omits discarded counters and the capacity flag.
+
+Record the unique mount IDs of the original tree and both sources before
+setup changes. Compare each detached clone's statx unique ID with the
+attached layer. Pass the setup pins across fork as values. A reused legacy
+mount ID cannot establish continuity. Restore the original mount pins
+before restoring metadata. F2.object requires a sole trusted parent, an
+exclusive directory-relative create, a separately verified empty root-owned
+directory and matching held and visible identities before fchown. Keep both
+directory handles and both parent handles through reversal. Use
+renameat2 with RENAME_NOREPLACE for both moves. Preserve any unidentified
+object and stop if a required descriptor operation is unavailable.
+
+The final descriptor grant releases the restricted child to finish
+assessment. Only a complete successful child record may finalize W1.
+Validate the diagnostics, aggregate readiness and retry, withheld evidence,
+probe coverage, acquisition counts, resources and both walks. Require two
+UUID queries for ordinary unstacked leaves, just W0 for F2.mount, and
+none for G4.prefix. G4 stops before the leaf and must report the matched
+ancestor prefix with null access. G3.disputed records that one sample was
+taken without retaining its values or a read-only flag. Preserve partial
+checkpoints as incomplete evidence. A verified contradiction retains FAIL.
+
+Preserve the transition journal in private.json alongside the existing
+barrier, observations and restoration evidence. Retain the independent
+supervisor log and all original files. Missing or ambiguous observations
+cannot prove a change. Contradictions retain FAIL, unresolved execution
+retains uncertainty and neither permits replay. On successful observation,
+unwind only verified layers in reverse order, check the exposed identities,
+restore original objects and metadata, verify exact layout and repeat
+C1.valid. Require independent marker, release and teardown verification.
+No polling, automated recovery or additional serial protocol is required.
+
 ### Mandatory superblock transition checks
 
 Only E3.super-ro and G3.super-ro use the native boundary protocol. An
