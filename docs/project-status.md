@@ -1,6 +1,6 @@
 # UCI Monitor — Project Status
 
-**Latest reported infrastructure checkpoint** — December 24, 2026 Pacific time
+**Latest reported infrastructure checkpoint** — December 25, 2026 Pacific time
 
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
 Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
@@ -36,11 +36,14 @@ At lab close Kepler and UTM were stopped and no native cases had run.
 [13.2.2e.2b runner and fixtures](native-runner.md) are complete and published.
 [Nondestructive Lagrange preparation](lagrange-hardware.md) is complete.
 SSD commissioning awaits independent SD backup and recovery qualification.
-The operator reported that Lagrange was relocated to UPS power, with SSH and
-direct wired gateway connectivity retained. The CyberPower CST1500SUC passed
-two preliminary transfer checks and is reporting local NUT telemetry. The
-new power connection bypasses the existing output meter for the Pi and SSD.
+On December 24, Lagrange moved to UPS power, bypassing the existing output
+meter for the Pi and SSD. On December 25, the operator reported overnight
+NUT availability, switched Lagrange to wired-only connectivity and integrated
+Home Assistant through a scoped UniFi firewall exception. An approximately
+90-second operational transfer test passed with limited retained evidence.
 See the [measurement boundary and UPS limits](deployment.md#preliminary-ups-commissioning-and-measurement-coverage).
+The [nondestructive SSD characterization](lagrange-hardware.md#december-25-ssd-characterization)
+is complete. The SSD remains unmounted and physical-target acceptance is pending.
 The six-record Kepler pilot and 12-record A2/B1 batch are accepted.
 The 42 C1–C4 records, including all eight C4 ACL results, are accepted.
 B2 through B5 added 18 accepted records. Six E1.accounting, E3.writable
@@ -55,7 +58,8 @@ A3.permit, A3.deny, D2.baseline, F3.namespace and F3.profile.
 The historical [150-record checkpoint](native-runner.md#150-record-checkpoint)
 is preserved. Both D2.translated roles then passed on runner `a2b0fcc`,
 bringing the [current checkpoint](native-runner.md#152-record-checkpoint)
-to **152 PASS and 10 NOT_RUN** across 162 selectable guest records.
+to **152 PASS and 10 NOT_RUN** across 162 selectable guest records, with zero
+failures. The December 25 infrastructure work did not change dispositions.
 Transition RC2 (`5b3e4a3`) passed the F2.object rehearsal. The F2 collector
 and G4 provisioning interruptions closed safely before native dispatch.
 The [remaining execution plan](native-remaining-execution-plan.md) tracks
@@ -1015,7 +1019,7 @@ selected for the gateway. Ordinary operator SSH succeeded. No tshark was
 found in PATH. Installation, native dependency checks, service-account
 transport and operational acceptance remain pending.
 
-The BX500 remains unmounted after the December 24 relocation. At the December
+The BX500 remained unmounted through the December 25 diagnostics. At the December
 19 Pacific checkpoint the operator expected the replacement microSD card in
 about one week. Spare microSD backup and recovery, DS3231 RTC acquisition and
 installation, and clock validation remain pending. Verify headless cold boot
@@ -1318,14 +1322,14 @@ disclosure of fixture data.
 
 ### Power Infrastructure Monitoring and Event Correlation
 
-**Medium priority · independent · initial local monitoring complete**
+**Medium priority · independent · local and Home Assistant monitoring operating**
 
-The operator reported successful [local NUT commissioning](lagrange-hardware.md#ups-usb-and-local-nut).
-Verify reboot persistence, USB reconnection recovery, sustained telemetry
-and utility-loss and restoration status. Plan narrowly scoped Home Assistant
-access, complete output metering and future Prometheus/Grafana integration.
-Sustained battery discharge and shutdown and restart design remain open under
-the [UPS acceptance plan](deployment-validation.md#ups-acceptance).
+The operator reported successful [Home Assistant integration](deployment.md#wired-management-and-nut-integration).
+Verify reboot persistence, USB reconnection recovery, sustained telemetry,
+and utility-loss and restoration status. Integrate the ordered Zigbee meter,
+validate the revised templates on battery and plan future Prometheus/Grafana
+integration. Sustained discharge, alarm-setting persistence and shutdown and
+restart design remain open under the [UPS acceptance plan](deployment-validation.md#ups-acceptance).
 
 Preserve source and receipt timestamps, clock uncertainty and evidence
 coverage. Compare power events with DOCSIS telemetry, RF observations,
@@ -1333,6 +1337,17 @@ coverage. Compare power events with DOCSIS telemetry, RF observations,
 [independent probes](#independent-internet-latency-and-connectivity-monitoring)
 to characterize Comcast availability during utility interruptions.
 Coincident power, DOCSIS or WAN failures alone cannot establish causation.
+
+### UniFi Network Architecture Review
+
+**Deferred · separate infrastructure workstream**
+
+Inventory physical and logical topology, VLANs, SSIDs, zones and trust
+boundaries. Reconcile effective firewall policy with communication
+dependencies, including Home Assistant, Matter, multicast and mDNS. Review
+IPv6 policy, management and VPN access, and infrastructure resilience before
+planning incremental migration and rollback. The [scoped NUT exception](deployment.md#wired-management-and-nut-integration)
+addresses the immediate integration and carries no broader design disposition.
 
 ### Multi-WAN Connectivity Monitoring and Failover Analysis
 

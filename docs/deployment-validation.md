@@ -234,6 +234,13 @@ interruption tests and any production operation.
   [rollback procedure](lagrange-hardware.md#headless-operation-and-rollback).
 - [x] Identify the unmounted BX500, verify USB 3 at 5 Gbps with UAS and
   record [SAT12 health and diagnostic limits](lagrange-hardware.md#smart-baseline).
+
+The [December 25 SSD characterization](lagrange-hardware.md#december-25-ssd-characterization)
+adds an explicit SAT baseline, successful internal self-tests and evidence
+of SYNCHRONIZE CACHE (10) command acceptance. The physical-target gates,
+recovery prerequisites and end-to-end integrity and durability checks remain
+in force. Discard qualification is deferred.
+
 - [ ] After the replacement card arrives, verify a complete offline SD
   image against its source. Restore to the spare, preserve the original
   and demonstrate local console and independent SSH recovery without the
@@ -363,23 +370,27 @@ failover nor monitoring integration gates collector deployment.
 
 ### UPS acceptance
 
-The [December 23–24 commissioning checkpoint](deployment.md#preliminary-ups-commissioning-and-measurement-coverage)
-adds preliminary transfer observations and initial local NUT telemetry.
-All acceptance items below remain open. The two brief interruptions did not
-exercise sustained battery operation or establish rated transfer time.
+The [December 23–25 commissioning checkpoints](deployment.md#preliminary-ups-commissioning-and-measurement-coverage)
+record brief transfer observations, overnight NUT availability and initial
+Home Assistant integration. The December 25 operational transfer test passed
+as observed by the operator, with limited retained evidence. All acceptance
+items below remain open, including sustained battery operation and runtime.
 
 - [ ] Reconcile the original pre-purchase checks for the installed model.
   Verify manufacturer specifications, model-specific
   low-load runtime, NUT compatibility, replacement battery availability and
   outlet count and spacing against the [load plan](deployment.md#household-load-and-ups-objectives).
-- [ ] Verify NUT persistence across reboot, long-run telemetry continuity
-  and recovery after USB reconnection. Scope network access to the Home
-  Assistant integration and verify utility-loss and restoration status in
-  NUT during separately authorized tests.
+- [ ] Verify NUT and Wi-Fi disabled-state persistence across host reboot,
+  longer-run telemetry continuity and recovery after USB reconnection.
+  Review the commissioned scoped Home Assistant path in subsequent checks.
+  Verify utility-loss and restoration status and battery-mode suppression
+  by the power templates during separately authorized tests. Check audible
+  alarm setting persistence during planned UPS maintenance.
 - [ ] Remeasure the full chain after RTC and SSD installation and with UTR
   and phone charging during failover. Check battery runtime against the
   new and aged battery objectives as evidence becomes available. Restore
-  full output measurement and use aggregate output in the derived sensors.
+  full output measurement with the ordered Zigbee meter and use aggregate
+  output in the derived sensors. Verify meter freshness and relay restoration.
 - [ ] In controlled tests verify uninterrupted operation through brief outages,
   operation on battery during sustained outages and seamless early restoration.
 - [ ] Verify coordinated graceful Linux shutdown near depletion, output cutoff

@@ -102,8 +102,8 @@ The drive database installer reported `NOT VERIFIED`. The installed database
 matched the packaged copy byte for byte. Independent upstream database
 signature verification remains unestablished.
 
-Automatic bridge detection failed for this adapter. Standard 12-byte SAT passthrough
-(`smartctl -d sat,12`) returned matching drive identity and firmware
+On December 19, automatic bridge detection failed for this adapter. Standard
+12-byte SAT passthrough (`smartctl -d sat,12`) returned matching drive identity and firmware
 `M6CR056`. SMART was already enabled. All 30 attributes were retained
 privately.
 
@@ -121,6 +121,51 @@ The general capability byte indicated error logging, but ATA identification
 and the SMART directory showed no conventional error log. Extended 48-bit
 log access remains unqualified on SAT12. Historical error visibility is
 limited. The self-test log was empty and no self-test was initiated.
+
+## December 25 SSD characterization
+
+The operator completed nondestructive characterization of the attached,
+unmounted BX500 and StarTech adapter. The 240,057,409,536-byte drive
+reported firmware `M6CR056`, 512-byte logical and physical sectors and a
+6.0 Gb/s SATA link. The separate USB link negotiated 5000 Mbit/s with UAS.
+The device appeared as `/dev/sda` with no detected partition or filesystem.
+Identify the actual device again before any future operation.
+
+With smartmontools 7.4-3, automatic bridge detection still failed. Explicit
+SAT selection (`smartctl -x -d sat`) succeeded. SMART overall health passed
+before and after the short and extended internal self-tests. Both completed
+without error at 112 power-on hours with no first-error LBA. The unexpected
+power-loss counter held at six, of unknown origin, and recorded host LBAs
+written stayed at zero. These are comparisons with the earlier dated
+baseline. SMART and the self-tests give limited evidence about media health
+and future reliability. No storage errors, USB resets or undervoltage events
+were apparent in the supplied diagnostic windows. Sustained-load behavior
+remains untested.
+
+The bridge reported transfer limits of `0xffff` logical blocks, accounting
+for the 33,553,920-byte optimal I/O size. This describes the transport, not
+NAND geometry. The unusually large read-ahead value may be related, but the
+relationship is unverified. The bridge advertises UNMAP while reporting
+logical-block provisioning management disabled. ATA reports native TRIM,
+but Linux exposes zero discard limits. Actual UNMAP-to-TRIM translation
+remains unverified. **TRIM qualification deferred.** Leave discard disabled,
+with any future qualification restricted to authorized expendable data and
+integrity checks.
+
+MODE SENSE (6) confirmed write-back caching. MODE SENSE (10) for the caching
+page and REPORT SUPPORTED OPERATION CODES queries returned transport errors.
+The opcode queries shared the same reporting mechanism. **PASS — SYNCHRONIZE
+CACHE (10) command acceptance.** The command completed successfully against
+the unmounted SSD with no recorded host writes. ATA flush translation,
+persistence of acknowledged writes and end-to-end power-loss durability
+remain unverified.
+
+Retain the SSD, adapter, UAS, write-back caching, default scheduler and
+read-ahead, and the existing application `fsync` policy. Use explicit SAT
+for SMART and leave discard disabled. The expected telemetry load favors
+integrity and predictable failure behavior over tuning. Initial
+characterization is complete. Filesystem commissioning, controlled storage
+integrity and durability tests, and physical-target acceptance remain open.
 
 ## Commissioning limits
 
@@ -175,8 +220,8 @@ had yet to receive the policy. A rule reload and targeted USB change event
 for `0764:0601` changed ownership from `root:root` to `root:nut` at the same
 mode. The driver then started successfully under the packaged service.
 
-The driver and server were active and enabled. The server listened on IPv4
-loopback only and repeated local `upsc` queries succeeded. Monitoring-only
+On December 24, the driver and server were active and enabled. The server
+listened on IPv4 loopback only and repeated local `upsc` queries succeeded. Monitoring-only
 behavior depends on stopping and disabling `nut-monitor.service` and
 leaving `MONITOR` unconfigured, alongside `MODE=standalone`. The UPS
 reported utility online (`OL`), 100% charge and a firmware runtime estimate
@@ -185,9 +230,18 @@ two-hour objective. The exposed load value was 4% and instantaneous real
 power was unavailable. Its load basis and rounding are unknown. External
 meters remain necessary for the [output measurement plan](deployment.md#preliminary-ups-commissioning-and-measurement-coverage).
 
-Reboot persistence, longer-duration telemetry, USB reconnection recovery,
-utility-status transitions and battery runtime remain open. See the
-[UPS acceptance checklist](deployment-validation.md#ups-acceptance).
+At about 08:21 PST on December 25, Lagrange had been up for about 12 hours
+18 minutes. The driver and server were active, neither reported a restart,
+and no new problem messages were observed. Telemetry was available at the
+overnight check. Individual poll continuity was not measured. The operator
+disabled the audible alarm and confirmed the disabled state through NUT.
+Persistence after a complete UPS power cycle and critical-alarm overrides
+remain unverified. The monitor service remains disabled, and no NUT command
+authorization or automatic shutdown policy was added.
+
+See [wired NUT integration](deployment.md#wired-management-and-nut-integration)
+and the [UPS acceptance checklist](deployment-validation.md#ups-acceptance)
+for the updated listener scope, transfer observations and remaining checks.
 
 ## Private evidence
 

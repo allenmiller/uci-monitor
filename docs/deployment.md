@@ -42,7 +42,7 @@ clock accuracy guarantee nor a holdover bound.
 ## Hardware and resilience plan
 
 The selections below include the December 19 nondestructive inventory and
-the [December 24 hardware checkpoint](lagrange-hardware.md). Lagrange runs
+the [December 24–25 hardware checkpoints](lagrange-hardware.md). Lagrange runs
 headless over SSH. [Hardware commissioning](deployment-validation.md#hardware-commissioning)
 and failover validation remain pending.
 
@@ -51,20 +51,21 @@ and failover validation remain pending.
 | Computer | Raspberry Pi 4 Model B Rev 1.5, 4 GB | Existing |
 | Boot storage | Approximately 32 GB SD/MMC | Protected OS storage, replacement card ordered for recovery |
 | RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Ordered |
-| Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Identified, attached and unmounted |
-| USB 3 SATA adapter | StarTech USB3S2SAT3CB | 5 Gbps UAS and SAT12 verified |
-| UPS | CyberPower CST1500SUC, 1500 VA / 900 W | Installed, with initial local NUT telemetry |
+| Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Nondestructive characterization complete, unmounted |
+| USB 3 SATA adapter | StarTech USB3S2SAT3CB | 5 Gbps UAS, explicit SAT for SMART |
+| UPS | CyberPower CST1500SUC, 1500 VA / 900 W | Local NUT and Home Assistant telemetry operating |
 | Cellular backup | UniFi UTR and Verizon-connected iPhone | Existing, failover unconfigured and untested |
 
 ### Telemetry storage
 
 Propose GPT and ext4 on the SSD, mounted by filesystem UUID at
 `/var/lib/uci-monitor/telemetry` with `noatime,nodev,nosuid,noexec`.
-[Discard is unavailable on the observed path](lagrange-hardware.md#commissioning-limits).
-Require separate validation before considering periodic TRIM.
-Keep archive fsync enabled, retain original archives and disable automatic
-deletion. Neither journaling nor a consumer SSD guarantees protection
-against power loss.
+[Leave discard disabled](lagrange-hardware.md#december-25-ssd-characterization)
+pending controlled qualification. TRIM qualification can be deferred for the
+anticipated low-write-volume workload. Retain UAS, write-back caching and
+the default I/O scheduler and read-ahead. Keep archive fsync enabled, retain
+original archives and disable automatic deletion. Neither journaling nor a
+consumer SSD guarantees protection against power loss.
 
 Phase 13.2.2 should support explicitly identified root-backed storage and
 dedicated mounts independently of device model. If dedicated storage is
@@ -146,26 +147,63 @@ and asynchronous reporting can affect individual samples. Matched accumulated
 energy differences over the same interval are preferable for characterizing
 utility-mode efficiency. Battery-mode efficiency requires separate measurements.
 
-Home Assistant tracks input and output power and displays separate 24-hour
-histories for their difference and for `100 × output / input`. The difference
-helper requires valid numeric inputs and preserves negative readings. The
-efficiency helper also requires input above 1 W and output at or above zero,
-and preserves results above 100%. Invalid inputs make the result unavailable.
-The 1 W threshold only guards the calculation. Utility state requires a
-separate signal.
+On December 24, Home Assistant began displaying separate 24-hour histories
+for input minus output and `100 × output / input`. The initial efficiency
+helper used a 1 W calculation guard. On December 25, continuing output and
+near-zero utility input produced a spike during an interruption. The operator
+updated both calculations to require the NUT status token `OL` and exclude
+`OB`, with valid numeric readings, input above 10 W and nonnegative output.
+The helpers return no numeric value otherwise, and preserve negative net
+power and efficiency above 100% when the inputs qualify. The input guard is
+provisional and specific to this load. Charging can still affect the ratio,
+and asynchronously updated sensors can still produce transient readings.
+Normal online operation passed the operator's check. Battery-mode suppression
+awaits a subsequent interruption test.
 
 From approximately 20:00 PST on December 24, the directly powered Pi and its
 USB SSD bypass the output meter. Input still covers the entire UPS. Output
 covers only part of its load, so the difference includes Pi and SSD draw and
 the reported efficiency is too low. Use the relocation as a measurement
 boundary when reading history. The helpers and graphs remain in place
-without an estimated correction. Procure a suitable additional meter and
-use aggregate output power in both helpers after restoring full coverage.
+without an estimated correction for unmetered draw. A Zigbee meter was ordered
+for the Pi and SSD. Once installed, verify meter freshness and relay restoration behavior,
+then aggregate output in both helpers. The existing wireless output meter
+had a placement-related telemetry gap while the monitored load retained power.
+
+On December 25, Home Assistant retrieved NUT telemetry and the operator
+reported normal operation through an approximately 90-second utility-input
+interruption. **PASS — operator-observed operational transfer test, with
+limited retained evidence.** No detailed battery-mode trace was retained.
+This leaves measured runtime, full discharge and shutdown acceptance open.
 
 The [initial local NUT checkpoint](lagrange-hardware.md#ups-usb-and-local-nut)
 established monitoring only. Automatic shutdown remains unconfigured. Battery
 exhaustion can still cause abrupt loss of power to Lagrange. Shutdown design
 must account for preserving power to the remaining network infrastructure.
+
+### Wired management and NUT integration
+
+On December 25 the operator disabled Wi-Fi to remove the second routing
+path. Ethernet, SSH and local UPS telemetry continued to work. The wireless
+interface lost its addresses and routes, while connection profiles were
+retained and Netplan files were untouched. Home Assistant traffic now routes
+over Ethernet through the gateway. NetworkManager radio state can be reverted
+with `sudo nmcli radio wifi on`. Persistence across reboot remains open.
+
+Home Assistant connection attempts initially did not reach the host's wired
+interface, while a client on the wired subnet could query NUT. The effective
+UniFi rules enforced network isolation despite an apparently permissive zone
+matrix. A persistent IPv4 policy exception
+allowed only the Home Assistant source to the wired NUT destination on TCP
+3493, with stateful return traffic. The operator verified rule ordering and
+counters and observed that the isolation rule continued to match traffic.
+The integration worked with the scoped exception. The broader architecture
+remains deferred. See the [network architecture review](project-status.md#unifi-network-architecture-review).
+
+NUT listens on loopback and the wired IPv4 address. The exception scopes the
+new inter-network path. Same-segment clients and other authorized paths may
+still reach the server, and ordinary telemetry queries do not require
+authentication. The deployment remains monitoring-only.
 
 ### Proposed on-demand cellular backup
 
