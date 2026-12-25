@@ -41,9 +41,9 @@ clock accuracy guarantee nor a holdover bound.
 
 ## Hardware and resilience plan
 
-The December 17 selections below include updates from the
-[nondestructive hardware checkpoint](lagrange-hardware.md). Lagrange now
-runs headless over SSH. [Hardware commissioning](deployment-validation.md#hardware-commissioning)
+The selections below include the December 19 nondestructive inventory and
+the [December 24 hardware checkpoint](lagrange-hardware.md). Lagrange runs
+headless over SSH. [Hardware commissioning](deployment-validation.md#hardware-commissioning)
 and failover validation remain pending.
 
 | Component | Selection | Status |
@@ -53,7 +53,7 @@ and failover validation remain pending.
 | RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Ordered |
 | Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Identified, attached and unmounted |
 | USB 3 SATA adapter | StarTech USB3S2SAT3CB | 5 Gbps UAS and SAT12 verified |
-| UPS | Conventional 1500 VA line-interactive unit | Preferred class, model undecided |
+| UPS | CyberPower CST1500SUC, 1500 VA / 900 W | Installed, with initial local NUT telemetry |
 | Cellular backup | UniFi UTR and Verizon-connected iPhone | Existing, failover unconfigured and untested |
 
 ### Telemetry storage
@@ -100,24 +100,26 @@ two years lasted roughly five hours. Comcast availability during local
 power loss is unknown. For this history the operator prefers a conventional
 UPS over a larger LiFePO4 power station.
 
-The Home Assistant plug measures the UCI, UCG-Ultra, USW Flex Mini, U7 Pro
-and its power supply, Lagrange and two smaller Raspberry Pi or Arduino
-systems together. Visual inspection of about one month of graphs suggested
-an earlier 29–30 W baseline and a recent 30–37 W range with an observed
-upper end near 37 W. One reading was 35.06 W. No statistics were computed
-from exported samples.
+Before the relocation, the Home Assistant plug measured the UCI, UCG-Ultra,
+USW Flex Mini, U7 Pro and its power supply, Lagrange and two smaller Raspberry
+Pi or Arduino systems together. Visual inspection of about one month of graphs
+suggested an earlier 29–30 W baseline and a recent 30–37 W range with an
+observed upper end near 37 W. One reading was 35.06 W. No statistics were
+computed from exported samples.
 
 Plan for 40 W nominal and 45 W conservative including modest SSD and RTC
 allowances. Both exclude the UTR and phone charging. Protect the full
 measured chain and evaluate power distribution for those additional loads.
 
-Seek automatic voltage regulation, preferably pure sine wave output,
-replaceable batteries, USB monitoring via Network UPS Tools (NUT), reliable
-output restoration and sufficient well-spaced battery-backed outlets.
-CyberPower CP1500PFCLCD and APC BR1500MS2 are candidates only. Target at
-least about two hours with new batteries at expected load and at least one
-hour with aged serviceable batteries. Five hours is desirable but optional.
-Actual runtime remains unmeasured.
+The selection criteria included automatic voltage regulation, preferably pure
+sine wave output, replaceable batteries, USB monitoring via Network UPS Tools
+(NUT), reliable output restoration and sufficient well-spaced battery-backed
+outlets.
+The CyberPower CP1500PFCLCD and APC BR1500MS2 were earlier candidates. The
+runtime objectives remain at least two hours with new batteries and at least
+one hour with aged serviceable batteries. Longer outages remain a separate
+resilience consideration. Five hours is desirable but optional. Actual
+runtime remains unmeasured.
 
 Continue operating through short interruptions and longer outages while
 capacity permits. If utility power returns early, avoid interruption. Near
@@ -126,6 +128,44 @@ off. On restoration, require automatic infrastructure boot. Resume local
 collection once storage and time are ready even if WAN service is still down.
 See the [shutdown and restart tests](deployment-validation.md#ups-acceptance)
 for the case where utility power returns before output switches off.
+
+### Preliminary UPS commissioning and measurement coverage
+
+The operator reported that protected infrastructure remained operational
+during two brief utility-input interruptions on December 23, 2026 Pacific
+time, lasting about 14 seconds and one second. No network interruption was
+observed. Home Assistant history was consistent with continuous output at
+its sampling resolution. Rated transfer time, sustained discharge and full
+UPS acceptance remain unverified.
+
+Before relocation, typical output was 34–36 W and settled input was 40–42 W.
+The apparent input-minus-output overhead was about 5–6 W and instantaneous
+utility-mode efficiency was about 86%. The power difference includes charging,
+conversion losses and other internal consumption. Meter accuracy, rounding
+and asynchronous reporting can affect individual samples. Matched accumulated
+energy differences over the same interval are preferable for characterizing
+utility-mode efficiency. Battery-mode efficiency requires separate measurements.
+
+Home Assistant tracks input and output power and displays separate 24-hour
+histories for their difference and for `100 × output / input`. The difference
+helper requires valid numeric inputs and preserves negative readings. The
+efficiency helper also requires input above 1 W and output at or above zero,
+and preserves results above 100%. Invalid inputs make the result unavailable.
+The 1 W threshold only guards the calculation. Utility state requires a
+separate signal.
+
+From approximately 20:00 PST on December 24, the directly powered Pi and its
+USB SSD bypass the output meter. Input still covers the entire UPS. Output
+covers only part of its load, so the difference includes Pi and SSD draw and
+the reported efficiency is too low. Use the relocation as a measurement
+boundary when reading history. The helpers and graphs remain in place
+without an estimated correction. Procure a suitable additional meter and
+use aggregate output power in both helpers after restoring full coverage.
+
+The [initial local NUT checkpoint](lagrange-hardware.md#ups-usb-and-local-nut)
+established monitoring only. Automatic shutdown remains unconfigured. Battery
+exhaustion can still cause abrupt loss of power to Lagrange. Shutdown design
+must account for preserving power to the remaining network infrastructure.
 
 ### Proposed on-demand cellular backup
 
@@ -1279,9 +1319,9 @@ after a restart is already blocked. Evaluate the proposed 30-day warning
 and seven-day critical lead times against the floor, alongside percentage
 and inode warnings. No runtime thresholds are enforced here.
 Defer compression when
-headroom is inadequate. Escalate rather than deleting. Thresholds and UPS selection
-remain provisional. Without a UPS, fsync reduces risk but
-cannot guarantee controller or media survival.
+headroom is inadequate. Escalate rather than deleting. Thresholds remain
+provisional. Archive fsync reduces power-loss risk. Sustained UPS runtime,
+shutdown recovery and SSD durability still require separate validation.
 
 ## Manual compression and future scheduling
 

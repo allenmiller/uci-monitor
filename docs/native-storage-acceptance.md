@@ -341,7 +341,9 @@ and separate authorization. The hardware wait does not block separately
 authorized Kepler work or commissioning and packaging design.
 
 Use a local operator, non-serial recovery, verified SD backup and a stable power
-window. There is no UPS. Defer risky work during electrical instability or
+window. The [installed UPS](lagrange-hardware.md#ups-usb-and-local-nut) has
+preliminary transfer observations. Sustained runtime and automatic power-loss
+recovery remain unverified. Defer risky work during electrical instability or
 remote-only access. Preserve the SD boot and root partitions. No validation
 depends on the gateway, VPN, RTC delivery or collection cutover.
 

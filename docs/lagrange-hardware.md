@@ -5,7 +5,14 @@ preparation is complete. At the last observation Lagrange was running
 headless over SSH with the SSD attached and unmounted. The system SD card
 remained the only mounted physical storage. All Lagrange [native acceptance
 cases](native-storage-acceptance.md) remain NOT_RUN. No commissioning,
-production startup or cutover is authorized by this record.
+production startup or cutover was authorized by that checkpoint.
+
+**December 24, 2026 Pacific time.** The operator reported a clean shutdown,
+relocation near the UPS and successful SSH access after startup. Direct
+wired Ethernet to the UCG-Ultra was retained. The Pi now draws power from
+a battery-backed outlet and the USB-powered SSD remains on USB 3.0. The UPS
+data cable uses USB 2.0. These observations leave all physical-target native
+cases open.
 
 ## Protected system storage
 
@@ -117,6 +124,18 @@ limited. The self-test log was empty and no self-test was initiated.
 
 ## Commissioning limits
 
+The December 24 inventory again identified the 240 GB BX500 at about
+223.6 GiB through the StarTech adapter (`14b0:0206`), using `uas` at
+5000 Mbit/s. Linux showed `/dev/sda`, a transient device name. The supplied
+inventory showed no partitions, recognized filesystem or mounts. The
+microSD still served boot and root. Hardware discovery for this connection
+is complete. Partitioning, formatting, mounting and destructive testing
+were outside this checkpoint. Current SMART access, discard support,
+filesystem integrity, sustained I/O, flush behavior, durability and
+production storage readiness remain separate from this inventory. The
+December 19 SMART and discard observations remain the comparison
+baseline.
+
 - The SSD reports ATA TRIM and the [adapter specification](https://media.startech.com/cms/pdfs/usb3s2sat3cb_datasheet.pdf)
   lists TRIM. Linux reported full provisioning and zero discard granularity,
   maximum and hardware maximum. Treat discard as unavailable on this path.
@@ -132,6 +151,43 @@ limited. The self-test log was empty and no self-test was initiated.
   recovery on disposable data. Track wear and unexpected power losses.
   Follow the [hardware checklist](deployment-validation.md#hardware-commissioning)
   and [target gates](native-storage-acceptance.md#target-commissioning).
+
+## UPS USB and local NUT
+
+The operator reported that Linux recognized the CyberPower CST1500SUC as
+HID 1.10 over full-speed USB (12 Mbit/s). The device reported CPS as its
+manufacturer, product `CST1500SUC`, revision 2.00 and USB ID `0764:0601`.
+The device and NUT identification agree on the model even though the generic
+USB database label names a different model. The supplied discovery output
+showed no apparent USB errors or resets.
+
+Initial local monitoring was commissioned on December 24 with Debian's
+`nut-server` and `nut-client` packages, both `2.8.1-5+deb13u1`. The root USB
+scanner selected `usbhid-ups`. The optional IPMI library warning was
+unrelated to USB discovery. The profile matches by vendor and product ID
+with `port = auto`, so transient USB bus and device numbers are unnecessary.
+
+The scanner could see the UPS as root, but the unprivileged driver could
+not open its HID device. The distribution's `62-nut-usbups.rules` already
+assigned the matching device to group `nut` with mode `0664`. The UPS had
+been attached before package installation and its existing node apparently
+had yet to receive the policy. A rule reload and targeted USB change event
+for `0764:0601` changed ownership from `root:root` to `root:nut` at the same
+mode. The driver then started successfully under the packaged service.
+
+The driver and server were active and enabled. The server listened on IPv4
+loopback only and repeated local `upsc` queries succeeded. Monitoring-only
+behavior depends on stopping and disabling `nut-monitor.service` and
+leaving `MONITOR` unconfigured, alongside `MODE=standalone`. The UPS
+reported utility online (`OL`), 100% charge and a firmware runtime estimate
+of 6,925 seconds (1 h 55 min 25 s). The estimate does not demonstrate the
+two-hour objective. The exposed load value was 4% and instantaneous real
+power was unavailable. Its load basis and rounding are unknown. External
+meters remain necessary for the [output measurement plan](deployment.md#preliminary-ups-commissioning-and-measurement-coverage).
+
+Reboot persistence, longer-duration telemetry, USB reconnection recovery,
+utility-status transitions and battery runtime remain open. See the
+[UPS acceptance checklist](deployment-validation.md#ups-acceptance).
 
 ## Private evidence
 

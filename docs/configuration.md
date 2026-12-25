@@ -121,8 +121,8 @@ names, paths and file contents. Do not log the overrides or raw parser exception
 ## Operational boundaries
 
 On Lagrange, the Raspberry Pi will connect directly to the UCG-Ultra over
-Ethernet. There is no UPS. Preserve archiving, file and directory synchronization
-and unlimited reconnection by default. Original removal always requires explicit
+Ethernet. Preserve archiving, file and directory synchronization and unlimited
+reconnection by default. Original removal always requires explicit
 operator selection. This module performs no archival or destructive actions.
 
 Count limits, disabling archiving, disabling synchronization, disabling

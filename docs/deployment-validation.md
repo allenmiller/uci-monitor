@@ -363,18 +363,31 @@ failover nor monitoring integration gates collector deployment.
 
 ### UPS acceptance
 
-- [ ] Before purchase, verify current manufacturer specifications, model-specific
+The [December 23–24 commissioning checkpoint](deployment.md#preliminary-ups-commissioning-and-measurement-coverage)
+adds preliminary transfer observations and initial local NUT telemetry.
+All acceptance items below remain open. The two brief interruptions did not
+exercise sustained battery operation or establish rated transfer time.
+
+- [ ] Reconcile the original pre-purchase checks for the installed model.
+  Verify manufacturer specifications, model-specific
   low-load runtime, NUT compatibility, replacement battery availability and
   outlet count and spacing against the [load plan](deployment.md#household-load-and-ups-objectives).
+- [ ] Verify NUT persistence across reboot, long-run telemetry continuity
+  and recovery after USB reconnection. Scope network access to the Home
+  Assistant integration and verify utility-loss and restoration status in
+  NUT during separately authorized tests.
 - [ ] Remeasure the full chain after RTC and SSD installation and with UTR
   and phone charging during failover. Check battery runtime against the
-  new and aged battery objectives as evidence becomes available.
+  new and aged battery objectives as evidence becomes available. Restore
+  full output measurement and use aggregate output in the derived sensors.
 - [ ] In controlled tests verify uninterrupted operation through brief outages,
   operation on battery during sustained outages and seamless early restoration.
 - [ ] Verify coordinated graceful Linux shutdown near depletion, output cutoff
   and automatic restoration and boot after extended loss. Also restore utility
   power **after Linux halts but before UPS output turns off**. Require automatic
   recovery even if AC never cycles. A permanently halted host fails acceptance.
+  Design the shutdown sequence around continued power for the remaining
+  network equipment while reserve permits.
 - [ ] Confirm local collection resumes after power restoration with WAN still
   unavailable once clock and storage prerequisites are satisfied.
 

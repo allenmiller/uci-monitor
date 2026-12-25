@@ -1,6 +1,6 @@
 # UCI Monitor — Project Status
 
-**Latest reported operational checkpoint** — December 21, 2026 UTC
+**Latest reported infrastructure checkpoint** — December 24, 2026 Pacific time
 
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
 Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
@@ -36,6 +36,11 @@ At lab close Kepler and UTM were stopped and no native cases had run.
 [13.2.2e.2b runner and fixtures](native-runner.md) are complete and published.
 [Nondestructive Lagrange preparation](lagrange-hardware.md) is complete.
 SSD commissioning awaits independent SD backup and recovery qualification.
+The operator reported that Lagrange was relocated to UPS power, with SSH and
+direct wired gateway connectivity retained. The CyberPower CST1500SUC passed
+two preliminary transfer checks and is reporting local NUT telemetry. The
+new power connection bypasses the existing output meter for the Pi and SSD.
+See the [measurement boundary and UPS limits](deployment.md#preliminary-ups-commissioning-and-measurement-coverage).
 The six-record Kepler pilot and 12-record A2/B1 batch are accepted.
 The 42 C1–C4 records, including all eight C4 ACL results, are accepted.
 B2 through B5 added 18 accepted records. Six E1.accounting, E3.writable
@@ -64,8 +69,9 @@ to Phase 13.2.7.
 Production context authority remains
 unavailable and production startup remains prohibited.
 Both service templates remain blocked drafts awaiting Linux validation.
-[Solstice collection resumed after a planned stop](#solstice-restart). Lagrange is
-not commissioned. See the [milestones](#phase-13--permanent-collector-deployment).
+[Solstice collection resumed after a planned stop](#solstice-restart) on
+December 18 UTC. Lagrange production collector commissioning
+remains pending. See the [deployment milestones](#phase-13--permanent-collector-deployment).
 
 **Phase 8 historical compression passed on Solstice with the original retained.** Historical automatic UTC rollover and normal Phase 9 session identity also passed.
 
@@ -1009,20 +1015,22 @@ selected for the gateway. Ordinary operator SSH succeeded. No tshark was
 found in PATH. Installation, native dependency checks, service-account
 transport and operational acceptance remain pending.
 
-The BX500 is attached and unmounted. At the December 19 Pacific checkpoint
-the operator expected the replacement microSD card in about one week.
-The DS3231 RTC also awaits delivery and separate commissioning.
-Defer the physical backup and recovery exercise until the card arrives.
-Verify headless cold boot during that exercise before destructive SSD work.
+The BX500 remains unmounted after the December 24 relocation. At the December
+19 Pacific checkpoint the operator expected the replacement microSD card in
+about one week. Spare microSD backup and recovery, DS3231 RTC acquisition and
+installation, and clock validation remain pending. Verify headless cold boot
+during the SD recovery exercise before partitioning or formatting the SSD.
+Filesystem commissioning, mount configuration and physical-target acceptance
+remain open.
 
 While waiting, review the guest results before selecting another batch.
 Commissioning design and
 [Debian packaging planning](debian-packaging.md) can proceed independently
 under separate approval. This checkpoint authorizes none of those activities.
 
-The [resilience plan](deployment.md#hardware-and-resilience-plan) favors a
-1500 VA line-interactive UPS, model undecided. The existing UTR and phone
-have no configured or validated cellular failover.
+The [resilience plan](deployment.md#hardware-and-resilience-plan) now includes
+the installed 1500 VA / 900 W UPS. Runtime and coordinated shutdown remain
+open. The existing UTR and phone have no configured or validated cellular failover.
 
 Phase 13.2.2a extends the deployment policy with an expected mountpoint,
 filesystem type and UUID for dedicated or root-backed ext4 storage. It
@@ -1143,8 +1151,9 @@ These checks do not validate real SSH, gateway capture, live historical
 compression or Raspberry Pi operation.
 
 The deployment target is Lagrange, directly connected by Ethernet to the
-UCG-Ultra. The installation has no UPS. Preserve archive synchronization,
-unlimited reconnection by default and explicit authorization for removal.
+UCG-Ultra. This historical validation preceded UPS installation. Preserve
+archive synchronization, unlimited reconnection by default and explicit
+authorization for removal.
 
 ### Exploratory analysis priorities after Incident 001
 
@@ -1257,7 +1266,8 @@ Keep encryption dependencies out of the collector. The initial design should
 allow Lagrange to start from protected local files without an age private key,
 Solstice, GitHub or network access to a decryption service. Test restrictive
 ownership and permissions, atomic replacement, rollback and restart after
-interrupted provisioning, network loss and unplanned power loss without a UPS.
+interrupted provisioning, network loss and unplanned power loss, including
+loss of UPS output.
 
 Define independent recipient identities and least-privilege access for production
 and fixtures. Decide who holds offline recovery keys, how to recover without
@@ -1308,14 +1318,14 @@ disclosure of fixture data.
 
 ### Power Infrastructure Monitoring and Event Correlation
 
-**Medium priority · independent · deferred**
+**Medium priority · independent · initial local monitoring complete**
 
-Explore Network UPS Tools (NUT) integration on Lagrange for persistent utility
-loss and restoration events, input voltage, load, battery charge and health,
-estimated runtime where available, and coordinated shutdown and restart.
-Consider optional Prometheus/Grafana and Home Assistant integration and
-existing smart-plug readings as supplemental evidence. [UPS protection](deployment.md#household-load-and-ups-objectives)
-can be commissioned independently.
+The operator reported successful [local NUT commissioning](lagrange-hardware.md#ups-usb-and-local-nut).
+Verify reboot persistence, USB reconnection recovery, sustained telemetry
+and utility-loss and restoration status. Plan narrowly scoped Home Assistant
+access, complete output metering and future Prometheus/Grafana integration.
+Sustained battery discharge and shutdown and restart design remain open under
+the [UPS acceptance plan](deployment-validation.md#ups-acceptance).
 
 Preserve source and receipt timestamps, clock uncertainty and evidence
 coverage. Compare power events with DOCSIS telemetry, RF observations,
