@@ -7,6 +7,9 @@ host, versions, UTC window, expected and actual result, pass/fail or unverified
 status and rollback decision for each gate. Keep private logs and identifiers
 out of tracked reports. A failed prerequisite stops progression.
 
+See the [December 26 readiness checklist](lagrange-readiness.md) for the
+proposed order of attended transport checks and the remaining production gates.
+
 ## Before production
 
 ### 13.1 — Specification review
