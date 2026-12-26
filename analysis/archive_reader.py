@@ -1,5 +1,6 @@
 """Read a fixed prefix of one append-only, uncompressed JSONL archive."""
 
+import hashlib
 import json
 import os
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
@@ -38,12 +39,30 @@ class ArchiveSnapshot:
         self.original = self.path.stat()
         self.size = self.original.st_size
         self.first = self.last = self.start = self.end = None
+        self.ignored_tail_bytes = 0
+
+    def _check_prefix(self, stream):
+        current = os.fstat(stream.fileno())
+        if not os.path.samestat(self.original, current) or current.st_size < self.size:
+            raise OSError("Analysis archive replaced or truncated")
+
+    def prefix_sha256(self):
+        """Hash exactly the snapshot boundary, including any ignored tail."""
+        digest = hashlib.sha256()
+        with self.path.open("rb") as stream:
+            self._check_prefix(stream)
+            remaining = self.size
+            while remaining:
+                block = stream.read(min(remaining, 1024 * 1024))
+                if not block:
+                    raise OSError("Archive shortened during analysis")
+                digest.update(block)
+                remaining -= len(block)
+        return digest.hexdigest()
 
     def __iter__(self):
         with self.path.open("rb") as stream:
-            current = os.fstat(stream.fileno())
-            if not os.path.samestat(self.original, current) or current.st_size < self.size:
-                raise OSError("Analysis archive replaced or truncated")
+            self._check_prefix(stream)
             remaining = self.size
             number = 0
             while remaining:
@@ -53,6 +72,7 @@ class ArchiveSnapshot:
                 if not line.endswith(b"\n"):
                     if remaining:
                         raise OSError("Archive shortened during analysis")
+                    self.ignored_tail_bytes = len(line)
                     break
                 try:
                     record = json.loads(

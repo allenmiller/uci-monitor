@@ -6,6 +6,19 @@ Implementation descriptions come from source and test inspection. Verification
 counts come from the cited prior records. December 25 hardware, service and
 recovery observations were supplied by the operator.
 
+### December 26 analytics acceptance
+
+The [frozen-window connection-health report](analysis.md#frozen-window-connection-health-summaries)
+passed final review, closing the [first analytics increment](analysis-roadmap.md#first-implementation-increment--frozen-window-connection-health-report).
+All **114 isolated analytical regression tests** passed. The synthetic
+report passed independent numerical and visual review. A controlled
+[Incident 001](incidents/2026-12-16.md) replay matched the established
+RF, fixed-reference codeword, DOCSIS classification and log-coverage
+results. The corrected figures passed independent visual review, and the
+original and corrected historical JSON summaries were byte-identical.
+The report is accepted for one frozen, uncompressed JSONL input. Native
+acceptance and deployment prerequisites retain the dispositions below.
+
 ### Implementation and operational evidence
 
 - **Collection and archival.** The live collector streams gateway tcpdump

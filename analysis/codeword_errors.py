@@ -230,9 +230,8 @@ def write_csv(path, fields, rows):
                              for k, v in row.items()})
 
 
-def analyze(archive, output, max_gap, reference, top, windows):
-    # Identify the reporting universe before streaming the detailed rows.
-    # Both passes use the same ArchiveSnapshot byte boundary.
+def frequency_population(archive, reference):
+    """Return observed frequencies and the configured or derived reference set."""
     observed = set()
     derived = reference is None
     for stamp, doc in archive:
@@ -244,8 +243,27 @@ def analyze(archive, output, max_gap, reference, top, windows):
                 reference = set(item.channels)
             else:
                 reference.intersection_update(item.channels)
+    return observed, reference or set()
+
+
+def archive_intervals(archive, max_gap):
+    """Yield adjacent snapshots and the shared interval eligibility result."""
+    snapshots = (snapshot(stamp, doc) for stamp, doc in archive)
+    for i, (left, right) in enumerate(itertools.pairwise(snapshots)):
+        seconds = Decimal(right.stamp.value - left.stamp.value) / 1_000_000_000
+        yield i, left, right, seconds, interval_error(left, right, seconds, max_gap)
+
+
+def reference_status(valid, expected):
+    if not valid:
+        return "unavailable"
+    return "complete" if valid == expected else "partial"
+
+
+def analyze(archive, output, max_gap, reference, top, windows):
+    derived = reference is None
+    observed, reference = frequency_population(archive, reference)
     archive.report()
-    reference = reference or set()
     population = ",".join(map(str, sorted(reference)))
     source = "Derived" if derived else "Configured"
     print(f"{source} reference frequencies (MHz):", population or "unavailable")
@@ -255,11 +273,8 @@ def analyze(archive, output, max_gap, reference, top, windows):
     rejections = Counter()
 
     def comparisons():
-        snapshots = (snapshot(stamp, doc) for stamp, doc in archive)
-        for i, (left, right) in enumerate(itertools.pairwise(snapshots)):
-            seconds = Decimal(right.stamp.value - left.stamp.value) / 1_000_000_000
+        for i, left, right, seconds, error in archive_intervals(archive, max_gap):
             base = dict(zip(INTERVAL, (i, i + 1, left.stamp, right.stamp, seconds)))
-            error = interval_error(left, right, seconds, max_gap)
             valid, fixed = [], []
             for freq in frequencies:
                 slots, reason, change = compare(left, right, freq, error)
@@ -276,12 +291,7 @@ def analyze(archive, output, max_gap, reference, top, windows):
                            errors_without_received=(change[0] == 0 and any(change[1:]))
                            if change else None, **measures(change))
 
-            if not fixed:
-                status = "unavailable"
-            elif len(fixed) == len(reference):
-                status = "complete"
-            else:
-                status = "partial"
+            status = reference_status(len(fixed), len(reference))
             info = dict(reference_count=len(reference), valid_reference_count=len(fixed),
                         coverage=coverage(len(fixed), len(reference)), status=status)
             references.append(dict(**base, **info, **measures(

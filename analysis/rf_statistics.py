@@ -159,6 +159,41 @@ def plot_timeseries(data, field, ylabel, title,
     save_plot(fig, output, filename)
 
 
+def summarize_channels(active, snapshot_count, *, include_measurement_counts=False):
+    """Summarize measurements and availability by active channel type and frequency."""
+    measurement_counts = ({
+        "valid_power_count": ("pwr", "count"),
+        "valid_snr_count": ("snr", "count"),
+    } if include_measurement_counts else {})
+    summary = (
+        active
+        .groupby(["channel_type", "freq"])
+        .agg(
+            observations=("snapshot", "nunique"),
+            channel_rows=("snapshot", "size"),
+            power_min=("pwr", "min"),
+            power_median=("pwr", "median"),
+            power_max=("pwr", "max"),
+            power_std=("pwr", "std"),
+            snr_min=("snr", "min"),
+            snr_median=("snr", "median"),
+            snr_max=("snr", "max"),
+            snr_std=("snr", "std"),
+            **measurement_counts,
+        )
+    )
+
+    summary["power_range"] = (
+        summary["power_max"] - summary["power_min"]
+    )
+
+    summary["availability_pct"] = (
+        100 * summary["observations"] / snapshot_count
+    )
+
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -190,33 +225,7 @@ def main():
     print(f"RF table entries: {len(rf):,}")
     print(f"Active channel observations: {len(active):,}")
 
-    # Per-frequency statistics.
-
-    summary = (
-        active
-        .groupby(["channel_type", "freq"])
-        .agg(
-            observations=("snapshot", "nunique"),
-            channel_rows=("snapshot", "size"),
-            power_min=("pwr", "min"),
-            power_median=("pwr", "median"),
-            power_max=("pwr", "max"),
-            power_std=("pwr", "std"),
-            snr_min=("snr", "min"),
-            snr_median=("snr", "median"),
-            snr_max=("snr", "max"),
-            snr_std=("snr", "std"),
-        )
-    )
-
-    summary["power_range"] = (
-        summary["power_max"] - summary["power_min"]
-    )
-
-    summary["availability_pct"] = (
-        100 * summary["observations"] / len(samples)
-    )
-
+    summary = summarize_channels(active, len(samples))
     summary.to_csv(output / "channel_summary.csv")
 
     print("\nPer-frequency statistics:")

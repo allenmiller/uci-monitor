@@ -15,12 +15,12 @@ Use an authorized offline copy and keep inputs and derived reports private.
 No collector or gateway connection is required.
 
 The [analysis readiness review and implementation plan](analysis-roadmap.md)
-describes the proposed connection-health report and the evidence available
-for historical validation.
+records the accepted connection-health report and separates its scope from
+later analytics increments.
 
 ## Implemented capabilities
 
-This inventory describes the source at the December 25 checkpoint. The
+This inventory includes the December 26 frozen-window report. The
 commands produce offline reports from a single archive prefix.
 
 | Capability | Implemented behavior and evidence boundary |
@@ -31,7 +31,8 @@ commands produce offline reports from a single archive prefix.
 | Codeword counters | `codeword_errors.py` reports eligible adjacent downstream SC-QAM deltas, rates, fractions and coverage, with per-frequency, interval and window summaries. Invalid or missing endpoints, reassignment, uptime decrease, counter decrease and excessive gaps are excluded. |
 | DOCSIS events | `docsis_events.py` reconstructs timestamps with timezone and DST qualifications, classifies and parses structured fields, deduplicates by maximum within-snapshot multiplicity across one file, and exports event records, severity and channel-aware statistics, hourly counts and timelines. Persistent cross-archive deduplication and a database are absent. |
 | Log coverage and saturation | `docsis_log_coverage.py` reports missing and empty logs, adjacent multiset overlap and changes, observation-delay distributions and possible saturation. Export limits are assumptions, and neither exact loss nor internal buffer capacity is established. |
-| Correlation and export | Existing DOCSIS/RF plots use the same archive and include incident-specific overlays. The failure/recovery sequence study and comparison with gateway alerts were offline investigations. The repository has no CEF receiver, parser or automated gateway correlation. Existing outputs are console statistics, CSV and PNG. There is no application metrics endpoint, Prometheus exporter, live dashboard or alert-delivery pipeline. |
+| Frozen-window connection health | `health_report.py` composes RF, codeword, event and log-coverage results over one fixed input prefix. The command publishes Markdown, JSON and two figures under an explicit completion disposition. |
+| Correlation and export | Existing DOCSIS/RF plots use the same archive and include incident-specific overlays. The failure/recovery sequence study and comparison with gateway alerts were offline investigations. The repository has no CEF receiver, parser or automated gateway correlation. Existing outputs include console statistics, CSV, PNG, Markdown and JSON. There is no application metrics endpoint, Prometheus exporter, live dashboard or alert-delivery pipeline. |
 
 Synthetic coverage lives in `tests_analysis/`. Historical frozen-archive
 validation covers the structured event, codeword and log-coverage tools
@@ -70,6 +71,77 @@ The first three scripts overwrite matching files and leave old outputs for
 skipped reports. The codeword tool requires a new or private empty directory.
 A failed run may leave partial output. Record the input identity,
 reported byte boundary, timezone and code revision alongside retained results.
+
+## Frozen-window connection-health summaries
+
+Run the offline command on one uncompressed, immutable synthetic JSONL
+file or an independently authorized frozen archive. Choose a fresh output
+directory under an existing trusted parent.
+
+```bash
+.venv-analysis/bin/python -m analysis.health_report synthetic.jsonl \
+  --output-dir reports/health-run1 --timezone UTC --reference-frequencies 387,393
+```
+
+The command uses one byte boundary for every pass. It hashes that prefix
+before analysis and again before publishing completion, after the analytical
+passes and figure generation. The digest includes any ignored unterminated bytes. Git
+provenance records HEAD and whether the analysis worktree differs from it
+when Git metadata is available.
+
+`health-summary.md` provides the overview. `health-summary.json` contains
+the capture bounds, gaps, RF statistics, complete-reference codeword
+totals and peak, event groups and rolling-log coverage. Valid power and valid
+SNR counts are separate from channel rows and distinct observations. Codeword fractional
+values, exact frequencies and decimal timing values are decimal strings
+in JSON. The largest uncorrectable burst is zero when complete comparisons
+found no increments, and null when there are no complete comparisons. Event counts
+remain observations conditional on capture and log coverage.
+
+The RF summary and figure display the reported SNR field as supplied. The
+physical interpretation of negative downstream SC-QAM values and zero OFDM
+values remains open. Field labels and numerical availability counts do
+not establish calibration or justify sign changes, sentinel conversion
+or inferred physical SNR.
+
+`rf-overview.png` uses separate downstream power, downstream SNR and upstream
+power panels. Points represent observed measurements and shaded regions
+mark capture gaps. `codewords-and-events.png` shows complete-reference
+uncorrectable rates at the ends of their intervals, with missing comparisons
+marked separately. The rate axis identifies its symmetric log scale when
+used. Both legends sit beside the combined timeline panels so the plotted
+points stay clear. The event panel uses separate markers for reconstructed
+event time and capture time of first observation on a shared UTC axis.
+Ambiguous and unresolved times are qualified and out-of-span event times
+are counted separately.
+
+Treat the two summaries and two figures as final only when
+`report-status.json` says `complete` and its inventory matches all four
+sizes and SHA-256 digests.
+A handled failure exits nonzero and records the failing stage when possible.
+An interrupted run can leave `in_progress` and an absent or unreadable
+status also indicates an incomplete run. An empty archive can complete
+with unavailable measurements.
+
+### Historical verification and acceptance
+
+The December 26 report passed all **114 isolated analytical tests** and
+independent synthetic numerical and visual review. The authorized
+[Incident 001](incidents/2026-12-16.md) replay matched the retained RF,
+codeword, event and log-coverage results. Across 3,175 observations the
+fixed 19-frequency comparison had 3,168 complete, 3 partial and 3 unavailable
+pairs. It reproduced the previously recorded largest uncorrectable
+increment of 83,123. These counter increments do not establish IP packet
+loss or service impact.
+
+The original and corrected historical JSON summaries were byte-identical.
+Both corrected summaries matched their completion-manifest sizes and
+SHA-256 digests, and both corrected figures passed independent visual
+review. The original replay artifacts were preserved. The report is
+accepted for a single frozen input. Further historical replays require
+separate authorization. The earlier summary-only checkpoint of 109 passing
+analytical tests remains a separate record.
+[Acceptance and deferred enhancements](analysis-roadmap.md#first-implementation-increment--frozen-window-connection-health-report)
 
 ## What each run observes
 

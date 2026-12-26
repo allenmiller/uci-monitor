@@ -1,19 +1,20 @@
 # DOCSIS analytics readiness and implementation plan
 
-December 25, 2026 checkpoint · Updated December 26
+December 25, 2026 checkpoint · Increment 1 accepted December 26
 
-Start with a connection-health report over one frozen archive. It provides
+The accepted connection-health report uses one frozen archive. It provides
 useful RF, codeword and DOCSIS summaries and tests how well the report conveys
 measurement coverage. Build multi-archive replay and verify batch-level
 event deduplication before automating daily or longitudinal event reports.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.
 
-The source baseline is `aae60d6`. Existing evidence records 1,158 application,
+The original planning baseline was `aae60d6`. Existing evidence records 1,158 application,
 168 runner and 100 analysis regression passes, and native acceptance of
 152 PASS, 10 NOT_RUN and zero failures across 162 records. These are prior
-results. This review inspected source, tests and recorded evidence inventories.
-It did not inspect telemetry payloads or verify current archive holdings.
+results. The review used source, tests and recorded evidence inventories.
+The separately authorized Increment 1 replay verified the frozen Incident 001
+input. That replay does not establish the present contents of other archives.
 [Implementation checkpoint](project-status.md)
 
 ## Readiness and limitations
@@ -60,7 +61,7 @@ in private storage.
 
 | Increment | Deliverable and acceptance boundary |
 |---|---|
-| 1. Frozen-window report | One invocation creates a coverage-qualified connection-health report, supporting charts and an explicit completion record. A synthetic fixture reconciles the summary, and an authorized Incident 001 replay matches prior reference totals. See the bounded proposal below. |
+| 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | Accept an explicit, frozen set of canonical UTC-day inputs. Select one decompressed base when the retained original agrees, include each supplement once, and surface gzip corruption, competing contents, orphan supplements, missing days and ambiguous chronology. Preserve source identity, original position and session order evidence. Distinguish acquisition order from display order. Cross-day comparisons still need valid endpoints and defensible continuity. Acceptance includes synthetic UTC rollover, a verified dual-copy case, a late arrival and a conflicting copy, plus an authorized two-day historical check if both inputs can be verified. |
 | 3. Batch event deduplication | Replay an explicit multi-archive batch with event state shared across day boundaries. Verify the semantics below before enabling daily or longitudinal event totals. A batch result remains reproducible without persistent state. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
@@ -115,7 +116,17 @@ in private storage.
 
 ## First implementation increment · Frozen-window connection-health report
 
-**Scope.** Add one offline report command in `analysis/` for one explicit,
+**Disposition.** Accepted and closed on December 26, 2026, after
+114 passing isolated analytical tests, independent synthetic numerical and
+visual review, and controlled replay of the frozen Incident 001 archive.
+The replay matched all 31 retained RF groups, fixed-reference codeword
+comparisons, DOCSIS classifications and rolling-log coverage. After the
+presentation corrections, the historical JSON summary matched the original
+byte for byte, both summaries matched the completion manifest, and both
+figures passed independent visual review. The original replay artifacts
+were retained. [Usage and verification](analysis.md#frozen-window-connection-health-summaries)
+
+**Scope.** The offline command in `analysis/` takes one explicit,
 immutable uncompressed JSONL input, one new private output directory,
 the event timezone and an optional fixed downstream SC-QAM reference
 frequency set. Report only the observed span, even when the input occupies
@@ -166,7 +177,7 @@ status can be written. An absent, unreadable or `in_progress` status means the
 report is incomplete. Readers require `complete` and a matching output
 inventory before treating the summary or charts as final.
 
-**Acceptance.**
+**Acceptance checks completed.**
 
 1. Synthetic fixtures exercise empty and partial windows, an incomplete
    tail and a malformed complete line, valid zero counters, zero progress
@@ -197,7 +208,7 @@ inventory before treating the summary or charts as final.
    reference](analysis.md#incident-001-operational-validation) · [Log coverage
    replay](analysis.md#incident-001-coverage-replay)
 
-**Effort.** About 1–2 focused development days for composition, figures,
+**Original planning estimate.** About 1–2 focused development days for composition, figures,
 synthetic checks and review, plus a controlled replay once the frozen input
 is authorized and available. Reuse of callable results is the main
 implementation uncertainty.
@@ -206,3 +217,21 @@ implementation uncertainty.
 or scheduled reporting, persistent event identity, new RF or event
 classifiers, gateway ingestion, dashboard or alert delivery, and changes to
 the collector or deployment environment.
+
+### Deferred analytical enhancements
+
+- Incident-specific zoom and synchronized timelines.
+- DOCSIS event-density views grouped by classification.
+- Visual encoding of coincident event multiplicity while preserving
+  distinct event and first-observation times.
+- Improved long-duration coverage views for short gaps and incomplete
+  comparisons.
+- Per-frequency RF visualization and RF regime-change detection.
+- Investigation of reported SNR semantics, including negative SC-QAM
+  readings and zero OFDM readings. Preserve the raw reported field values.
+  Physical meaning, calibration and any transformation require supporting
+  evidence.
+- Cross-source correlation with gateway CEF evidence, accounting for
+  clock provenance and source coverage.
+
+These are future capabilities beyond the accepted single-archive report.
