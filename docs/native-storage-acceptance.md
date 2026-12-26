@@ -332,7 +332,10 @@ same finalized request in memory without further sampling.
 ## Target commissioning
 
 The [Lagrange checkpoint](lagrange-hardware.md) supplies preliminary H1
-and H2 observations only. It closes no native case. Reconcile the private
+and H2 observations. The [recovery-card boot](lagrange-hardware.md#december-25-boot-media-recovery)
+demonstrated verified restoration and headless SSH with the SSD attached
+and unmounted. Local-console and SSD-absent recovery remain open. This
+evidence closes no native case. Reconcile the private
 inventory and SMART baseline with fresh observations at e.3. Review
 [discard, flush and power limitations](lagrange-hardware.md#commissioning-limits)
 before H3. Destructive work awaits verified independent SD backup,

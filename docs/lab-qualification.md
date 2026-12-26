@@ -561,6 +561,20 @@ sets, overhead, media and evidence within the 128 GiB limit. About 804 GiB
 remained free against a 200 GiB reserve. Host pressure was normal and
 observed host and guest swap use was zero.
 
+## December 25 maintenance guest
+
+The operator provisioned a separate general-purpose headless Debian 13.8
+ARM64 maintenance VM under UTM/QEMU with hardware acceleration, two vCPUs,
+4 GiB RAM and a 20 GiB system disk. Shared NAT, SSH, clock synchronization
+and filesystem tools were operational, with zero failed units at the
+readiness check. The maintenance guest reduced the ext4 filesystem offline
+on a working image and adjusted its partition. UTM imported the raw working
+image into a separate QCOW2 backing image. The exported region was
+independently checksum-verified. USB reader passthrough was not established
+because macOS did not enumerate the reader on that attempt. The final
+maintenance guest power state was not confirmed. This work was separate
+from the suspended native lab. [Boot-media recovery](lagrange-hardware.md#december-25-boot-media-recovery)
+
 ## Private evidence
 
 Paths are relative to the private lab root. Verify controller source and

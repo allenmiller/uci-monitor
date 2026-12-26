@@ -59,11 +59,12 @@ synchronized time and zero failed units. Available memory was 3,542 MiB
 before and 3,535 MiB after the change, with 172 and 173 processes and no
 swap use. Both samples followed desktop suspension.
 
-There was no target isolation or reboot. The current boot still had
-`graphical.target` active. During the separately authorized SD recovery
-exercise, verify the default and actual boot target, inactive LightDM,
-absence of a desktop login, local console, fresh SSH access, time and
-system health with the SSD absent.
+At the December 19 checkpoint there had been no target isolation or reboot.
+That boot still had `graphical.target` active. The later recovery boot
+demonstrated SSH, synchronized time and system health with the SSD attached
+and unmounted. The supplied recovery evidence does not include the
+SSD-absent boot, a local-console check, or explicit LightDM and boot-target
+observations.
 
 **Rollback requires separate approval.** First establish safe SSD absence
 or verify effective desktop automount exclusion. Restore the former default
@@ -190,7 +191,7 @@ baseline.
   caching without FUA. [Linux flush handling](https://docs.kernel.org/block/writeback_cache_control.html)
   allows explicit flushes. End-to-end flush propagation and abrupt
   power-loss durability remain unverified.
-- Defer destructive work until independent SD backup and recovery pass.
+- Destructive work remains gated by the outstanding recovery and target checks.
   Review production power-loss mitigation, including UPS coverage, and
   separately qualify sustained writes, temperature, power, endurance and
   recovery on disposable data. Track wear and unexpected power losses.
@@ -236,12 +237,116 @@ and no new problem messages were observed. Telemetry was available at the
 overnight check. Individual poll continuity was not measured. The operator
 disabled the audible alarm and confirmed the disabled state through NUT.
 Persistence after a complete UPS power cycle and critical-alarm overrides
-remain unverified. The monitor service remains disabled, and no NUT command
-authorization or automatic shutdown policy was added.
+remain unverified. At this check the monitor service was disabled. No NUT
+command authorization or automatic shutdown policy had been added.
 
 See [wired NUT integration](deployment.md#wired-management-and-nut-integration)
 and the [UPS acceptance checklist](deployment-validation.md#ups-acceptance)
 for the updated listener scope, transfer observations and remaining checks.
+
+## December 25 NUT cold boot
+
+The operator reported that an early cold boot brought up the loopback
+listener while the explicitly configured wired listener failed to bind.
+Local NUT queries succeeded and network queries failed. The server had
+started before its network was ready. The installed correction followed
+the distribution unit's drop-in guidance.
+
+`/etc/systemd/system/nut-server.service.d/network.conf`
+
+```ini
+[Unit]
+Requires=network-online.target
+After=network-online.target
+```
+
+NetworkManager wait-online was already enabled. The disabled
+`nut-monitor.service` also started through `nut.target`'s `Wants=`
+dependency and failed without a configured UPS power relationship. The
+operator masked the monitor and cleared its failed state, preserving the
+monitoring-only configuration and the packaged units.
+
+On corrected cold boots from both cards, monotonic journal timestamps
+showed wait-online completing before the server began. Both configured
+listeners came up, local and Ethernet queries succeeded, and Home
+Assistant telemetry resumed. NUT driver, server and target were active,
+the monitor was masked and inactive, and there were zero failed units.
+Wired address assignment and disabled Wi-Fi survived cold boots.
+NTP synchronized after startup, following substantial initial wall-clock
+discrepancies of unquantified magnitude. The RTC remains uninstalled.
+Clock accuracy before synchronization and automatic UPS shutdown remain
+unqualified.
+
+## December 25 boot-media recovery
+
+The following procedure records the operator-demonstrated recovery path and
+its checks. It applies to this boot-media layout and has no operational
+authorization. The device identities must be established separately for
+each operation. Preserve the original card and both full-size masters.
+
+1. **Acquire the offline source.** Cleanly shut down and read the original
+   microSD as a complete raw image. Confirm hardware write protection for
+   the refreshed full-size baseline, R2, which includes the NUT corrections.
+   Verify full image length and checksum against an independent complete
+   source read. Retain the master and its manifest read-only, and use only
+   a verified working copy for resizing.
+2. **Qualify the spare.** Verify usable capacity with F3 on expendable
+   media, write the verification files, physically reconnect the card and
+   read them back. The nominal 16 GB spare passed with zero lost, corrupted,
+   changed or overwritten sectors and a clean offline ext4 check. A
+   transient reader reconnection issue cleared before this verification.
+   These checks establish tested capacity and persistent reads, with
+   endurance unqualified.
+3. **Derive the smaller image offline.** Import the working copy into the
+   maintenance guest as a separate virtual disk. With its partitions
+   unmounted, verify FAT32 and ext4 integrity and determine the minimum
+   ext4 size. Shrink the ext4 filesystem first to 3,534,848 4 KiB blocks.
+   Then shorten its partition, preserving its start and leaving an 8 MiB
+   filesystem-to-partition margin. The 512-byte-sector layout has a boot
+   partition at sector 16,384 for 1,048,576 sectors and a root partition
+   at 1,064,960 for 28,295,168 sectors. Preserve the MBR identifier,
+   filesystem UUIDs and partition UUIDs. Repeat offline integrity checks
+   after the filesystem resize and partition change. Export exactly the
+   first 14 GiB (15,032,385,536 bytes) from the working disk, verify its
+   checksum against an independent read of that region and inspect the
+   final geometry. This leaves about 580 MiB unused at the tail of the
+   physical spare.
+4. **Write and verify the spare.** Identify the spare by capacity, geometry
+   and reader, exclude the active root/boot device and the SSD, and
+   confirm the target is unmounted. Write the derived image and flush.
+   Physically reconnect and independently hash exactly the image-length
+   region before boot. Keep filesystems unmounted during verification.
+   Separate direct whole-image verification from any filesystem inspection.
+5. **Reconcile any discrepancy before boot.** In this run the root
+   partition and MBR/alignment region matched. Differences in the first
+   520 MiB were confined to FAT metadata and housekeeping evidence
+   consistent with macOS automount. The tested volume-specific automount
+   exclusion was ineffective. Read-only inspection succeeded through
+   `diskutil mount readOnly`. The operator extracted and independently
+   verified the exact 520 MiB prefix from the derived image, then restored
+   only that region on the positively identified spare through an
+   unmounted Linux reader path. The write was flushed. After physical
+   reconnection, the complete 14 GiB readback matched the derived image.
+   The original card and SSD were excluded from the write.
+6. **Boot and restore.** With the original card removed, cold boot the
+   spare. Verify boot and root identities and mounts, available root
+   space, unchanged partition extent, unmounted SSD, wired SSH,
+   disabled Wi-Fi, NTP, both NUT listeners, masked monitor and restored
+   Home Assistant telemetry. Check failed units, throttling and
+   temperature. The operator reported all 12 recovery checks passed, about
+   5.2 GiB free at root and no automatic partition expansion.
+   Normal boot writes change the card's pre-boot digest. Cleanly shut down,
+   reinstall the original card, boot and repeat the identity, connectivity,
+   service and time checks.
+
+At about 20:39 PST on December 25, the operator confirmed the original
+32 GB card and partitions were restored, boot and root mounted, the SSD
+unmounted, both NUT queries reporting `OL`, Home Assistant telemetry
+restored, Wi-Fi disabled, zero failed units, throttling flags `0x0`, and
+NTP synchronized. This qualifies boot-media recovery of the tested
+configuration. SSD-absent operation, physical storage acceptance and
+production collector commissioning remain separate. The image inventory
+and checksums are private. The retained image files are on one computer.
 
 ## Private evidence
 

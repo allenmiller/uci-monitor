@@ -241,11 +241,13 @@ of SYNCHRONIZE CACHE (10) command acceptance. The physical-target gates,
 recovery prerequisites and end-to-end integrity and durability checks remain
 in force. Discard qualification is deferred.
 
-- [ ] After the replacement card arrives, verify a complete offline SD
-  image against its source. Restore to the spare, preserve the original
-  and demonstrate local console and independent SSH recovery without the
-  SSD. Verify actual headless cold boot. Defer destructive SSD commissioning
-  until recovery passes and the [target gates](native-storage-acceptance.md#target-commissioning)
+- [x] Verify a complete offline SD image against its source, preserve the
+  original and verify physical restoration to the spare. Demonstrate
+  headless cold boot and independent SSH with the SSD attached and
+  unmounted. [Boot-media recovery evidence](lagrange-hardware.md#december-25-boot-media-recovery)
+- [ ] Demonstrate local console and independent SSH recovery without the
+  SSD. Defer destructive SSD commissioning until the outstanding recovery
+  checks pass and the [target gates](native-storage-acceptance.md#target-commissioning)
   permit it.
 
 - [ ] Confirm a CR1220 backup battery is available before RTC installation.
@@ -373,16 +375,18 @@ failover nor monitoring integration gates collector deployment.
 The [December 23–25 commissioning checkpoints](deployment.md#preliminary-ups-commissioning-and-measurement-coverage)
 record brief transfer observations, overnight NUT availability and initial
 Home Assistant integration. The December 25 operational transfer test passed
-as observed by the operator, with limited retained evidence. All acceptance
-items below remain open, including sustained battery operation and runtime.
+as observed by the operator, with limited retained evidence. Sustained
+battery operation and runtime remain open.
 
 - [ ] Reconcile the original pre-purchase checks for the installed model.
   Verify manufacturer specifications, model-specific
   low-load runtime, NUT compatibility, replacement battery availability and
   outlet count and spacing against the [load plan](deployment.md#household-load-and-ups-objectives).
-- [ ] Verify NUT and Wi-Fi disabled-state persistence across host reboot,
-  longer-run telemetry continuity and recovery after USB reconnection.
-  Review the commissioned scoped Home Assistant path in subsequent checks.
+- [x] Verify NUT startup and Wi-Fi disabled-state persistence across host
+  cold boot, including both configured listeners and Home Assistant recovery.
+  [Corrected cold-boot evidence](lagrange-hardware.md#december-25-nut-cold-boot)
+- [ ] Verify longer-run telemetry continuity and recovery after USB
+  reconnection. Review the scoped Home Assistant path in subsequent checks.
   Verify utility-loss and restoration status and battery-mode suppression
   by the power templates during separately authorized tests. Check audible
   alarm setting persistence during planned UPS maintenance.

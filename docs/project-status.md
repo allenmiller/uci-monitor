@@ -1,6 +1,60 @@
 # UCI Monitor — Project Status
 
-**Latest reported infrastructure checkpoint** — December 25, 2026 Pacific time
+**Consolidated implementation checkpoint** — December 25, 2026 Pacific time.
+Public source baseline `06ef2806777447366abd637b5c21144b46ae79ef`.
+Implementation descriptions come from source and test inspection. Verification
+counts come from the cited prior records. December 25 hardware, service and
+recovery observations were supplied by the operator.
+
+### Implementation and operational evidence
+
+- **Collection and archival.** The live collector streams gateway tcpdump
+  through SSH to local tshark, authenticates and decodes Inform messages, and
+  retains the full decoded document and capture metadata. Offline decoding
+  uses the same decoder. The archive writer appends daily UTC JSONL with
+  collector and session identity, exclusive locking, tail recovery and
+  supplements for late records. Archive fsync is enabled by default.
+- **Collector reliability.** Transport failures can trigger replacement
+  sessions with bounded exponential backoff. Separate monotonic watchdogs
+  cover capture silence and lack of accepted records. Gap diagnostics use
+  adjacent accepted timestamps. Isolated CLI checks exercised reconnect
+  and watchdog recovery. Real transport recovery, live watchdog
+  intervention and stalls in filesystem operations remain outside the
+  demonstrated behavior. See [collector implementation](#12-continuous-collector-implementation).
+- **Historical compression.** The manual compressor checks UTC eligibility,
+  verifies the gzip against the source and publishes without overwrite. It
+  retains originals by default. Historical compression with original
+  retention, earlier UTC rollover, and later normal session identity were
+  demonstrated on Solstice. [Operational archive validation](#14-phase-8-operational-validation-on-solstice)
+- **Configuration and readiness.** Collector and compressor use explicit
+  TOML selection. Separate deployment modules assess configuration and
+  storage identity, capacity, directory safety, and Linux observations of
+  mount and credential context. Production context authority and startup
+  integration are incomplete. Both service templates remain blocked review
+  drafts. [Deployment assessment](deployment.md#deployment-policy-and-configuration-checks)
+- **Analysis and reporting.** The offline commands implement archive quality
+  checks, RF statistics and transitions, downstream SC-QAM codeword analysis,
+  DOCSIS event parsing and within-file deduplication, timing and count
+  reports, and exported-log coverage. The [capability inventory](analysis.md#implemented-capabilities)
+  distinguishes these reports from persistent event storage, automated
+  sequence and gateway CEF correlation, metrics export and alerting.
+
+### Verification and deployment disposition
+
+| Scope | Recorded disposition |
+|---|---|
+| Software verification | 1,158 application tests and 168 runner checks passed in the documented Transition RC2 reconstruction. The 100 analysis tests are a separate historical synthetic result. Incident 001 analysis was also validated against a frozen archive. |
+| Native guest acceptance | 152 PASS, 10 NOT_RUN and zero failures across 162 selectable records. F2.object, F2.mount, F2.restriction, G4.prefix and G3.disputed remain open for both roles. D4.unexplained and F5.withdrawal are separately gated outside the selectable count. |
+| Lab infrastructure | Kepler remains suspended at its last reported checkpoint. F2.object passed a qualification-only rehearsal. G4 stopped before registration or boot. A separate ARM64 maintenance guest handled offline filesystem reduction and checksum-verified export. |
+| Lagrange | Original microSD restored, wired SSH working, Wi-Fi disabled, RTC uninstalled, and NTP synchronized after boot. Initial wall-clock discrepancies reinforce the existing clock-readiness gates. The BX500 remains unpartitioned and unmounted. |
+| UPS and network | NUT startup corrected and cold-boot demonstrated on both cards. Home Assistant telemetry resumed through the scoped exception. Full output metering, battery-mode template suppression, sustained runtime, and automatic shutdown remain unqualified. |
+| Boot recovery | Verified full-size images and a derived image were retained. The smaller card passed all 12 operator-reported recovery checks. Image files are on one host, and independent secondary backup storage remains unestablished. |
+| Production | Physical SSD and actual service-context acceptance remain pending. Production startup interlocks and collector cutover disposition are unchanged. |
+
+[Native verification](native-runner.md#transition-rc2-and-f2object-rehearsal) ·
+[Maintenance guest](lab-qualification.md#december-25-maintenance-guest) ·
+[NUT cold-boot verification](lagrange-hardware.md#december-25-nut-cold-boot) ·
+[Boot-media recovery](lagrange-hardware.md#december-25-boot-media-recovery)
 
 **Phase 13 — Permanent Collector Deployment** has completed the 13.1 specification.
 Phase 13.2.1 deployment policy and readiness evaluation foundations are complete.
@@ -35,7 +89,8 @@ passed with [local recovery limited to the tested UTM installation](lab-qualific
 At lab close Kepler and UTM were stopped and no native cases had run.
 [13.2.2e.2b runner and fixtures](native-runner.md) are complete and published.
 [Nondestructive Lagrange preparation](lagrange-hardware.md) is complete.
-SSD commissioning awaits independent SD backup and recovery qualification.
+The smaller recovery card passed boot with the SSD attached and unmounted.
+The SSD-absent recovery check and physical SSD commissioning remain open.
 On December 24, Lagrange moved to UPS power, bypassing the existing output
 meter for the Pi and SSD. On December 25, the operator reported overnight
 NUT availability, switched Lagrange to wired-only connectivity and integrated
@@ -48,8 +103,8 @@ The six-record Kepler pilot and 12-record A2/B1 batch are accepted.
 The 42 C1–C4 records, including all eight C4 ACL results, are accepted.
 B2 through B5 added 18 accepted records. Six E1.accounting, E3.writable
 and F1.quiet passes are accepted. D1, D3 and the protected D4 cases added
-14 accepted records. All eight E2 passes are accepted. Guest execution remains
-in progress. Following restoration, both roles passed G2.owner-low, G2.invalid,
+14 accepted records. All eight E2 passes are accepted. Guest execution is
+suspended at the recorded checkpoint. Following restoration, both roles passed G2.owner-low, G2.invalid,
 G3.writable, G3.absent, F4.deep and F4.cycles. The next
 12 passes cover F4.pressure, A4.uuid, D4.readonly, E3.bind-ro, G3.bind-ro
 and G3.wrong in both roles. Both roles also passed E3.super-ro and G3.super-ro.
@@ -992,7 +1047,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2d.4b | [Coordinated observation and revalidation](deployment.md#coordinated-storage-observation) | Complete and published. Synthetic validation passed. Native Linux acceptance pending |
 | 13.2.2d.4c | [Evidence assembly, assurance interfaces and integrated reporting](deployment.md#storage-assessment) | Complete and published. Synthetic validation passed. Production assurance and native acceptance pending |
 | 13.2.2e.1 | [Native storage acceptance design](native-storage-acceptance.md) | Approved and complete. Execution tracked under e.2c |
-| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Lab preparation complete. Runner published. Guest execution in progress |
+| 13.2.2e.2 | [Isolated ARM64 Debian mechanism validation](native-storage-acceptance.md#internal-e2-gates) | Lab preparation complete. Runner published. Guest execution suspended at the recorded checkpoint |
 | 13.2.2e.2a | [Laboratory preparation](lab-qualification.md) | Complete with local firmware limitation |
 | 13.2.2e.2a.4a.1 | [Serial management qualification](lab-qualification.md#serial-qualification) | PASS on Kepler, stages A–D. Separate 70-test controller baseline |
 | 13.2.2e.2a.4b | [DVD-only diagnostic provisioning](lab-qualification.md#dvd-only-diagnostics) | PASS on Kepler, 318 packages |
@@ -1000,7 +1055,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.2a.4c | [Offline application verification](lab-qualification.md#offline-application-verification) | PASS, 1,158 primary tests on Kepler |
 | 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
 | 13.2.2e.2b | [Native acceptance runner and fixtures](native-runner.md) | Complete and published. 73 synthetic runner tests passed |
-| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). In progress. 152 of 162 selectable V records passed, 10 NOT_RUN. Remaining qualification and tickets require separate approval |
+| 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). Suspended. 152 of 162 selectable V records passed, 10 NOT_RUN. Remaining qualification and tickets require separate approval |
 | 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
@@ -1019,13 +1074,12 @@ selected for the gateway. Ordinary operator SSH succeeded. No tshark was
 found in PATH. Installation, native dependency checks, service-account
 transport and operational acceptance remain pending.
 
-The BX500 remained unmounted through the December 25 diagnostics. At the December
-19 Pacific checkpoint the operator expected the replacement microSD card in
-about one week. Spare microSD backup and recovery, DS3231 RTC acquisition and
-installation, and clock validation remain pending. Verify headless cold boot
-during the SD recovery exercise before partitioning or formatting the SSD.
-Filesystem commissioning, mount configuration and physical-target acceptance
-remain open.
+The BX500 remained unmounted through the December 25 diagnostics and boot
+recovery. The operator verified and booted a 16 GB recovery card, then
+reinstalled the original microSD. The demonstrated headless boot had the
+SSD attached and unmounted. Console and SSD-absent recovery evidence,
+DS3231 installation and clock qualification, filesystem and mount
+commissioning, and physical-target acceptance remain open.
 
 While waiting, review the guest results before selecting another batch.
 Commissioning design and
@@ -1325,10 +1379,12 @@ disclosure of fixture data.
 **Medium priority · independent · local and Home Assistant monitoring operating**
 
 The operator reported successful [Home Assistant integration](deployment.md#wired-management-and-nut-integration).
-Verify reboot persistence, USB reconnection recovery, sustained telemetry,
-and utility-loss and restoration status. Integrate the ordered Zigbee meter,
-validate the revised templates on battery and plan future Prometheus/Grafana
-integration. Sustained discharge, alarm-setting persistence and shutdown and
+Cold boots verified wired connectivity, Wi-Fi disablement, and NUT listener
+and Home Assistant recovery after the service corrections. USB reconnection
+recovery, sustained telemetry and utility-status transition evidence remain open.
+The ordered Zigbee meter has not been reported installed. The existing plan
+also covers battery-mode template validation and Prometheus/Grafana integration.
+Sustained discharge, alarm-setting persistence and shutdown and
 restart design remain open under the [UPS acceptance plan](deployment-validation.md#ups-acceptance).
 
 Preserve source and receipt timestamps, clock uncertainty and evidence

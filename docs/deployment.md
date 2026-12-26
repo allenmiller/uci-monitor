@@ -49,7 +49,7 @@ and failover validation remain pending.
 | Component | Selection | Status |
 |---|---|---|
 | Computer | Raspberry Pi 4 Model B Rev 1.5, 4 GB | Existing |
-| Boot storage | Approximately 32 GB SD/MMC | Protected OS storage, replacement card ordered for recovery |
+| Boot storage | Original 32 GB microSD, 16 GB recovery card | Original restored after a [verified recovery boot](lagrange-hardware.md#december-25-boot-media-recovery) |
 | RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Ordered |
 | Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Nondestructive characterization complete, unmounted |
 | USB 3 SATA adapter | StarTech USB3S2SAT3CB | 5 Gbps UAS, explicit SAT for SMART |
@@ -188,7 +188,8 @@ path. Ethernet, SSH and local UPS telemetry continued to work. The wireless
 interface lost its addresses and routes, while connection profiles were
 retained and Netplan files were untouched. Home Assistant traffic now routes
 over Ethernet through the gateway. NetworkManager radio state can be reverted
-with `sudo nmcli radio wifi on`. Persistence across reboot remains open.
+with `sudo nmcli radio wifi on`. Wired address assignment and Wi-Fi disablement
+survived the operator's subsequent cold boots.
 
 Home Assistant connection attempts initially did not reach the host's wired
 interface, while a client on the wired subnet could query NUT. The effective
@@ -203,7 +204,9 @@ remains deferred. See the [network architecture review](project-status.md#unifi-
 NUT listens on loopback and the wired IPv4 address. The exception scopes the
 new inter-network path. Same-segment clients and other authorized paths may
 still reach the server, and ordinary telemetry queries do not require
-authentication. The deployment remains monitoring-only.
+authentication. The [cold-boot corrections](lagrange-hardware.md#december-25-nut-cold-boot)
+restored both listeners after restart and keep the shutdown monitor masked.
+The deployment remains monitoring-only.
 
 ### Proposed on-demand cellular backup
 

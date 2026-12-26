@@ -14,6 +14,26 @@ discover compressed archives or combine daily and supplemental files.
 Use an authorized offline copy and keep inputs and derived reports private.
 No collector or gateway connection is required.
 
+## Implemented capabilities
+
+This inventory describes the source at the December 25 checkpoint. The
+commands produce offline reports from a single archive prefix.
+
+| Capability | Implemented behavior and evidence boundary |
+|---|---|
+| Archive quality and coverage | `archive_reader.py` bounds replay by file identity and byte length, ignores an unterminated tail, rejects malformed complete records, and reports file-order and chronological bounds. It assumes append-only input and has no cross-file continuity audit. |
+| RF and channel statistics | `rf_statistics.py` extracts SC-QAM and OFDM/OFDMA observations, reports active-channel counts, duplicate rows, per-frequency availability, power and SNR statistics, and produces CSV and plots. Availability measures observations from the archive. |
+| Channel transitions | `rf_transitions.py` groups complete, rounded upstream power vectors into acquisition-order runs, treats missing vectors as unknown, breaks runs on gaps or nonpositive intervals, and compares downstream regimes where measurements overlap. Transition windows bound observations. |
+| Codeword counters | `codeword_errors.py` reports eligible adjacent downstream SC-QAM deltas, rates, fractions and coverage, with per-frequency, interval and window summaries. Invalid or missing endpoints, reassignment, uptime decrease, counter decrease and excessive gaps are excluded. |
+| DOCSIS events | `docsis_events.py` reconstructs timestamps with timezone and DST qualifications, classifies and parses structured fields, deduplicates by maximum within-snapshot multiplicity across one file, and exports event records, severity and channel-aware statistics, hourly counts and timelines. Persistent cross-archive deduplication and a database are absent. |
+| Log coverage and saturation | `docsis_log_coverage.py` reports missing and empty logs, adjacent multiset overlap and changes, observation-delay distributions and possible saturation. Export limits are assumptions, and neither exact loss nor internal buffer capacity is established. |
+| Correlation and export | Existing DOCSIS/RF plots use the same archive and include incident-specific overlays. The failure/recovery sequence study and comparison with gateway alerts were offline investigations. The repository has no CEF receiver, parser or automated gateway correlation. Existing outputs are console statistics, CSV and PNG. There is no application metrics endpoint, Prometheus exporter, live dashboard or alert-delivery pipeline. |
+
+Synthetic coverage lives in `tests_analysis/`. Historical frozen-archive
+validation covers the structured event, codeword and log-coverage tools
+described below. Standalone NUT and Home Assistant telemetry are separate
+infrastructure behavior.
+
 ## Environment and tests
 
 From the repository root, create a separate environment for analysis.
