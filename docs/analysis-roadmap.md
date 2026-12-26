@@ -1,0 +1,162 @@
+# DOCSIS analytics readiness and implementation plan
+
+December 25, 2026 checkpoint · Planning review
+
+Start with a connection-health report over one frozen archive. It provides
+useful RF, codeword and DOCSIS summaries and tests how well the report conveys
+measurement coverage. Build multi-archive replay before automating daily
+reports. Both increments use offline data and are independent of Lagrange
+deployment and the remaining native acceptance cases.
+
+The source baseline is `aae60d6`. Existing evidence records 1,158 application,
+168 runner and 100 analysis regression passes, and native acceptance of
+152 PASS, 10 NOT_RUN and zero failures across 162 records. These are prior
+results. This review inspected source, tests and recorded evidence inventories.
+It did not inspect telemetry payloads or verify current archive holdings.
+[Implementation checkpoint](project-status.md)
+
+## Readiness and limitations
+
+| Area | Verified behavior and consequence |
+|---|---|
+| Input shape and ordering | `ArchiveSnapshot` replays a fixed byte prefix of one uncompressed JSONL. It ignores an unterminated tail, rejects malformed complete records and checks file identity and length. It assumes append-only input. It does not assemble UTC days, gzip or supplements. |
+| Canonical days and late arrivals | Daily JSONL, its verified gzip and the late JSONL have different roles. A retained base and its gzip represent one stream. Late records extend that stream and can arrive out of capture-time order. Session identity can recover acceptance order within a modern session. Legacy records can lack that evidence, and frame and TCP stream numbers are reusable. A chronological view may reorder points for display. Counter and event comparisons need explicit adjacency and discontinuities. |
+| Event identity | The offline extractor keeps the greatest observed multiplicity of each reconstructed timestamp and exact message within one input. Summing independent daily exports can double-count overlapping log entries. A reappearing identical event can be indistinguishable from a retained entry when the observations are incomplete. Month/day timestamps depend on modem time, timezone and DST interpretation. Daily reports need both event time and first-observation time, and persistent event identity needs a replay policy. |
+| Counter continuity | The current downstream SC-QAM comparison rejects nonpositive intervals, gaps, invalid or falling uptime, duplicate or missing channels, changed slot/frequency assignments and decreasing counters. It does not bridge rejected intervals or reconstruct resets or wraps. Fractions use summed eligible error increments divided by summed eligible received increments. A zero denominator is unavailable. A changing channel population can make otherwise valid totals incomparable. |
+| Coverage and saturation | Capture gaps bound missing observation time, with no implied count of lost modem messages or services affected. The coverage tool distinguishes missing, invalid and empty logs and compares adjacent line multisets. A zero-overlap replacement at the assumed export limit flags possible censoring. Neither exported capacity nor overlap establishes completeness. |
+| Time and service correlation | Preserve capture UTC, modem event time, first observation and the original time provenance of external sources. Clock regression, rounding, unknown measurement windows and alert delays limit alignment. An RF or error observation spans samples. Gateway alerts and independent probe measurements have their own clocks, cadence and coverage. Timing can support an association, with causal and service-impact claims requiring corroboration. |
+
+Source and behavior references are in [offline analysis](analysis.md),
+[supplemental archives](project-status.md#supplemental-archives) and
+[telemetry timing](telemetry-notes.md#phase-11-watchdogs-and-capture-gaps).
+
+### Recorded datasets for controlled analysis
+
+| Recorded evidence | Suitable use and access qualification |
+|---|---|
+| December 16 Incident 001 frozen input | Primary pilot. The recorded snapshot has 3,175 complete observations over about 19 h 38 min. Retained evidence includes checksummed reports, logs, provenance and dashboard captures. Later codeword, event and coverage replays used the same input. The redacted gateway CEF extract is separate corroborating evidence. Reconfirm the private input and manifest before any authorized replay. [Incident evidence](incidents/2026-12-16.md#evidence-dataset) |
+| December 16 completed UTC archive and recorded December 17 rollover prefix | Useful for a later two-day replay and plain/gzip equivalence check. Historical validation recorded 3,448 December 16 records and 2,564 in the observed December 17 prefix, with both legacy and identified records in the latter. The December 16 gzip previously decompressed to the retained original byte for byte. Verify today's holdings and freeze a private copy before use. [Rollover evidence](project-status.md#december-17-rollover-and-session-validation) · [Compression evidence](project-status.md#historical-compression-validation) |
+| December 18 overnight observation window | A comparison candidate for T3 recurrence and RF baselines. The record documents 2,054 consecutive observations in one session and a fixed archive prefix spanning part of the prior session. Availability of a separately retained raw copy remains unverified. The capture record supplies no independent service-availability measurement. [Overnight review](project-status.md#overnight-solstice-collection) |
+| Synthetic tests and fixtures | Reusable coverage of reader, RF, counter, event and coverage edge cases. Use generated fixtures for cross-file, supplemental, ambiguous-order and corruption cases before requesting historical verification. Recorded late-file routing has synthetic evidence. A historical late-file dataset was not established by this review. [Analysis tests](analysis.md#environment-and-tests) |
+
+Any additional archive inventory, retained prefix or comparison dataset
+requires a separate authorized review. A clone contains documentation
+and synthetic tests. Keep raw input, run manifests and derived results
+in private storage.
+
+## Prioritized products
+
+| Priority | Product | Diagnostic value and evidence boundary |
+|---|---|---|
+| First report | Capture and rolling-log coverage | Show the observed span, gaps, usable adjacent pairs, log availability, parsing and timestamp exclusions, and possible saturation. Qualify zero observed events by coverage. An uncovered period carries no event or service conclusion. |
+| First report | SC-QAM RF and codeword health | Report per-frequency downstream power/SNR and upstream transmit power distributions with sample counts and observed availability. Show downstream corrected and uncorrectable increments, per-second rates for eligible intervals and received-denominator fractions. Flag unavailable denominators and dissimilar reference populations. RF readings are modem observations. Counter errors do not measure IP packet loss. |
+| First report | DOCSIS event activity | Count and group observed events by type and severity and group structured events by reported channel and profile where present. Highlight T3/T4, synchronization and ranging-related events. Distinguish initial carry-in from in-window activity, and make event-rate denominators explicit. An event channel ID needs corroborated mapping before joining to an RF slot or frequency. |
+| After reliable replay | Daily comparisons, longitudinal RF and incident views | Use per-channel distributions, availability or observed bonding changes, codeword coverage and fixed reference populations. Compare like channel plans and calibration periods across days. Show regime changes and anomalies as candidates. Use modem uptime decreases and event transitions to flag restart/recovery candidates. Incomplete channel tables, repeated failure messages and changing log coverage limit inference. |
+| After field and identity checks | OFDM/OFDMA profile views and event clustering | Use OFDM/OFDMA presence and explicit profile IDs as observations. Validate whether the source reliably represents active profile state before claiming profile transitions. Compare bursts using marked time windows, stable channel identity and coverage. Counts, temporal clustering and candidate sequences have support. Episode pairing, elapsed outage duration and recovery rates remain unqualified by the existing study. [Sequence feasibility](findings/2026-12-16-docsis-event-sequences.md) |
+| After source alignment and replay | Service correlation, dashboards and alerts | Juxtapose RF, codeword intervals, DOCSIS and independent probe or gateway evidence. Use minute-scale incident views, daily summaries and longer coverage-qualified trends. A live alert needs fresh inputs, tested persistence and hysteresis, suppression during known maintenance or stale coverage, and offline tests of false positives and recovery. Missing telemetry needs its own status. |
+
+## Incremental roadmap
+
+| Increment | Deliverable and acceptance boundary |
+|---|---|
+| 1. Frozen-window report | One invocation creates a coverage-qualified connection-health report and supporting charts. A synthetic fixture reconciles the summary, and an authorized Incident 001 replay matches prior reference totals. See the bounded proposal below. |
+| 2. Deterministic multi-archive replay | Accept an explicit, frozen set of canonical UTC-day inputs. Select one decompressed base when the retained original agrees, include each supplement once, and surface gzip corruption, competing contents, orphan supplements, missing days and ambiguous chronology. Preserve source identity, original position and session order evidence. Distinguish acquisition order from display order. Cross-day comparisons still need valid endpoints and defensible continuity. Acceptance includes synthetic UTC rollover, a verified dual-copy case, a late arrival and a conflicting copy, plus an authorized two-day historical check if both inputs can be verified. |
+| 3. Daily and longitudinal summaries | Generate comparable daily reports from replay, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
+| 4. Persistent normalized analytical state | Define observation provenance, event occurrence identity and late-data revision semantics on replay outputs first. Keep derived state rebuildable and versioned. Acceptance requires rerun idempotence, reconstruction from retained archives, and fixtures for overlapping rolling logs, identical simultaneous events, DST ambiguity and delayed arrival. Record unresolved ambiguity. Evaluate a local normalized store only when queries, volume and correction behavior justify one. |
+| 5. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
+| 6. Incremental processing | Process explicitly released data, track replay positions and revisions, and handle appended supplements, missed runs and restarts. For the same input, match full replay after restart or a late arrival. Live production scheduling depends on archive access and safe handoff. It is outside the offline increments. |
+| 7. Metrics, dashboards and alerting | Choose publication and UI boundaries after reporting cadence and metric definitions stabilize. Track enough history to evaluate persistence, hysteresis and suppression before delivery. Replay known incidents, noise and gaps and test maintenance, data freshness, repeated alerts and clear transitions. Report false positives and evidence gaps before enabling external notification. |
+
+### Dependencies and open decisions
+
+- Historical execution requires an authorized, immutable input and a private
+  output location. Analysis uses the existing separate pandas, NumPy and
+  Matplotlib environment. Archive, collector and deployment code remain
+  independent.
+- Confirm UTC versus display timezone, the reference RF population,
+  comparisons spanning real day boundaries, and how to report days with
+  uncertain ordering. Choose fixed population and gap semantics before
+  comparing days. Keep parameters and exclusions in each report's provenance.
+- Decide persistent event identity and correction policy using replay
+  examples. Establish what late-data revision means before selecting storage
+  or an exporter. CSV, Markdown and PNG are sufficient for initial delivery.
+  Database, metrics and interactive visualization choices remain open.
+- External correlation depends on independent service observations and
+  provenance for their clock and measurement interval. NUT or gateway
+  records can add context when available. They are unnecessary for the
+  initial RF and event report. Live ingest and delivery are separate from
+  historical analysis and remain independently authorized.
+
+## First implementation increment · Frozen-window connection-health report
+
+**Scope.** Add one offline report command in `analysis/` for one explicit,
+immutable uncompressed JSONL input, one new private output directory,
+the event timezone and an optional fixed downstream SC-QAM reference
+frequency set. Report only the observed span, even when the input occupies
+part of a day. Default the maximum interval gap to the existing 60 seconds
+and the exported-log capacity assumption to 20, with both settings printed.
+Use the existing derived reference rule when no fixed set is supplied
+and visibly report an empty reference as unavailable. No source
+materialization, recompression or archive modification is needed.
+
+**Reuse.** Use one `ArchiveSnapshot` for every pass. Reuse
+`rf_statistics.read_archive` and its existing active-channel rule,
+`codeword_errors` snapshot and pair eligibility and exact-integer counter
+math, `docsis_events.extract_events` and its timestamp and multiplicity
+rules, and `docsis_log_coverage.analyze` for log and continuity evidence.
+Use existing plotting conventions. Make small extractions from current
+analysis functions only where needed to reuse computed results. Avoid
+parsing console output or importing incident-specific plot windows.
+Preserve existing analysis CLI behavior and output.
+
+**Deliverables.** Write `health-summary.md`, a private machine-readable
+`health-summary.json`, `rf-overview.png` and `codewords-and-events.png`.
+The RF plot separates downstream power/SNR and upstream power scales. The
+timeline aligns eligible uncorrectable intervals with event observations
+and visibly marks gaps. The summary includes provenance (input digest,
+byte boundary, revision, timezone and settings), first/last and min/max
+capture times, observation and gap counts, per-frequency RF distributions
+and observation counts, reference-comparison and rejection counts, received,
+correctable and uncorrectable totals and ratios, and observed event and log
+coverage summaries. Counts distinguish carry-in and in-span events when
+event timestamps permit. Numeric rates, when shown, state their
+denominator. Time-normalize per-interval codeword increments by actual
+eligible elapsed seconds. Missing measurements stay unavailable. An empty
+input produces an explicit unavailable report. A malformed complete record
+fails without publishing a successful summary.
+
+**Acceptance.**
+
+1. Synthetic fixtures exercise empty and partial windows, an incomplete
+   tail and a malformed complete line, valid zero counters, zero progress
+   with positive errors, a gap, a counter decrease or reassignment, repeated
+   events, missing and empty logs, and an ambiguous or unresolved event
+   timestamp. Verify input bytes remain untouched, output uses a fresh
+   directory and the reported JSON and charts use the same byte boundary.
+2. Assert sums and denominators directly rather than against printed
+   summaries. Show missing intervals as gaps, reconcile complete, partial
+   and unavailable reference counts, and keep event observations with
+   uncertainty distinguishable from healthy or unavailable time. Existing
+   analysis CLI output and semantics pass their regression checks during
+   implementation.
+3. After explicit approval, run on a verified private copy of Incident 001
+   using the original fixed reference set and recorded settings. Reconcile
+   3,175 snapshots and 3,174 pairs, with 3,168 complete, 3 partial and 3
+   unavailable. The largest fixed-reference uncorrectable burst must match
+   the recorded 83,123. Verify the event summary against the previously
+   reported full-input counts using the same inclusion rules, and check
+   log-coverage totals against the prior coverage replay. Inspect both
+   graphics for readable labels, missing-data boundaries and correct UTC
+   axes. Keep the input, reports and replay evidence private. [Codeword
+   reference](analysis.md#incident-001-operational-validation) · [Log coverage
+   replay](analysis.md#incident-001-coverage-replay)
+
+**Effort.** About 1–2 focused development days for composition, figures,
+synthetic checks and review, plus a controlled replay once the frozen input
+is authorized and available. Reuse of callable results is the main
+implementation uncertainty.
+
+**Exclusions.** Multi-file replay, gzip and supplemental ingest, continuous
+or scheduled reporting, persistent event identity, new RF or event
+classifiers, gateway ingestion, dashboard or alert delivery, and changes to
+the collector or deployment environment.

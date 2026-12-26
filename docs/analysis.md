@@ -14,6 +14,10 @@ discover compressed archives or combine daily and supplemental files.
 Use an authorized offline copy and keep inputs and derived reports private.
 No collector or gateway connection is required.
 
+The [analysis readiness review and implementation plan](analysis-roadmap.md)
+describes the proposed connection-health report and the evidence available
+for historical validation.
+
 ## Implemented capabilities
 
 This inventory describes the source at the December 25 checkpoint. The
