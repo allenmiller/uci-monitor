@@ -179,8 +179,34 @@ tests passed. Closeout reused this evidence without rerunning suites. The
 acceptance remains 152 PASS, 10 NOT_RUN and zero failures across 162 records.
 
 Historical applicability and resource requirements remain unverified.
-Increment 3C is the next decision gate. Integration and first-observation
-attribution remain pending. No 3C work has started.
+
+### Analytics Increment 3C.1 · Standalone temporal evidence
+
+**Accepted with qualifications.** The operator accepted the
+[standalone summarizer](../analysis/docsis_temporal.py) after independent
+review found no blocking defects. The summarizer validates the batch
+and point population, separates earliest recorded content from eligible
+multiplicity evidence and recovers tied witnesses on demand. Individual
+first observations remain unassigned. Existing reconciliation, reporting
+and continuity policies are unchanged.
+
+The reviewer independently executed the candidate computation on detached
+synthetic records. Threshold times, witness counts, recovered sets and
+aggregates matched an independent oracle across 512 resolved and 512
+ambiguous-calendar cases. This check excluded archive replay and the
+repository regression suite. The [acceptance record](analysis-occurrences.md#increment-3c1-checkpoint)
+documents the trusted input requirements and limits of the association checks.
+
+Codex previously recorded 19 focused and two exhaustive oracle passes.
+All 325 isolated analytical tests passed, including the prior 304. Closeout
+reused this evidence. The 1,158 application and deployment passes remain
+prior evidence. Native acceptance remains 152 PASS, 10 NOT_RUN and zero
+failures across 162 records.
+
+3C.2 is the next implementation gate. Integration requires one verified
+replay and one reconciled observation plan throughout. Integrated
+compatibility, failure handling, historical applicability and resource
+requirements remain unverified. 3C.2 and 3C.3 await separate authorization.
 
 ### Implementation and operational evidence
 

@@ -4,7 +4,7 @@ December 27, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifica
 
 The frozen-window connection-health report and the separate
 [multi-archive report](analysis.md#multi-archive-health-report) are accepted.
-**[Increment 3B.1](analysis-occurrences.md#acceptance-of-increment-3b1)
+**[Increment 3C.1](analysis-occurrences.md#increment-3c1-checkpoint)
 was accepted with qualifications.** The batch report counts sightings,
 including repeats. Daily and longitudinal event totals remain gated on
 integration and validation.
@@ -73,7 +73,7 @@ completes the accepted replay work. The single-file report remains available.
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
-| 3. Batch DOCSIS occurrence reconciliation | **3A and 3B.1 accepted with qualifications.** [Increment 3C](analysis-occurrences.md#implementation-and-decision-gates) is the next decision gate. Integration and historical work require separate authorization. |
+| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1 and [3C.1](analysis-occurrences.md#increment-3c1-checkpoint) accepted with qualifications.** Verified replay integration (3C.2) is the next implementation gate. Integration and historical work require separate authorization. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
@@ -213,14 +213,31 @@ The [3B.1 acceptance record](analysis-occurrences.md#acceptance-of-increment-3b1
 distinguishes independent reproduction of the reference-model aggregates
 from the prior 304 passing analytical tests. Acceptance covers the standalone
 engine. Historical applicability and resource requirements remain unverified.
-Existing reports retain their sighting semantics.
-The following are future verification goals.
+The multi-archive report continues to count sightings including repeats.
+
+The operator approved [3C-P01 through P06 and Q-3C-01 through Q-3C-03](analysis-occurrences.md#approved-3c-decisions)
+and the [three-stage sequence](analysis-occurrences.md#approved-review-sequence).
+The operator accepted [3C.1](analysis-occurrences.md#increment-3c1-checkpoint)
+with qualifications. Independent execution of the standalone candidate
+matched the subset oracle in both 512-case populations. The
+[verification record](analysis-occurrences.md#standalone-synthetic-results)
+distinguishes that comparison from the 325 earlier Codex analytical passes.
+Threshold times describe recorded captures within a batch. They cannot
+identify individual occurrences or establish acquisition order.
+
+**3C.2 is the next implementation gate.** All integrated computation must
+share one verified archive replay and one reconciled observation plan.
+3C.2 and the integrated failure, compatibility and resource checks in
+3C.3 remain unstarted.
+
+The following remain longer-term verification goals.
 
 - Preserve original positions, observation-local time evidence and simultaneous
   multiplicity across bases and supplements. A day or file boundary alone
   cannot establish a new event. Keep independent acquisition chains distinct.
-- Attribute each eligible candidate once to its reconstructed event-day
-  bucket when resolved. Keep first-observed counts on a separate basis.
+- In 3E, review how to attribute each resolved candidate once to its
+  reconstructed event-day bucket.
+  Keep capture-based evidence separate from reconstructed event time.
   Mark initial membership, carry-in and unresolved times independently.
   Order observations only where the input supports it. Do not silently
   split or join uncertain histories across gaps, device identities or clock
@@ -228,12 +245,12 @@ The following are future verification goals.
   report the ambiguity and qualify the count.
 - Replaying the same manifest reproduces the same counts and provenance.
   Adding a late supplement produces a new batch revision and recomputes
-  affected counts and first observations. Test overlapping midnight logs,
-  simultaneous identical lines, late and out-of-order supplements,
-  duplicate archive copies, ambiguous DST timestamps, missing days and a
-  modem change. Reconcile bucket totals to the batch with carry-in and
-  unresolved records accounted for. Daily and longitudinal event totals
-  remain gated on these checks.
+  candidate counts and capture evidence across the full selection.
+  Test overlapping midnight logs, simultaneous identical lines, late and
+  out-of-order supplements, duplicate archive copies, ambiguous DST timestamps,
+  missing days and a modem change. Reconcile bucket totals to the batch
+  with carry-in and unresolved records accounted for. Daily and longitudinal
+  event totals remain gated on these checks.
 
 ### Dependencies and open decisions
 

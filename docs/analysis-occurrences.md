@@ -1,8 +1,11 @@
 # Increment 3 · DOCSIS occurrence reconciliation
 
-**3A and [3B.1](#acceptance-of-increment-3b1) accepted with qualifications.**
+**[3A](#3a-acceptance), [3B.1](#acceptance-of-increment-3b1) and
+[3C.1](#increment-3c1-checkpoint) accepted with qualifications.**
 The operator approved policy decisions 3B-P01 through P13 and clarifications
 Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
+The [3C design](#increment-3c-design) is approved. Verified replay
+integration in 3C.2 is the next implementation gate.
 The [batch report](analysis.md#multi-archive-health-report) continues to count
 sightings including repeats. Integration requires separate authorization.
 
@@ -272,8 +275,340 @@ evidence. Callers remain responsible for trusted replay, verification, cleanup,
 input ownership and [privacy](#private-state-and-resource-limits). Quarantine
 can withhold genuine annual recurrences. Candidate counts establish neither
 actual event counts nor completeness. Historical applicability and resource
-requirements remain unverified. Integration and first-observation attribution
-await the 3C decision. Reporting and persistence decisions remain open.
+requirements remain unverified. The 3B.1 decision left integration and
+first-observation attribution for 3C. Reporting and persistence remain open.
+
+## Increment 3C design
+
+**Approved by the operator.** Approval covers 3C-P01 through P06, the
+three review clarifications below and the [three-stage sequence](#approved-review-sequence).
+For each eligible family, record the earliest capture UTC showing
+**at least k matching entries together**. Leave individual first
+observations unassigned.
+
+### Verified readiness
+
+Source review at `0ac042beee96b42309390f4e7295df5b28ded260` confirmed
+the [3A](#3a-acceptance) and [3B.1](#acceptance-of-increment-3b1) file
+fingerprints. Their acceptance qualifications and prior verification stand.
+
+- [analyze_batch](../analysis/batch_health.py) already owns one
+  [prepared selection](../analysis/archive_replay.py), one
+  [observation plan](../analysis/observation_replay.py) and one `BatchView`.
+  Its points carry capture UTC and every logical source position.
+  Each document read checks the record digest. The view exposes ordering
+  qualifications but omits the precedence graph.
+- Both `log_observations` and [extract_snapshot](../analysis/docsis_occurrences.py)
+  read a document and call [measure](../analysis/docsis_log_coverage.py)
+  with observation-local fold state. Calling both separately would repeat
+  decoding, classification and timestamp reconstruction. The extractor
+  also removes `snapshot` and `capture_utc` from its own sighting rows.
+- [reconcile_snapshots](../analysis/docsis_reconciliation.py) already
+  consumes an iterable and checks it against the declared plan. Its final
+  memberships contain the point indexes and ordinals needed for attribution.
+  Internal consistency checks alone cannot authenticate the inputs.
+  No integrated occurrence result or resource envelope exists yet.
+
+### Approved 3C decisions
+
+| Decision | Approved policy |
+|---|---|
+| 3C-P01 · Scope | Opt in through a separate private batch function. Keep both reports and the existing library result unchanged. |
+| 3C-P02 · Time basis | Use minimum recorded capture UTC per eligible multiplicity threshold. Preserve every tie. Defer determining which observation was acquired first. |
+| 3C-P03 · Eligibility | Apply thresholds only to final R and F families. Keep earlier content evidence separate. Withhold F event UTC and withdraw all qualified thresholds on conflict. |
+| 3C-P04 · Coverage | Keep numeric candidate accounting alongside an explicit evidence state and all exclusion and coverage counts. |
+| 3C-P05 · Retention | Retain detached memberships and compact time summaries privately. Recover witnesses by reference. Exclude message content and persistent identifiers. |
+| 3C-P06 · Verification | Review the three synthetic stages below separately. Require compatibility, failure and resource evidence before closing 3C. |
+
+- **Q-3C-01 · Population binding.** Validate the finalized reconciliation,
+  declared batch and complete point population together before using
+  numerical observation indexes.
+- **Q-3C-02 · Compact witnesses.** Keep one count per threshold. Recover
+  every tied logical point on demand without retaining lists per level.
+- **Q-3C-03 · Interpretation.** Both content and threshold times describe
+  recorded captures within the selection. They cannot establish individual
+  lineage, onset or which observation first acquired an individual entry.
+
+### What the times mean
+
+| Quantity | Interpretation within the selected batch |
+|---|---|
+| Reconstructed event time | The existing [resolver](../analysis/docsis_events.py) uses the local log tokens, device clock and zone. Only R supplies qualified event UTC. F retains local year and provisional fold choices, even when those choices agree. |
+| Observation capture time | Use the original `Point.stamp` at replay's UTC nanosecond precision. A capture clock can regress or disagree with the device clock. Never substitute one clock for the other. |
+| Earliest content evidence | Minimum capture UTC over all known-device parsed members of the exact family, including U and quarantined evidence. This shows content availability only. D and P have no family. |
+| Earliest eligible family evidence | Threshold 1 below. An earlier U sighting cannot establish this time, even if the parser selected an instant using an inadmissible clock. |
+| Multiplicity evidence | Threshold k requires at least k eligible positions in one export. Several thresholds can have the same witnesses. |
+| Acquisition precedence | Physical source and session constraints can force order even across a clock regression. Independent sources can remain incomparable. |
+| Individual identity and lineage | Threshold numbers are counts. Neither a threshold nor uniqueness of a minimum partition identifies an entry that persisted, disappeared or returned. |
+
+For a family with one final usable signature, let `m(o)` be the number
+of ordinals in its eligible membership at point o. For each integer
+`1 ≤ k ≤ M = max m(o)`, define
+
+`threshold_capture_utc[k] = min { o.stamp | m(o) ≥ k }`.
+
+Keep the number of distinct logical points attaining each minimum. Recover
+all tied witnesses by filtering the same support on multiplicity and stamp.
+Never combine two observations at the same time into one export. The sets
+of qualifying observations shrink as k rises, so times are nondecreasing.
+The M thresholds describe the existing M candidates without assigning
+slots. They establish neither individual delays nor carry-in status.
+
+Synthetic examples use capture seconds from a common UTC origin.
+A denotes one eligible resolved entry of the same exact family unless
+marked otherwise. Only arrows assert precedence.
+
+| Captures and exports | Expected evidence |
+|---|---|
+| 10 A, 20 AA, 30 A, 40 AAA | Seven R sightings, M = 3, thresholds (10, 20, 40). The observation at 30 cannot identify a survivor. |
+| 10 AAA → 20 A → 30 empty → 40 AA | Six R sightings, M = 3, (10, 10, 10). All three levels were already visible in the initial export. Reappearance adds none. |
+| 30 AA → 10 A → 10 AA in one session | M = 2, (10, 10), with witness counts (2, 1). The session's first export has the latest stamp. Equal and regressing intervals remain suppressed. |
+| 5 AAA with invalid clock, 20 A resolved | Content at 5, observed and U maxima 3, eligible maximum 1 with threshold (20). U alone gives no threshold. |
+| 10 A at provisional fold 0, 20 AA at fold 1 of the same ambiguous wall time and year | Three F sightings, two F candidates, capture thresholds (10, 20), event UTC unavailable. |
+| Base 20 A, 40 AA. Supplement adds 10 A, then 30 AAA, then one competing year at 50 | (20, 40) becomes (10, 40), then (10, 30, 30). Finally all eight usable sightings are Q. Retain support maxima 3 and 1. Withdraw all three candidates, their type contributions and thresholds. |
+
+Only the final batch determines eligibility. Mixed R/F or competing years
+can quarantine genuine annual recurrences. Q and U-only families have
+unavailable candidate multiplicity and thresholds. Keep U members separate
+throughout. Recompute on supplements without mutating earlier results or
+matching family references across batches. With compatible additions,
+existing minima can only stay fixed or move earlier. Gaps, restarts, unavailable
+snapshots and possible rolling-log saturation limit completeness. None
+justifies splitting a family, inferring losses or creating candidates.
+
+Identifying the first acquired witness could help investigate clock
+disagreement. It must precede every other qualifying point in **all** admissible
+orders, potentially through nonqualifying points. The deterministic
+topological order, UTC presentation and position ambiguity flags alone
+cannot generally establish this. Preserve [existing precedence evidence](analysis.md#ordering-and-continuity)
+and defer that additional graph analysis.
+
+### Recommended integration lifecycle
+
+1. Offer `analyze_batch_with_occurrences(paths, …)` with the same batch
+   parameters, returning a private pair `(health, occurrences)`. Share
+   one internal runner with `analyze_batch`. The [batch report](../analysis/batch_report.py)
+   forwards options to the latter. A separate entry point prevents
+   accidentally passing private results to the version 1 serializer.
+   The ordinary path incurs no occurrence work. Require a named zone for
+   the new path and reuse the same instance and positive capacity throughout.
+2. Inside the existing replay context, retain plan validation, capture
+   bounds and RF computation. At the batch log pass, measure each logical
+   document once with fresh fold state. Share a private 3A builder between
+   the standalone extractor and this pass. Supply the point, clock evidence,
+   measurement, original lines and current sighting rows. Read the rows
+   without mutation and append them once to the existing health population.
+   Preserve optional fields, log summaries and span flags.
+3. Stream one snapshot per original point, including empty, missing and
+   invalid logs, into one `reconcile_snapshots` call using the original
+   view. Exhaust and close the producer in context. Keep the 3A token
+   scan and 3B.1's independent metadata and resolver checks. Avoid a
+   second batch of snapshots or sighting rows. Derive thresholds only
+   after reconciliation finalizes every family.
+4. Preserve [both interval domains](analysis-integration.md#four-analytical-domains).
+   [Interval measurement](../analysis/batch_intervals.py) still reads
+   adjacent endpoints and compares exact original nonblank lines.
+   Preserve global fixed adjacency, local physical neighbors and forced
+   interior suppression. Never filter occurrences by interval eligibility
+   or sum local measurements. Local selection cannot change occurrences.
+5. Return only after all requested work, normal context exit, final
+   verification of every physical input and the full spool, and successful
+   spool cleanup. On any failure propagate a safe error and release private
+   state. No partial result or fallback. Existing [sequential verification
+   limits](analysis.md#snapshot-and-temporary-storage) still apply.
+
+### Private result and ownership
+
+- Keep the complete health result once, including sighting rows, parsing
+  statistics, snapshot coverage, provenance and all requested intervals.
+  Pair the existing `Reconciliation` with an attribution policy version
+  and one summary per batch-local family reference. Each summary holds
+  `earliest_content_capture_utc` and, for R/F only, the ordered threshold
+  times and witness counts. Use null for withheld or unresolved thresholds.
+  Check batch ID, observation and occurrence policies, point indexes,
+  coverage, zone and capacity against the same invocation.
+- Preserve all D/P/U/Q/R/F counts, exclusions, observed, per-signature
+  and unresolved maxima, signatures, provisional folds, memberships and
+  both assignment qualifications. Preserve R and F candidate totals and
+  weight each event type by eligible family maximum.
+- Keep the arithmetic sum even when zero. Distinguish, in order, no points,
+  no available logs, only empty available logs, lines but no eligible family,
+  or qualified evidence. Always retain missing, invalid, empty, populated,
+  identity, clock, duplicate and ordering qualifications alongside this state.
+  Zero candidates cannot establish zero modem events or complete coverage.
+- Join memberships to existing points and manifest by index. For authorized
+  reconstruction, verify the same archives and use source, line, decompressed
+  offset, length and nonblank ordinal. Keep all shared positions. No open
+  replay, decoded documents, device identifiers, raw clocks, messages,
+  comparison keys or stable message digests in the occurrence result.
+- Own clock values until synchronous consumption finishes. Release transient
+  lines promptly, close suspended iterators and clear the content lookup
+  on success and failure. Never log or serialize evidence, exceptions with
+  locals or expanded membership inventories. Representation suppression
+  and serializer rejection alone cannot ensure privacy.
+
+### Synthetic acceptance plan
+
+Use the examples above as hand expectations. Derive expected memberships
+from fixture labels before running reconciliation. Use a verified gzip
+base whenever a supplement is selected.
+
+| Fixture or comparison | Required result |
+|---|---|
+| Separate fixtures A, A, A and AAB, BAA. Let A and B differ only by message punctuation. | Three sightings give one candidate. The reordered pair gives six sightings and three candidates (A twice, B once). Preserve the order-only change on an eligible pair and two families despite equal classifications. |
+| Missing, invalid, empty, unknown-device AA, known unparsed line, invalid-clock AA, resolved A | Entry counts begin (unavailable, unavailable, 0). D/P/U/Q/R/F = (2, 1, 2, 0, 1, 0). Only the last point sets a threshold. Include Boolean clocks, spring gaps, year rollover and zero-point selections. |
+| Independent legacy base 10 A → 20 AA and supplement 10 A → 30 A | Five sightings, M = 2, (10, 20), witness counts (2, 1). Three global suppressions and two eligible local pairs. Vary interleavings. Neither start has precedence over the other. |
+| Consecutive modern session across UTC midnight with AA on each side | Four sightings, two candidates, both thresholds at the earlier capture. One fixed global session pair, no local cross-source pair. Preserve maxima through sequence gaps, missing days and saturation. |
+| Plain/gzip twins plus an identical keyed AA in the supplement | Three physical records, two prepared positions, one point, two sightings and two candidates. Vary representation and selection order. Two unkeyed identical copies keep two flagged points, four sightings and two candidates. |
+| Every successful selection | Expand memberships in tests only. Each (point, nonblank ordinal) occurs exactly once in its expected primary population. Reconcile lines to D + P + U + Q + R + F. Threshold count and sum of type weights must each equal resolved plus ambiguous candidates. |
+| Compatibility | Compare the entire health result with ordinary computation for each local setting and occurrence results across settings. Check standalone 3A/3B.1 parity and unchanged single-file and batch reports. |
+| Failure injection | Fail on missing, repeated or foreign evidence, iterator failure midstream or after the last yield, conflicting replay identities, local failure, source or spool mutation after measurement, and failed close. Require cleanup attempts and no returned pair. |
+| Privacy | Put distinct synthetic markers in clocks, messages and identifiers. Check detached values, representations, diagnostics and failure output for leaks. Require the report serializer to reject private evidence. |
+
+**Independent time oracle.** For three labeled points, choose 0–3 matching
+entries and one of two capture times independently at each point. For
+each k enumerate k-element subsets of positions within a single export.
+Collect distinct point labels at the earliest time admitting a subset.
+Compare times, tie counts and recovered witnesses per case for R and
+separately for homogeneous F. Each population has 512 cases. Expected
+threshold counts for k = 1, 2, 3 are 504, 448, 296 respectively, since
+only `8 × k³` cases lack level k. Use the explicit conflict and exclusion
+fixtures above independently of this oracle.
+
+### Resource assessment
+
+For H eligible memberships and C candidates, group each eligible family's
+support by exact multiplicity, keeping the earliest stamp and tie count per level.
+Sweep levels downward, merging equal minima by adding counts from disjoint
+levels. This computes all thresholds in O(H + C) time with O(M) scratch
+per family and O(C) output. Scan all family memberships once for content
+minima, including U and Q. Avoid copying witness lists for each k.
+Streaming still leaves the [3B.1 storage costs](#private-state-and-resource-limits),
+the existing health rows and private spool. Diverse long messages can
+dominate temporary key storage. Assumed capacity imposes no size limit.
+
+Start with 256 synthetic observations, 20 lines per log, 64 distinct
+families, multiplicity 2 and 64-byte messages. Cycle families across
+exports. Vary one factor at a time to 32/1,024 observations, 4/64 lines,
+20/1,024 families, multiplicity 1/20 or 512-byte messages. Include one
+all-distinct case and one tied high-multiplicity case. Hold RF inputs
+and source layout fixed for paired comparisons.
+
+Compare ordinary and integrated runs in fresh processes with local analysis
+off and on. Record wall and CPU time, peak RSS, retained result size,
+spool bytes, document reads, measurement and resolver calls, membership
+and threshold counts. Check that opt-in adds no second spool or log
+measurement pass. Investigate growth against the declared populations.
+Exclude diagnostic serialization and rendering. The resource assessment
+is deferred to 3C.3. No production limit is established.
+
+### Approved review sequence
+
+| Stage | Deliverable and acceptance gate | Exclusions |
+|---|---|---|
+| 3C.1 | Standalone time summaries over finalized 3B.1 memberships and matching batch points. Require exact hand and oracle agreement, tie recovery and conflict withdrawal. | No archive reads, replay changes or lineage inference. |
+| 3C.2 | Shared 3A measurement adapter and opt-in batch runner. Require one plan, exactly one snapshot per point, unchanged health results, complete membership, local independence and verified exit. | No continuity or reconciliation policy changes, public options or report changes. |
+| 3C.3 | Extend existing replay, batch and report regression fixtures with failure, privacy and compatibility checks. Review bounded resource measurements and require all existing analytical results to hold. | No historical execution, production sizing or deployment. |
+
+Later stages need separate authorization. Defer historical validation to
+3D and schema, figures and any bucketing proposals to 3E. No rates,
+daily totals, persistence, incremental processing or cross-batch identity.
+
+## Increment 3C.1 checkpoint
+
+**Accepted with qualifications.** The operator accepted the standalone
+temporal computation after independent review found no blocking defects.
+Before documentation closeout the reviewed candidate comprised six files
+with 926 insertions and 17 deletions. The reviewer confirmed Python syntax,
+19 focused and two exhaustive test definitions, and all three fingerprints
+below. Review confirmed compliance with the approved 3C policy and
+Q-3C-01 through Q-3C-03, including the descending multiplicity calculation,
+its stated complexity, compact witness counts and on-demand recovery.
+
+| Reviewed file | SHA-256 |
+|---|---|
+| `analysis/docsis_temporal.py` | `c8b8d6389342ee0ff8bc474c03c8eb032644db35115d026362cf8a8eedd999de` |
+| `tests_analysis/test_docsis_temporal.py` | `682c6a5ae98a850284eb51b97cd51912d150246f73f80dd542dd953bc4b7611a` |
+| `tests_analysis/test_docsis_temporal_oracle.py` | `24d25f34534dceb19887be4a70eb555d46100fbb0ce91191917141f756309944` |
+
+The private [summarize_temporal](../analysis/docsis_temporal.py) function takes a
+finalized version 1 reconciliation, the corresponding points in any order,
+and the batch manifest, named zone and capacity as keyword arguments.
+It uses only detached metadata. It reads no archive, calls no resolver
+and leaves reconciliation, continuity and reporting unchanged.
+
+**Context and ownership.** Q-3C-01 requires matching batch ID, observation
+policy, logical count, occurrence policy, zone key and capacity. Check
+every point key exactly once, including points with unavailable logs.
+Match device, possible-duplicate and ordering flags to indexed coverage.
+Reject invalid capture stamps, membership references outside coverage,
+repeated points within a family, inconsistent entry counts and mismatched
+resolved or ambiguous candidate totals. An empty batch still requires
+the matching declaration.
+
+Acceptance assumes a trusted finalized reconciliation and unchanged
+observation metadata. Membership widths and ordinal bounds rely on the
+valid ordinal partition guaranteed by the accepted 3B.1 contract.
+Reconciliation carries no independent capture stamps. Association checks
+cannot authenticate substituted timestamps or archive contents, or verify
+zone rules from a name. The caller remains responsible for verification
+and cleanup.
+
+**Detached evidence.** `TemporalEvidence` retains the existing reconciliation
+by reference, attribution policy 1, one UTC timestamp reference per point
+and a tuple of `FamilyTime` records. Each family has an earliest content
+capture across all its memberships. Only R and F have thresholds.
+Entry `thresholds[k - 1]` holds the original nanosecond capture UTC and
+distinct logical-point witness count. U-only and Q families have
+`thresholds=None`. F retains its provisional fold evidence and has no
+qualified event UTC. Under Q-3C-03, recorded capture evidence establishes
+neither individual occurrence lineage nor acquisition chronology, even
+when there is only one witness.
+
+For Q-3C-02 the [descending sweep](#resource-assessment) combines disjoint
+exact multiplicities. With N points, H compact memberships including
+exclusions and C candidates, the complete calculation takes O(N + H + C)
+time. It uses O(N) validation space and O(M) scratch for a family of
+maximum eligible multiplicity M. `witnesses(reference, k)` scans just the
+qualified support and returns the tied point indexes in replay index
+order. It rejects unavailable levels and retains no lookup results.
+The summary keeps no view, manifest, raw clock, message or document.
+Keep both input and output private.
+
+### Standalone synthetic results
+
+**Independent standalone execution.** The reviewer extracted the candidate
+temporal computation and ran it on synthetic detached records. An independent
+oracle enumerated subsets of positions within each export. All 512 resolved
+and 512 ambiguous-calendar cases agreed exactly on threshold timestamps,
+witness counts and recovered witness sets. This execution covered only the
+standalone computation. The reviewer did not exercise the archive replay
+pipeline or run the repository regression suite.
+
+All aggregate expectations matched **in each population separately**.
+
+| Threshold | Cases with evidence | One witness | Two witnesses | Three witnesses |
+|---|---:|---:|---:|---:|
+| 1 | 504 | 261 | 189 | 54 |
+| 2 | 448 | 312 | 120 | 16 |
+| 3 | 296 | 255 | 39 | 2 |
+| Total across levels | 1,248 | 828 | 348 | 72 |
+
+**Existing Codex verification.** Codex previously ran all 19
+[focused tests](../tests_analysis/test_docsis_temporal.py) and both
+[exhaustive oracle tests](../tests_analysis/test_docsis_temporal_oracle.py).
+All passed, including the per-case comparisons and the aggregates above.
+All **325 isolated analytical tests passed**, including the prior 304
+and these 21 new tests. Documentation closeout reused this evidence
+without rerunning tests, benchmarks or historical analyses.
+
+**Next implementation gate · 3C.2.** Use one verified archive replay
+and one reconciled observation plan
+throughout the [integrated computation](#recommended-integration-lifecycle).
+Preserve complete health and coverage results and independence from the
+source-local option. Integrated compatibility and failure handling,
+historical applicability and resource requirements remain unverified.
+Neither 3C.2 nor 3C.3 has started.
 
 ## Implementation and decision gates
 
@@ -281,10 +616,10 @@ await the 3C decision. Reporting and persistence decisions remain open.
 |---|---|
 | 3A | [Accepted with qualifications](#3a-acceptance). Per-observation library and [synthetic fixtures](../tests_analysis/test_docsis_occurrences.py). |
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
-| 3C | **Next decision gate.** Integration and first-observation rules require separate approval. Membership accounting, local option independence, supplements, failures and resource use remain verification goals. |
+| 3C | [Design approved](#increment-3c-design). [3C.1 accepted with qualifications](#increment-3c1-checkpoint). 3C.2 is the next implementation gate and requires separate authorization. |
 | 3D | Separately authorize frozen historical numerical acceptance. Independently reconcile inputs, populations, qualifications and exclusions in private. |
 | 3E | Review schema, time buckets, carry-in and optional diagnostics. Preserve sightings, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
-| 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and first observations. No cross-batch identity guarantee. |
+| 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 
 Later stages require separate authorization. Storage selection, live
 processing, external ingestion, dashboards and alert delivery remain outside
