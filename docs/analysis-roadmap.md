@@ -1,10 +1,10 @@
 # DOCSIS analytics readiness and implementation plan
 
-December 26, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
+December 27, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
 
 The frozen-window connection-health report and the separate
 [multi-archive report](analysis.md#multi-archive-health-report) are accepted.
-**Increment 3, batch DOCSIS occurrence reconciliation, is next.** The
+**[Increment 3A](analysis-occurrences.md#3a-acceptance) was accepted with qualifications.** The
 batch report counts sightings, including repeats. Daily and longitudinal
 event totals still require verified occurrence reconciliation.
 These increments use offline data and are independent of Lagrange
@@ -72,7 +72,7 @@ completes the accepted replay work. The single-file report remains available.
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
-| 3. Batch DOCSIS occurrence reconciliation | **Next planned increment.** Replay an explicit multi-archive batch with event state shared across day boundaries. Verify the semantics below before enabling daily or longitudinal event totals. A batch result remains reproducible without persistent state. |
+| 3. Batch DOCSIS occurrence reconciliation | **3A accepted with qualifications.** 3B has not started. Separate reconciliation policy approval is required. Follow the [staged roadmap](analysis-occurrences.md#implementation-and-decision-gates) before enabling daily or longitudinal event totals. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
@@ -182,7 +182,7 @@ uncertainty about first observations. Keep presentation ordering separate.
 Use one [fixed downstream SC-QAM reference](analysis-integration.md#fixed-downstream-sc-qam-reference)
 and report [measurement coverage by stage](analysis-integration.md#codeword-measurement-accounting).
 Keep the existing transition gap rule. Limit DOCSIS presentation to
-sightings until Increment 3.
+sightings until occurrence reporting is separately accepted.
 
 The [synthetic resource measurements](analysis-integration.md#synthetic-resource-measurements)
 cover computation only. The [bounded report measurements](analysis-integration.md#bounded-report-measurements)
@@ -202,15 +202,20 @@ cannot finish, the run must fail without falling back to batch-only output.
 
 ### Batch event semantics
 
-- Scope event state to one identified modem and replay batch. Run the
-  existing time reconstruction and maximum-multiplicity rule across base
-  files and supplements as a single observation stream. Preserve time
-  ambiguity and the source position of each observation. A day or file
-  boundary alone does not reset event state.
-- Deduplicate repeated exports of an event, while preserving multiple
-  identical occurrences observed together. Attribute each occurrence once
-  to its reconstructed event-day bucket when resolved. Keep first-observed
-  counts on a separate basis. Mark initial carry-in and unresolved times.
+Independent review found no blocking issues in the 3A evidence extractor.
+The [acceptance record](analysis-occurrences.md#3a-acceptance) carries
+forward Q-3A-01 on mutable device-clock values and Q-3A-02 on private
+content handling. The [review qualifications](analysis-occurrences.md#review-qualifications)
+remain in force, including unresolved temporal compatibility across observations.
+Maximum simultaneous multiplicity is preferred for qualified candidates.
+The following are future verification goals.
+
+- Preserve original positions, observation-local time evidence and simultaneous
+  multiplicity across bases and supplements. A day or file boundary alone
+  cannot establish a new event. Keep independent acquisition chains distinct.
+- Attribute each eligible candidate once to its reconstructed event-day
+  bucket when resolved. Keep first-observed counts on a separate basis.
+  Mark initial membership, carry-in and unresolved times independently.
   Order observations only where the input supports it. Do not silently
   split or join uncertain histories across gaps, device identities or clock
   discontinuities. If the same line could represent a new occurrence,

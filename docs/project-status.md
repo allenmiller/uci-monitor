@@ -132,11 +132,30 @@ or artifact integrity failures. Acceptance covers only that window.
 Successful historical global counter comparisons, modern cross-midnight
 sessions and supplemental archives remain unverified.
 
-The next planned analytical increment is [batch DOCSIS occurrence reconciliation](analysis-roadmap.md#batch-event-semantics).
 Production readiness, Lagrange deployment and native acceptance remain
 separate. The 1,158 application and deployment passes remain prior evidence.
 Native acceptance remains 152 PASS, 10 NOT_RUN and zero failures across
 162 records. Closeout reused the existing results without further execution.
+
+### Analytics Increment 3A · Per-observation DOCSIS evidence
+
+**Accepted with qualifications.** The operator accepted 3A following
+independent review of the implementation and test diff. No blocking issues
+were identified. The [acceptance record](analysis-occurrences.md#3a-acceptance)
+preserves both file fingerprints and the nonblocking qualifications on
+shallow immutability (Q-3A-01) and privacy usage (Q-3A-02).
+The [private extractor](../analysis/docsis_occurrences.py)
+retains each logical sighting, its local and reconstructed time evidence,
+exact comparison content and simultaneous multiplicity in one observation.
+Existing reports still count sightings including repeats.
+
+All 16 [focused synthetic tests](../tests_analysis/test_docsis_occurrences.py)
+and all 282 isolated analytical tests passed. Documentation closeout reused
+these results without rerunning any suites. The 1,158 application and
+deployment passes remain prior evidence. Native acceptance remains
+152 PASS, 10 NOT_RUN and zero failures across 162 records. No historical
+analysis ran for 3A. Increment 3B has not started. Cross-observation identity
+and temporal compatibility require separate reconciliation policy approval.
 
 ### Implementation and operational evidence
 
