@@ -33,6 +33,26 @@ remain prior evidence. No historical replay or native acceptance run
 was performed for this checkpoint. Deployment prerequisites and native
 acceptance dispositions remain unchanged.
 
+### Analytics Increment 2.2B acceptance
+
+The operator [accepted observation replay with qualifications](analysis-roadmap.md#observation-replay-acceptance)
+after independent review. The library reconciles exact duplicates with
+reliable identities, preserves source positions and flags uncertain
+ordering. [Continuity dispositions](analysis.md#ordering-and-continuity)
+identify adjacent pairs eligible for further measurement checks.
+
+Four supplementary targeted tests passed, followed by all 34 observation
+replay tests. Across 1,536 graph and priority combinations, the independent
+oracle found no ordering, ambiguity or directed adjacency mismatches.
+The earlier 174 analytical passes include the original 31 observation
+tests. The combined suite was not rerun after supplementary verification.
+
+Independent sources and unknown device identities can leave no eligible
+pairs. Historical usefulness and comparison coverage remain unverified.
+The [candidate two-day assessment](analysis-roadmap.md#candidate-historical-comparison-coverage-assessment)
+requires separate authorization. Multi-archive report integration remains
+pending. Native acceptance and deployment prerequisites are unchanged.
+
 ### Implementation and operational evidence
 
 - **Collection and archival.** The live collector streams gateway tcpdump

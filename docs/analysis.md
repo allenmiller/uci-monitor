@@ -11,7 +11,7 @@ is complete. It adds no production command.
 
 Each reporting command analyzes one uncompressed JSONL archive per invocation.
 The separate [archive preparation library](#explicit-archive-preparation)
-can verify a selected set of daily inputs for later replay.
+verifies selected daily inputs for [logical observation replay](#logical-observation-replay).
 Use an authorized offline copy and keep inputs and derived reports private.
 No collector or gateway connection is required.
 
@@ -27,7 +27,8 @@ commands produce offline reports from a single archive prefix.
 | Capability | Implemented behavior and evidence boundary |
 |---|---|
 | Archive quality and coverage | `archive_reader.py` bounds replay by file identity and byte length, ignores an unterminated tail, rejects malformed complete records, and reports file-order and chronological bounds. It assumes append-only input and has no cross-file continuity audit. |
-| Explicit archive preparation | `archive_replay.py` reconciles selected base representations and freezes each logical source for repeated traversal. Observation ordering and multi-archive reporting remain pending. |
+| Explicit archive preparation | `archive_replay.py` reconciles selected base representations and freezes each logical source for repeated traversal. |
+| Logical observation replay | `observation_replay.py` reconciles identified records, preserves source positions and qualifies ordering and adjacent comparisons. Multi-archive reporting remains pending. |
 | RF and channel statistics | `rf_statistics.py` extracts SC-QAM and OFDM/OFDMA observations, reports active-channel counts, duplicate rows, per-frequency availability, power and SNR statistics, and produces CSV and plots. Availability measures observations from the archive. |
 | Channel transitions | `rf_transitions.py` groups complete, rounded upstream power vectors into acquisition-order runs, treats missing vectors as unknown, breaks runs on gaps or nonpositive intervals, and compares downstream regimes where measurements overlap. Transition windows bound observations. |
 | Codeword counters | `codeword_errors.py` reports eligible adjacent downstream SC-QAM deltas, rates, fractions and coverage, with per-frequency, interval and window summaries. Invalid or missing endpoints, reassignment, uptime decrease, counter decrease and excessive gaps are excluded. |
@@ -131,10 +132,9 @@ archive, `records(archive)` yields the one-based line number, zero-based
 decompressed byte offset and original bytes including LF. Traversal can
 be repeated inside the context. Use `archive_reader.parse_record` with
 `strict=True` to retrieve the capture time and complete envelope.
-Inventory order establishes no cross-file acquisition order. The library
-preserves repeated observations. Device reconciliation, observation
-identity, continuity, batch event handling and report integration remain
-outside this checkpoint.
+Inventory order establishes no cross-file acquisition order. Archive
+preparation preserves repeated observations for a separate reconciliation
+step.
 
 ### Snapshot and temporary storage
 
@@ -173,6 +173,135 @@ Normal exit and handled failures close the spool. Abrupt termination
 can bypass final verification and application cleanup. The OS normally
 reclaims unlinked storage when the last descriptor closes. Secure erasure
 and cleanup after a system crash are not guaranteed.
+
+## Logical observation replay
+
+Increment 2.2B was [accepted with qualifications](analysis-roadmap.md#observation-replay-acceptance)
+for offline observation replay. Using the synthetic paths and private
+directory from [archive preparation](#explicit-archive-preparation),
+build one reconciled plan inside the replay context and reuse it for
+every pass.
+
+```python
+from analysis.observation_replay import reconcile
+
+with prepare_archives(paths, temp_dir=root) as snapshot:
+    replay = reconcile(snapshot)
+    inventory = replay.manifest()
+    assert sum(1 for item in replay) == inventory["observations"]["logical_records"]
+    display_indexes = replay.presentation_order()
+```
+
+Each traversal yields the same compact descriptors. Within the context,
+`item.raw` reads and verifies the original line from the shared spool and
+`item.envelope` decodes a fresh complete record. The original timestamp
+remains available alongside `item.stamp`, the existing UTC timestamp
+floored to nanoseconds. Each entry in `item.positions` gives a zero-based
+index into `snapshot.archives`, a one-based line, a zero-based decompressed
+offset and a byte length including LF. Keep descriptors, inventories and
+record contents private. Finish iteration and record access before exit.
+
+### Observation identity
+
+- A batch admits at most one known modem. The decoder supplies a
+  colon-separated hexadecimal address in `header.mac`. Compare it in lower
+  case. Missing addresses stay unknown, including within a known session.
+  Malformed supplied addresses and conflicting known addresses fail replay.
+- The [live collector](telemetry-notes.md#live-capture-identity) assigns a
+  canonical lowercase UUIDv4 to each invocation and another to each
+  pipeline. A session sequence is a positive integer in acceptance order.
+  Reject invalid supplied fields and conflicting collector IDs for a
+  session. Frame and stream numbers can recur. Neither capture time nor
+  payload equality establishes identity.
+- `identified`, `partial` and `legacy` describe all three, some or none of
+  the collector, session and sequence fields. Device evidence is separate.
+  With a known modem, a session and a sequence suffice for reconciliation
+  even if the collector ID is absent. Require byte equality including line
+  endings for a repeated key. Emit one observation with all positions or
+  fail on conflicting bytes.
+- Retain every record without that key. Flag matching whole-line SHA-256
+  digests among these records as `possible_duplicate`. Session sequence
+  evidence can still order records with missing modem identity. It cannot
+  supply that identity or authorize comparisons across those records.
+
+### Ordering and continuity
+
+Physical order supplies an edge between consecutive distinct observations
+in each source. Exact copies with a reliable key share a node, so every
+contributing source constrains its position. Consecutive copies need no self-edge.
+An intervening distinct record between copies in one source creates a
+cycle and fails reconciliation. Within a session, each observed sequence
+group precedes the next higher group, including across midnight and
+supplements. Equal sequences alone supply no ordering edge.
+
+A topological sort selects the earliest available first source position
+in canonical inventory order. Contradictory constraints fail the batch.
+The sort records when a different observation could have been selected.
+Repeating the walk backwards in reverse replay order detects observations
+that could have appeared earlier. Either condition marks a variable
+position as `order_ambiguous`. A fixed prefix or suffix can still support
+comparisons around an ambiguous region. Two consecutive replay observations
+with fixed positions are adjacent in that direction in every valid order.
+Knowing which observation came first can still leave room for another
+observation between them.
+
+These guarantees extend only to the modeled physical source and session
+constraints. Independent sources can interleave even between consecutive
+records in one file. This can eliminate all eligible pairs across a batch,
+even when the sources cover disjoint capture times. Missing modem identity
+can suppress every legacy comparison within a single source. Historical
+comparison coverage and analytical usefulness remain unverified.
+
+Replay order is deterministic. For chronological display,
+`presentation_order()` returns replay indexes sorted by capture UTC,
+preserving replay order on ties. Always evaluate continuity against the
+immediately preceding **replay** observation. Never skip an intervening
+observation to find a usable baseline.
+
+The first observation has `continuity="initial"`. A `session` pair has
+consecutive sequences in one session. A `legacy_local` pair preserves
+the within-source legacy convention. Both require known device identity,
+fixed positions, positive elapsed time and no intervening unselected day.
+Apply these dispositions before measurement eligibility checks. Consecutive
+sequences alone cannot establish uninterrupted capture. Uptime,
+comparison gap limits, counter validity and log coverage still need
+separate evaluation. A `suppressed` pair records all applicable reasons.
+
+| Reason | Meaning |
+|---|---|
+| `order_ambiguous` | At least one endpoint can move in another valid order. |
+| `device_unknown` | At least one modem identity is unavailable. |
+| `unselected_day` | An intermediate UTC date is outside the selected inputs. This says nothing about archive existence or service availability. |
+| `equal_timestamp`, `clock_regression` | Capture time is unchanged or decreases. |
+| `collector_change`, `session_change` | Supplied invocation or pipeline identities differ. |
+| `legacy_cross_source` | Two legacy observations come from different logical sources. |
+| `incomplete_identity` | A nonlegacy or mixed pair lacks a session or sequence at either endpoint. |
+| `sequence_gap`, `sequence_tie` | A session sequence jumps or repeats among retained observations. |
+
+### Replay provenance and cost
+
+The private manifest retains the archive `batch_id`. Pair it with
+`observations.policy_version` to identify the replay policy for that
+content. Physical complete records include both verified representations
+when selected. Subtract redundant representation records to obtain the
+prepared population, then subtract extra keyed copies to obtain the
+logical population. All remaining counts use logical observations.
+Session and collector size arrays follow first appearance, with missing
+fields counted separately. Only a nonempty batch with every device known
+has `device_fully_identified` set. Duplicate groups include all prepared
+source positions. Ambiguity, possible duplicates and discontinuities
+use zero-based replay indexes. Continuity counts exclude the initial
+observation and sum to the number of adjacent pairs.
+
+For N prepared records the graph uses linear space and ordering takes
+O(N log N) time. Tied sequence groups share an intermediate vertex when
+needed to avoid all-pairs edges. Scanning and byte comparisons also depend
+on input volume. Replay keeps metadata and spool references in memory
+without retaining decoded documents. The [spool qualifications](#snapshot-and-temporary-storage)
+still apply. Under the [multi-archive report requirements](analysis-roadmap.md#multi-archive-report-requirements),
+publication of `complete` must wait for successful replay-context exit,
+including final source and spool integrity verification and spool cleanup.
+The library produces no multi-archive report or batch DOCSIS totals.
 
 ## Producing reports
 

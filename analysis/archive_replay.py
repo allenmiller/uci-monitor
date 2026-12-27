@@ -241,6 +241,9 @@ class ReplaySnapshot:
         """Yield (one-based line, decompressed byte offset, original bytes) in source order."""
         if self._spool.closed or not any(item is archive for item in self.archives):
             raise ReplayError("Expected an open snapshot and a selected logical archive")
+        yield from self._records(archive)
+
+    def _records(self, archive):
         position = 0
         limit = archive.byte_count - archive.ignored_tail_bytes
         try:
@@ -256,10 +259,41 @@ class ReplaySnapshot:
         except OSError:
             raise ReplayError("Private spool read failed") from None
 
-    def verify(self):
-        """Recheck every selected physical file and the full decompressed spool."""
+    def source_records(self):
+        """Walk the inventory once, with zero-based source indexes for later reads."""
+        self.require_open()
+        for index, archive in enumerate(self.archives):
+            for number, offset, line in self._records(archive):
+                yield index, number, offset, line
+
+    def require_open(self):
         if self._spool.closed:
             raise ReplayError("Private spool is closed")
+
+    def record_bytes(self, source, offset, length):
+        """Read one complete record by its source-relative position in the spool."""
+        self.require_open()
+        if not 0 <= source < len(self.archives):
+            raise ReplayError("Invalid source index")
+        archive = self.archives[source]
+        limit = archive.byte_count - archive.ignored_tail_bytes
+        if offset < 0 or length <= 0 or offset + length > limit:
+            raise ReplayError("Invalid record position")
+        try:
+            start = archive._offset + offset
+            self._spool.seek(start - 1 if offset else start)
+            if offset and self._spool.read(1) != b"\n":
+                raise ReplayError("Invalid record start")
+            line = self._spool.readline(length)
+            if len(line) != length or not line.endswith(b"\n"):
+                raise ReplayError("Invalid record end")
+            return line
+        except OSError:
+            raise ReplayError("Private spool read failed") from None
+
+    def verify(self):
+        """Recheck every selected physical file and the full decompressed spool."""
+        self.require_open()
         try:
             if self._spool.seek(0, os.SEEK_END) != sum(a.byte_count for a in self.archives):
                 raise ReplayError("Unexpected private spool length")

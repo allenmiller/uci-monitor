@@ -59,10 +59,10 @@ in private storage.
 
 ## Incremental roadmap
 
-**Increment 2.2A is accepted with qualifications.** The
-[archive preparation checkpoint](#archive-preparation-acceptance) closes
-the input preparation portion of Increment 2. Multi-archive reporting
-remains pending.
+[Archive preparation](#archive-preparation-acceptance) and
+[observation replay](#observation-replay-acceptance) are accepted with
+qualifications. Multi-archive reporting remains pending. The current
+health report still uses one frozen, uncompressed archive.
 
 | Increment | Deliverable and acceptance boundary |
 |---|---|
@@ -93,10 +93,65 @@ and blocked successful context exit.
 
 Acceptance includes the [resource, verification, iteration and gzip
 qualifications](analysis.md#snapshot-and-temporary-storage). Resource
-limits and the remaining supplementary tests are deferred. Increment 2.2B
-still needs to reconcile device and observation identity, acquisition
-order and continuity. The two-day historical check requires separate
-authorization.
+limits and the remaining supplementary tests are deferred.
+
+### Observation replay acceptance
+
+**Increment 2.2B was accepted with qualifications** after independent
+review and supplementary mathematical verification. The
+[logical observation replay library](analysis.md#logical-observation-replay)
+reconciles observation identities, retains source positions and uses
+physical source order and session sequences to qualify adjacent pairs.
+
+| Verification stage | Recorded evidence |
+|---|---|
+| Initial implementation | 174 isolated analytical tests passed, including 31 new observation replay tests. |
+| Supplementary verification | Four targeted tests passed (one extended and three new). All 34 observation replay tests then passed, including those four. The combined analytical suite was not rerun after these additions. |
+| Documentation closeout | No tests were run. The 1,158 application and deployment test passes remain prior evidence. Native acceptance remains 152 PASS, 10 NOT_RUN and zero failures across 162 records. |
+
+The [synthetic ordering checks](../tests_analysis/test_observation_replay.py)
+covered all 24 priority assignments for each of the 64 subsets of
+increasing-index edges on four vertices. These 1,536 combinations
+covered all 543 labeled four-vertex
+directed acyclic graphs. The independent oracle examined 24 permutations
+per combination (36,864 candidate orderings) and retained those satisfying
+the precedence constraints. It compared replay with the lowest valid
+priority tuple, checked which observations changed position and intersected
+directed adjacent pairs across valid orders. The intersection exactly
+matched consecutive fixed endpoints. The oracle found **zero mismatches**
+in replay order, ambiguity or directed adjacency.
+
+Two five-observation fixtures and one six-observation fixture passed.
+They checked tied sequences, competing observations and fixed anchors
+by enumerating real observations with explicit precedence edges in place
+of auxiliary vertices. Reconciliation also correctly rejected an indirect
+cycle formed by collapsing an exact duplicate shared across sources.
+
+Acquisition order is bounded by the available physical source and session
+constraints. Independent sources can leave few or no eligible pairs across
+a batch. Unknown device identity can eliminate legacy comparisons.
+Historical comparison coverage and analytical usefulness remain unverified.
+Qualified analysis within individual sources is deferred for design review.
+The accepted [continuity policy](analysis.md#ordering-and-continuity)
+remains unchanged.
+
+### Candidate historical comparison coverage assessment
+
+**Separate authorization is required.** If both [recorded rollover inputs](#recorded-datasets-for-controlled-analysis)
+can be verified, assess one frozen two-day batch offline. Count adjacent
+pairs by continuity disposition and summarize suppression reasons, allowing
+multiple reasons per pair. Keep inputs and results private. The purpose
+is to inform how Increment 2.2C reports comparison coverage. This assessment
+would stop before measurement calculations and would apply the accepted
+policy without relaxing any exclusion.
+
+### Multi-archive report requirements
+
+**Increment 2.2C integration remains pending.** Share one reconciled replay
+plan across all analytical passes. Apply [continuity dispositions](analysis.md#ordering-and-continuity)
+before measurement eligibility checks, report exclusions and preserve
+uncertainty about first observations. Keep presentation ordering separate.
+Batch event semantics remain subject to Increment 3.
 
 **Increment 2.2C publication requirement.** A multi-archive report may
 publish `complete` only after the replay context exits successfully,
