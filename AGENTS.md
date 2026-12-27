@@ -36,7 +36,7 @@ Maintain compatibility with macOS and Linux.
 - Keep capture, decoding, storage and analysis logically separated.
 - Add automated tests for new functionality.
 - Use synthetic data for automated tests.
-- Run the complete test suite after modifications.
+- Select regression coverage by impact using [Testing](#testing).
 - Update project documentation after significant milestones.
 - Explain architectural decisions and tradeoffs.
 - Do not commit or push changes without explicit authorization.
@@ -45,13 +45,78 @@ Maintain compatibility with macOS and Linux.
 
 ## Testing
 
-Run the complete test suite using:
+Review the whole candidate, including new files. Trace dependencies,
+callers, shared fixtures and CLI behavior. Follow data across producers
+and consumers even without a shared import. Apply all relevant rows below.
+If isolation is uncertain, escalate to full regression.
+
+### Synthetic suites
+
+Run from the repository root. **Full regression** requires both discovery
+commands, each in its own environment.
 
 ```bash
+# Application, collector, deployment and storage
 .venv/bin/python -m unittest discover -s tests -v
+
+# Offline analysis, replay and reports
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
 ```
 
-The baseline is 1,158 tests (338 through Phase 12.2 and 820 deployment tests).
+At `c7e0996`, recorded results were 1,158 application and deployment
+passes and 340 analytical passes. Reconcile discovery counts with the
+candidate, including dynamically generated tests.
+
+Add the separate [synthetic runner checks](docs/native-runner.md#files-and-inspection)
+when the runner, its imported storage or deployment interfaces, shared
+fixtures or runtime may be affected. Neither discovery command includes them.
+
+```bash
+.venv/bin/python -B -m unittest -v native_acceptance.checks
+```
+
+### Selecting coverage
+
+Use focused tests during iteration. Implementation changes require focused
+coverage of changed behavior and failure paths plus the complete affected
+suites on the final candidate. A broader run can satisfy focused coverage
+if its output confirms the selected cases ran. For a focused run, keep
+the relevant interpreter and flags and replace the discovery arguments
+with module names, for example `-v tests_analysis.test_batch_report`.
+
+| Change or checkpoint | Minimum verification |
+|---|---|
+| Documentation-only design or procedures | Regression may be omitted when executable inputs are unchanged from the starting baseline and no new behavioral verification is claimed. Check inventory, whitespace, links, anchors, consistency and privacy. Consumed examples and templates count as inputs. |
+| Formal acceptance closeout or unchanged publication | Apply the documentation checks above. Reuse results only with matching verification evidence and unchanged reviewed implementation and test SHA-256 fingerprints, runtime, dependencies and inputs. |
+| Tests only | Run edited or new modules and affected consumers. For shared fixtures, mocks, oracles, test removals or discovery changes, run the complete affected suites and reconcile coverage. |
+| Isolated analytical algorithm | Run the analytical suite. Include relevant reference models, boundary cases and downstream consumers. |
+| Analytical reporting, serialization or visualization | Run the analytical suite. Check schema, privacy and that failures prevent completion. Exercise both reports for shared helpers. Inspect changed figures on synthetic data. |
+| Application, collector, decoder or compressor internals | Run the application suite. Include affected CLI, session, recovery and failure paths. |
+| Deployment or storage management | Run the application suite, including affected safety, locking, durability and readiness checks. Apply the runner rule above. |
+| Parsing, configuration or validation confined to one component | Run its entire suite and cover each caller. For example, DOCSIS event parsing feeds coverage, occurrences and reports. |
+| Contracts or integration across components | Run full regression and check both sides of the interface. Examples include writer/replay timestamps, session identity, JSONL, gzip and supplements, and TOML rules shared by collector, compressor and deployment. |
+| Dependencies, packaging or runtime | Verify resolved dependencies, imports and entry points in the changed environment. Run each affected suite. Shared dependencies, shared runtime changes and packaging require full regression. |
+| Significant integration milestone or release candidate | Require full regression before acceptance on the combined candidate, even for integration within one suite. Review cumulative changes since the last full run. |
+
+### Evidence and escalation
+
+Record the revision, fingerprints of uncommitted inputs, environment,
+commands, counts, failures, errors and skips. Separate new runs from
+retained evidence and identify its source revision or fingerprints.
+Justify **each omitted suite** by impact and state remaining risks.
+Prior passes cannot verify changed behavior. An unchanged closeout may
+reuse matching checkpoint evidence but cannot fill a missing checkpoint.
+
+Flag uncertain dependencies and unexpected failures, skips or discovery
+changes to the operator. Preserve sanitized diagnostics, investigate and
+expand coverage as needed. A passing retry alone cannot resolve a failure.
+Hold acceptance and seek direction for unresolved issues or required
+checks blocked by the environment or authorization limits.
+
+Synthetic regression grants no authority for native acceptance, historical
+replay, private data access, hardware tests, deployment or live operations.
+These require separate explicit authorization. Benchmarks are outside
+ordinary regression.
 
 Isolated synthetic collector execution is permitted. Use temporary directories,
 synthetic credentials and inputs, local SSH and tshark substitutes with no
