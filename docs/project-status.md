@@ -85,6 +85,27 @@ accepted global continuity policy remains unchanged. Native acceptance
 remains 152 PASS, 10 NOT_RUN and zero failures across 162 records.
 Deployment prerequisites are unchanged.
 
+### Analytics Increment 2.2C.2 acceptance
+
+**ACCEPTED WITH QUALIFICATIONS.** Independent implementation review and
+final diff review confirmed that [source-local computation](analysis.md#source-local-computation)
+resolves Q-01 and Q-02. Each logical source uses the shared replay plan
+and fixed batch reference. Local eligibility is evaluated independently
+and leaves global dispositions unchanged.
+Shared comparisons never justify adding measurements across sources.
+
+All 19 new integration tests and two independent oracle tests passed,
+as did all 237 isolated analytical tests. The [acceptance record](analysis-integration.md#source-local-computation-checkpoint)
+documents 78,240 gap classifications with zero mismatches and 20 successful
+synthetic resource runs through 32 logical sources. Review and closeout
+reused this evidence without additional tests or benchmarks. The 1,158
+application and deployment passes remain prior evidence. Native acceptance
+remains 152 PASS, 10 NOT_RUN and zero failures across 162 records.
+
+Both computation stages are accepted with qualifications. Report
+integration and historical measurement acceptance remain pending.
+Historical usefulness and production resource bounds remain unverified.
+
 ### Implementation and operational evidence
 
 - **Collection and archival.** The live collector streams gateway tcpdump

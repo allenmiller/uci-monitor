@@ -3,7 +3,10 @@
 **Design approved with minor clarifications incorporated.**
 [Increment 2.2C.1](#batch-computation-checkpoint) is accepted with
 qualifications against published design revision
-`062fbbc5c322968b51c4a191c9db95e405d5d211`. The current
+`062fbbc5c322968b51c4a191c9db95e405d5d211`.
+[Increment 2.2C.2](#source-local-computation-checkpoint) is also accepted
+with qualifications. Both computation stages are complete. Report integration
+and historical measurement acceptance remain pending. The current
 [health report](analysis.md#frozen-window-connection-health-summaries)
 still takes one frozen, uncompressed input. This design adds no command,
 changes no accepted policy and authorizes no historical run.
@@ -25,8 +28,7 @@ Input identities, exact measurements and supporting evidence remain private.
 **Approved scope.** Every successful report must show observation summaries
 and actual batch coverage. Increment 2.2C must deliver opt-in source-local
 analysis. An empty batch interval panel stays empty even when a local panel
-has measurements. Source-local computation and report integration remain
-future requirements. The accepted global ordering and continuity policy
+has measurements. The accepted global ordering and continuity policy
 remains unchanged.
 
 ## Four analytical domains
@@ -82,9 +84,9 @@ observations with their possible-duplicate flags. Never deduplicate on
 timestamp, payload, frame or stream.
 
 Reuse the endpoint tests underlying [batch continuity](analysis.md#ordering-and-continuity)
-through a shared predicate with regression coverage. The current
-`_continuity` combines endpoint tests, global ambiguity and primary source
-positions. Calling it unchanged on a projection would lose useful local
+through a shared predicate with regression coverage. The global
+`_continuity` combines [endpoint_reasons](../analysis/observation_replay.py)
+with ambiguity and primary source positions. Calling it on a projection would lose useful local
 pairs or misidentify shared membership. Keep local decisions in a
 separately versioned policy. Never clear `order_ambiguous`, overwrite
 the global disposition or rerun reconciliation on a subset for reporting.
@@ -130,6 +132,13 @@ is also a global candidate, its global disposition if present, and which
 other sources contain that local pair. A local pair absent from the
 chosen global neighbors has no global disposition. Do not borrow the
 right endpoint's disposition for a different left endpoint.
+
+In 2.2C.3, distinguish endpoint membership from comparison multiplicity.
+`shared_source` counts candidates whose endpoints share at least one
+source, including suppressed candidates. Every local pair shares its own
+source. Use `local_sources` to list the chains in which that directed pair
+is adjacent. Use `pair_overlap` to compare continuity-eligible memberships
+and distinct directed pairs before product validation.
 
 | Synthetic configuration | Required result |
 |---|---|
@@ -423,22 +432,86 @@ The following results apply to synthetic fixtures only.
 - Historical measurement usefulness remains unverified. Production resource
   bounds remain unestablished.
 
-**Required handoff to 2.2C.2.** Reuse one reconciled replay plan, its open
-`BatchView`, the fixed batch reference, RF observations and log snapshots. Supply
-[`measure_intervals`](../analysis/batch_intervals.py) with each source's
-ordered points and separately qualified directed candidates using original
-batch indexes. Add source identity and local policy metadata at that stage.
-Keep the global disposition intact and each result independent. No local
-projection, graph exclusion, overlap accounting or report is implemented here.
+### Source-local computation checkpoint
 
-Two interface requirements apply before using the validators for 2.2C.2.
+**Increment 2.2C.2 — ACCEPTED WITH QUALIFICATIONS.** Independent implementation
+review and final diff review found no blocking defects or mathematical
+counterexamples. Both interface requirements from 2.2C.1 are resolved.
 
-- **Q-01.** Define explicit eligibility under the separately versioned local
-  policy. Preserve local dispositions independently of the global
-  `session` and `legacy_local` labels.
-- **Q-02.** Verify exactly one directed candidate for each adjacent pair of
-  projected points, in order, including suppressed pairs. Reject any length
-  or endpoint mismatch before measuring transitions, counters or logs.
+The [opt-in library](analysis.md#source-local-computation)
+uses one open `BatchView`, one reconciliation, one downstream reference,
+the batch RF observations and the same log snapshots. With local analysis
+disabled, replay skips the [projection planner](../analysis/source_projection.py).
+When requested, the planner checks line order and record counts for all
+memberships. It retains original batch indexes and one classification per
+boundary. After propagation, an off-chain real observation with bounds
+L and R can intervene in gaps i with L ≤ i < R. Missing bounds extend to
+the corresponding chain end. Range additions mark possible gaps in
+linear time. A forced witness takes precedence. Auxiliary vertices
+propagate bounds but never contribute witnesses.
+
+- **Q-01.** [LocalCandidate](../analysis/batch_health.py) applies version 1
+  eligibility independently of the global labels. Its global link uses
+  both original endpoint keys in order, including for suppressed pairs.
+- **Q-02.** Preflight checks the inventory, every contributing point and
+  the complete directed sequence before product validation.
+  [measure_intervals](../analysis/batch_intervals.py) also checks count,
+  endpoints, domain, source and elapsed time at its own boundary.
+
+The 19 [analytical integration tests](../tests_analysis/test_source_local.py)
+and two [oracle tests](../tests_analysis/test_source_projection.py) passed
+together. All 237 isolated analytical tests passed, including the previous
+216. Paired runs compared every original result field with local analysis
+disabled and enabled, reversing input argument order.
+
+| Synthetic fixture | Observed result |
+|---|---|
+| Two independent legacy chains | Three of three global candidates suppressed. Each source had one eligible pair. Received increments were 20 over 2 seconds and 80 over 5 seconds, respectively. Only the first log comparison flagged possible saturation. |
+| Verified twins and repeated supplement anchors | Two local memberships, one distinct eligible pair shared with global replay. Both sources measured the same increment of 9. All positions survived two collapsed copies. |
+| Shared anchors with an intervening row | A forced real witness suppressed the direct pair even with its timestamp outside the interval. A merely possible witness left the pair eligible under both priority orders. |
+| Session across midnight | Three global eligible pairs, two shared and one global-only. Both local chains used the 387 MHz intersection. Disjoint complete inventories in a separate fixture left both local counter totals unavailable. |
+| Sequence gap, excessive separation, reset and reassignment | Ten potential slots, eight eligible, six checked and three valid. One complete pair contributed 30 received. At 387 MHz the complete and partial comparisons contributed 40 received together. |
+| Failures | Missing plans, dropped or reversed boundaries, planning exhaustion, a failed second source, final source or spool mutation and failed cleanup prevented successful return. |
+
+The [independent oracle](#independent-oracle-results) covered 22,623
+compatible graph and source-chain cases across all 543 labeled DAGs on four
+real observations and 150 bounded auxiliary graphs. Two priorities yielded 45,246 planning
+cases and 78,240 gap classifications with zero mismatches. All 20
+[synthetic resource runs](#synthetic-resource-measurements) succeeded.
+Independent review and documentation closeout reused the existing results
+without running additional tests or benchmarks.
+
+**Review findings and qualifications**
+
+- **F-01 resolved in documentation.** Provenance counts complete records
+  in every selected physical representation. Local `records` counts prepared
+  records in that logical source before consecutive reliable-copy contraction.
+  Subtract `collapsed_copies` to obtain its projected `observations`.
+  A shared observation contributes to each applicable projection and only
+  once to the reconciled batch.
+- **F-02 deferred.** The supported `analyze_batch` interface requires a
+  Boolean `source_local`. Matching validation in the lower-level `reconcile`
+  interface remains a defensive improvement.
+- Two nonblocking regression fixtures remain deferred. One would check a
+  shared eligible local pair under global ambiguity. The other would check
+  propagation through successive auxiliary vertices with shared anchors.
+- The [verified slot evidence contract and SQ-01](#batch-computation-checkpoint)
+  still apply. Historical measurement usefulness remains unverified and
+  production resource bounds remain unestablished. Synthetic computation
+  measurements cannot qualify real telemetry workloads or report rendering.
+
+**2.2C.3 handoff.** Keep one reconciled replay plan and one fixed batch
+reference. Separate batch observations, global intervals and each source's
+intervals. Preserve independent eligibility, original directed endpoint keys,
+[overlap accounting](#overlap-and-accounting) and separate complete-reference
+and partial per-frequency results. Never sum or splice local measurements
+across sources or into global totals.
+
+The [completion contract](#private-output-and-completion) requires the exact
+requested source inventory without silent fallback, separate figures and
+measurements, and evidence source and applicability for each verified
+inventory. Completion requires successful replay-context exit, including
+final source and spool verification and spool cleanup.
 
 ### Verification across all stages
 
@@ -490,6 +563,84 @@ shared observations and tied groups. Report measurement methods, failures
 and the tested bounds alongside the largest successful cases. State any
 unmeasured resources explicitly. No production resource envelope has been
 established. Synthetic bounds qualify only the workloads actually tested.
+
+#### Independent oracle results
+
+The [permutation oracle](../tests_analysis/test_source_projection.py)
+tested all 4,096 loop-free directed edge masks on four labeled real
+vertices, filtering 98,304 candidate orders. The auxiliary family used
+five real vertices, two tied groups of two connected by one auxiliary
+vertex, and a fifth real vertex either free, preceding one lower member
+or following one upper member. Each of 30 group assignments had five
+variants. Of 108,000 six-vertex permutations, 1,440 were valid. Removing
+the auxiliary and deduplicating yielded the same 1,320 orders as direct
+group edges over 18,000 five-vertex candidates.
+
+Each compatible ordered subsequence, including empty and singleton
+chains, added physical precedence to the base graph. The oracle filtered
+the independent orders to that chain. Intersection of intervening sets
+identified forced witnesses, and a nonempty union with empty intersection
+identified possible intervention. Counts below are per priority order.
+
+| Family | DAGs | Valid real orders | Graph and chain cases | Compatible orders across chains | Forced gaps | Possible only | Neither |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Four real | 543 | 1,536 | 12,123 | 24,576 | 1,704 | 4,056 | 10,560 |
+| Five real plus auxiliary | 150 | 1,320 | 10,500 | 42,240 | 960 | 8,520 | 13,320 |
+
+Natural and reversed real-node priorities gave 45,246 planning cases
+and 78,240 gap checks. There were zero mismatches in ordering, ambiguity
+or intervention classification. Only the four-real family exhausts all
+labeled DAGs of its size.
+
+#### Synthetic resource measurements
+
+The [synthetic harness](../tests_analysis/measure_source_local.py) ran
+on macOS 27.3.1 arm64, Python 3.15.3, pandas 3.1.2 and NumPy 2.5.5,
+with the uncommitted 2.2C.2 implementation over
+`2deef01a92391d7201f5d03619791ee46e4f8129`. Reproduce in the analysis
+environment with `MPLBACKEND=Agg .venv-analysis/bin/python -B -W error::UserWarning -m tests_analysis.measure_source_local`.
+
+Each day had a gzip base and a plain supplement, two common identified
+anchors, two tied sequence groups with unknown devices and independent
+legacy tails. Each observation had one downstream channel and one log
+line. The explicit reference was 387 MHz. The first series fixed the
+reconciled total at 2,048. The second fixed each chain at 256 observations
+before cross-source reconciliation, yielding 255 × S logical observations.
+
+S counts sources and N counts logical observations. V/E gives graph
+vertices including auxiliary nodes and directed edges. Input, decoded
+spool length and allocated spool space are bytes. The final four columns
+give **disabled/enabled** values on the same inputs, one fresh process
+per mode and workload.
+
+| Fixed | S | N | V/E | Input | Decoded | Allocated | Plan ms | Total ms | Peak RSS MiB | Result bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Total | 2 | 2048 | 2049/2051 | 351409 | 680504 | 684032 | 28/33 | 146/175 | 123.9/130.8 | 1531962/2638836 |
+| Total | 4 | 2048 | 2050/2054 | 352000 | 680976 | 684032 | 27/33 | 127/173 | 123.9/131.0 | 1529705/2638761 |
+| Total | 8 | 2048 | 2052/2060 | 353887 | 683568 | 684032 | 27/33 | 128/170 | 123.8/130.8 | 1528677/2641179 |
+| Total | 16 | 2048 | 2056/2072 | 357877 | 689248 | 692224 | 28/37 | 129/183 | 124.1/131.1 | 1530987/2650382 |
+| Total | 32 | 2048 | 2064/2096 | 366260 | 701760 | 704512 | 28/41 | 144/182 | 124.0/131.0 | 1581946/2717317 |
+| Per source | 2 | 510 | 511/513 | 88143 | 170230 | 172032 | 7/8 | 46/58 | 116.2/118.0 | 384392/661262 |
+| Per source | 4 | 1020 | 1022/1026 | 176256 | 340460 | 344064 | 13/17 | 67/92 | 118.6/122.0 | 762683/1317439 |
+| Per source | 8 | 2040 | 2044/2052 | 352519 | 680920 | 684032 | 27/35 | 127/178 | 123.7/130.7 | 1522709/2632595 |
+| Per source | 16 | 4080 | 4088/4104 | 705014 | 1361840 | 1363968 | 55/82 | 215/316 | 133.9/147.6 | 3042986/5263237 |
+| Per source | 32 | 8160 | 8176/8208 | 1410043 | 2723680 | 2723840 | 122/172 | 399/629 | 153.7/180.5 | 6256235/10699232 |
+
+Elapsed wall time used `perf_counter`. Planning ran from reconciliation
+through point, candidate and capture preparation up to RF measurement.
+Total time covered the entire library call, including archive preparation,
+final verification and cleanup. Peak process RSS from `getrusage` included
+interpreter and imports. The spool grew only during preparation. Both
+verification passes checked its final length and sampled allocated blocks
+with `fstat`. Result volume is the in-memory protocol 5 pickle length
+measured after timing and RSS sampling. It estimates serialized size.
+
+All 20 calls succeeded. The largest runs reached 32 sources with 2,048
+and 8,160 observations respectively. These single runs do not measure
+timing variability, child-process memory, separate Python heap size,
+filesystem caches, other temporary allocations or future report sizes.
+Larger inventories, wider channel tables and longer logs remain untested
+by this harness. No production capacity or latency guarantee follows.
 
 ### Historical acceptance gate
 

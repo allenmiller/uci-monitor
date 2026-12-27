@@ -3,9 +3,11 @@
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
+from itertools import pairwise
 
 from . import codeword_errors as cw
 from . import docsis_log_coverage as logs
+from .archive_replay import ReplayError
 from .batch_channels import DOWNSTREAM, UPSTREAM, ratio
 
 
@@ -224,8 +226,21 @@ def log_results(rows, potential, eligible):
                 saturation_of_replacements=ratio(counts["possible_saturation"], replacements))
 
 
-def measure_intervals(points, pairs, document, radio, snapshots, max_gap):
+def validate_pairs(points, pairs, *, source=None):
+    """Require the full directed sequence, including every suppressed boundary."""
+    domain = "global" if source is None else "source_local"
+    if len(pairs) != max(0, len(points) - 1):
+        raise ReplayError("Candidate count does not match observation sequence")
+    for (left, right), pair in zip(pairwise(points), pairs, strict=True):
+        if (pair.left != left or pair.right != right or pair.domain != domain
+                or getattr(pair, "source", None) != source
+                or pair.seconds != Decimal(right.stamp.value - left.stamp.value) / 1_000_000_000):
+            raise ReplayError("Candidate does not match directed observation boundary")
+
+
+def measure_intervals(points, pairs, document, radio, snapshots, max_gap, *, source=None):
     """Validate one ordered domain. Keep raw log lines only for adjacent endpoints."""
+    validate_pairs(points, pairs, source=source)
     downstream = radio["tables"][DOWNSTREAM]
 
     def endpoint(point):

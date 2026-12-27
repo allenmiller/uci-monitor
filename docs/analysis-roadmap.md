@@ -158,13 +158,16 @@ has three [required review stages](analysis-integration.md#approved-review-seque
    covers batch observations and globally qualified intervals. This
    intermediate deliverable leaves Increment 2.2C open. SQ-01 remains
    deferred because row order affects only the rejection label.
-2. **2.2C.2** delivers opt-in source-local analysis, including the
+2. **2.2C.2 · Accepted with qualifications.** [Source-local computation](analysis.md#source-local-computation)
+   supports opt-in analysis per logical source, including the
    [forced-interior exclusion](analysis-integration.md#forced-interior-exclusion).
-   Use separate, versioned eligibility rules (Q-01). Verify that directed
-   candidates match projected neighbors exactly, including suppressed
-   boundaries (Q-02).
+   Both requirements are resolved. Local eligibility is independent of
+   global eligibility (Q-01). Directed candidates match projected neighbors
+   exactly, including suppressed boundaries (Q-02). The [acceptance record](analysis-integration.md#source-local-computation-checkpoint)
+   documents the F-01 terminology correction, deferred F-02 validation,
+   supplementary fixture proposals and synthetic verification limits.
    Omitting this capability requires subsequent explicit review and approval.
-3. **2.2C.3** integrates the separate batch entry point, versioned schema,
+3. **2.2C.3 · Pending.** Integrate the separate batch entry point, versioned schema,
    summaries, figures, provenance and completion inventory. Record the
    evidence source and applicability of each supplied slot inventory. Keep local
    measurements, totals and figures separate for each logical source.
@@ -178,8 +181,9 @@ and report [measurement coverage by stage](analysis-integration.md#codeword-meas
 Keep the existing transition gap rule. Limit DOCSIS presentation to
 sightings until Increment 3.
 
-Require [synthetic verification and resource measurements](analysis-integration.md#forced-interior-and-resource-verification)
-with explicit test bounds. The [historical acceptance gate](analysis-integration.md#historical-acceptance-gate)
+Both computation stages are accepted. The [synthetic resource measurements](analysis-integration.md#synthetic-resource-measurements)
+cover computation only. Report integration and historical measurement
+acceptance remain pending. The [historical acceptance gate](analysis-integration.md#historical-acceptance-gate)
 starts with the assessed rollover window. A modern cross-midnight session
 and supplemental archives remain complementary candidates. Each historical
 run requires separate authorization.

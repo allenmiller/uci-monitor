@@ -1,6 +1,6 @@
 """Private in-memory batch computation. No report, discovery or publication."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import pairwise
@@ -9,11 +9,15 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from . import batch_channels, codeword_errors, docsis_log_coverage
-from .archive_replay import prepare_archives
+from .archive_replay import ReplayError, prepare_archives
 from .batch_channels import ratio
-from .batch_intervals import measure_intervals
+from .batch_intervals import measure_intervals, validate_pairs
 from .health_report import source_revision
-from .observation_replay import POLICY_VERSION, Position, reconcile
+from .observation_replay import POLICY_VERSION, Position, endpoint_reasons, reconcile
+from .source_projection import SourceKey
+
+
+LOCAL_POLICY_VERSION = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,8 +49,24 @@ class Candidate:
     reasons: tuple[str, ...]
 
     @property
+    def key(self):
+        return self.left.key, self.right.key
+
+    @property
     def eligible(self):
         return self.continuity in ("session", "legacy_local")
+
+
+@dataclass(frozen=True, slots=True)
+class LocalCandidate(Candidate):
+    source: SourceKey
+    local_sources: tuple[SourceKey, ...]
+    global_candidate: Candidate | None
+    interior: str
+
+    @property
+    def eligible(self):
+        return self.continuity in ("source_session", "source_legacy")
 
 
 class BatchView:
@@ -75,6 +95,60 @@ class BatchView:
             seconds = Decimal(right.stamp.value - left.stamp.value) / 1_000_000_000
             yield Candidate("global", POLICY_VERSION, left, right, seconds,
                             observation.continuity, observation.reasons)
+
+    def source_plans(self, global_pairs):
+        """Qualify exact physical neighbors using the shared reconciled observations."""
+        projections = self._replay.projections
+        if projections is None:
+            raise ReplayError("Missing requested source projections")
+        global_by_key = {pair.key: pair for pair in global_pairs}
+        memberships = defaultdict(list)
+        plans = {}
+        for projection in projections:
+            key = projection.source
+            if key in plans:
+                raise ReplayError("Repeated source projection")
+            points = tuple(self.points[j] for j in projection.indexes)
+            for left, right in pairwise(points):
+                memberships[left.key, right.key].append(key)
+            plans[key] = points
+
+        sources = {key: tuple(value) for key, value in memberships.items()}
+        result = {}
+        for projection in projections:
+            source = projection.source
+            points = plans[source]
+            pairs = []
+            for (left, right), interior in zip(pairwise(points), projection.interiors, strict=True):
+                if interior not in ("none", "possible", "forced"):
+                    raise ReplayError("Missing interior classification")
+                a, b = self._items[left.index], self._items[right.index]
+                reasons = endpoint_reasons(a, b)
+                if interior == "forced":
+                    reasons.append("forced_interior")
+                continuity = "source_legacy" if a.identity == b.identity == "legacy" else "source_session"
+                key = left.key, right.key
+                seconds = Decimal(right.stamp.value - left.stamp.value) / 1_000_000_000
+                pairs.append(LocalCandidate(
+                    "source_local", LOCAL_POLICY_VERSION, left, right, seconds,
+                    "suppressed" if reasons else continuity, tuple(reasons),
+                    source, sources[key], global_by_key.get(key), interior))
+            result[source] = points, tuple(pairs)
+        return result
+
+    def validate_plans(self, archives, plans):
+        """Check the entire scope against original memberships before measuring."""
+        if tuple(plans) != tuple(SourceKey(**archive.identity()) for archive in archives):
+            raise ReplayError("Source plans do not match the frozen inventory")
+        # Each point contributes once per source, even with repeated positions.
+        expected = [[] for _ in archives]
+        for point in self.points:
+            for source in point.sources:
+                expected[source].append(point)
+        for (source, (points, pairs)), chain in zip(plans.items(), expected, strict=True):
+            if points != tuple(chain):
+                raise ReplayError("Source points do not match reconciled memberships")
+            validate_pairs(points, pairs, source=source)
 
     def capture(self):
         stamps = [point.stamp for point in self.points]
@@ -112,13 +186,28 @@ def log_observations(view, zone, capacity, capture):
                 by_type=dict(Counter(row["event_type"] for row in sightings if "event_type" in row)))
 
 
+def pair_overlap(global_pairs, plans):
+    """Count directed continuity opportunities only. Never combine measurements."""
+    global_keys = {p.key for p in global_pairs if p.eligible}
+    local_counts = Counter(p.key for _, pairs in plans.values() for p in pairs if p.eligible)
+    local_keys = local_counts.keys()
+    return dict(global_eligible=len(global_keys), local_eligible_memberships=sum(local_counts.values()),
+                distinct_local_eligible=len(local_keys),
+                eligible_in_multiple_sources=sum(n > 1 for n in local_counts.values()),
+                global_only=len(global_keys - local_keys), shared=len(global_keys & local_keys),
+                local_only=len(local_keys - global_keys))
+
+
 def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Los_Angeles",
-                  max_gap=60, capacity=20, reference=None, verified_slots=None):
+                  max_gap=60, capacity=20, reference=None, verified_slots=None, source_local=False):
     """Return detached private measurements only after successful verification and cleanup.
 
     verified_slots maps channel types to externally verified complete slot inventories.
     reference is an optional explicit collection of downstream frequencies in MHz.
+    source_local=True requires independent interval results for every logical source.
     """
+    if type(source_local) is not bool:
+        raise ValueError("Expected a Boolean source_local selection")
     max_gap = codeword_errors.number(max_gap)
     if not max_gap or type(capacity) is not int or capacity <= 0:
         raise ValueError("Expected a positive maximum gap and positive integer log capacity")
@@ -128,11 +217,16 @@ def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Lo
     explicit = batch_channels.frequencies(reference)
     plan = batch_channels.slot_plan(verified_slots if verified_slots is not None else {})
     with prepare_archives(paths, expected_range=expected_range, temp_dir=temp_dir) as snapshot:
-        view = BatchView(reconcile(snapshot))
+        view = BatchView(reconcile(snapshot, source_local=source_local))
+        global_pairs = tuple(view.global_pairs())
+        validate_pairs(view.points, global_pairs)
+        if source_local:
+            plans = view.source_plans(global_pairs)
+            view.validate_plans(snapshot.archives, plans)
         capture = view.capture()
         radio = batch_channels.observe(view, plan, explicit)
         logs = log_observations(view, zone, capacity, capture)
-        intervals = measure_intervals(view.points, tuple(view.global_pairs()), view.document,
+        intervals = measure_intervals(view.points, global_pairs, view.document,
                                       radio, logs["snapshots"], max_gap)
         result = dict(
             provenance=dict(**view.manifest, **source_revision()),
@@ -141,4 +235,15 @@ def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Lo
             observations=dict(points=view.points, capture=capture, rf=radio, docsis=logs),
             global_intervals=intervals,
         )
+        if source_local:
+            local = {}
+            for i, (source, (points, pairs)) in enumerate(plans.items()):
+                measured = measure_intervals(points, pairs, view.document, radio,
+                                             logs["snapshots"], max_gap, source=source)
+                records = snapshot.archives[i].record_count
+                local[source] = dict(source_index=i, policy_version=LOCAL_POLICY_VERSION,
+                                     points=points, observations=len(points), records=records,
+                                     collapsed_copies=records - len(points), **measured)
+            result["source_intervals"] = local
+            result["pair_overlap"] = pair_overlap(global_pairs, plans)
     return result

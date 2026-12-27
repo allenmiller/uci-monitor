@@ -30,6 +30,7 @@ commands produce offline reports from a single archive prefix.
 | Explicit archive preparation | `archive_replay.py` reconciles selected base representations and freezes each logical source for repeated traversal. |
 | Logical observation replay | `observation_replay.py` reconciles identified records, preserves source positions and qualifies ordering and adjacent comparisons. Multi-archive reporting remains pending. |
 | [Batch computation](#batch-computation) | `batch_health.py` returns private observation statistics and globally qualified measurements in memory. Increment 2.2C.1 is accepted with qualifications. |
+| [Source-local computation](#source-local-computation) | Increment 2.2C.2 is accepted with qualifications. It provides optional interval results per logical source and counts comparison overlap. |
 | RF and channel statistics | `rf_statistics.py` extracts SC-QAM and OFDM/OFDMA observations, reports active-channel counts, duplicate rows, per-frequency availability, power and SNR statistics, and produces CSV and plots. Availability measures observations from the archive. |
 | Channel transitions | `rf_transitions.py` groups complete, rounded upstream power vectors into acquisition-order runs, treats missing vectors as unknown, breaks runs on gaps or nonpositive intervals, and compares downstream regimes where measurements overlap. Transition windows bound observations. |
 | Codeword counters | `codeword_errors.py` reports eligible adjacent downstream SC-QAM deltas, rates, fractions and coverage, with per-frequency, interval and window summaries. Invalid or missing endpoints, reassignment, uptime decrease, counter decrease and excessive gaps are excluded. |
@@ -284,7 +285,7 @@ separate evaluation. A `suppressed` pair records all applicable reasons.
 Here `legacy_local` still requires fixed **batch** positions. The
 [approved source-local design](analysis-integration.md#source-local-policy)
 requires separate evaluation of neighbors within each logical source.
-This future capability cannot override a batch suppression.
+The [local policy](#source-local-computation) preserves every batch suppression.
 
 ### Replay provenance and cost
 
@@ -444,9 +445,74 @@ Production resource bounds remain unestablished. The historical coverage
 assessment stopped before measurement validation, so historical usefulness
 of the batch measurements remains unverified.
 
+### Source-local computation
+
+**Increment 2.2C.2 is [accepted with qualifications](analysis-integration.md#source-local-computation-checkpoint).**
+Pass `source_local=True`
+to [analyze_batch](../analysis/batch_health.py) to request every logical
+source in the same call. The default skips projection and omits both
+`source_intervals` and `pair_overlap`. The option requires a Boolean.
+
+```python
+result = analyze_batch(paths, zone="UTC", reference=[387], source_local=True)
+overlap = result["pair_overlap"]
+for source, local in result["source_intervals"].items():
+    coverage = local["codewords"]["complete"]["coverage"]
+    peak = local["codewords"]["complete"]["largest_uncorrectable_burst"]
+```
+
+Here `paths` is the explicit batch selection and 387 MHz is an example
+fixed reference. Each [SourceKey](../analysis/source_projection.py)
+contains the UTC day, role, decoded byte length and SHA-256 digest.
+Use `source_index` for private inventory lookup. Verified twins share
+one key. A supplement has its own key. Each projection retains the
+original batch points and directed pairs, including empty pair sequences.
+
+| Population | Counting rule |
+|---|---|
+| Selected physical records | `result["provenance"]["observations"]["physical_records"]` counts complete records in every selected representation, including both verified twins. |
+| Prepared records per logical source | Local `records` counts prepared records in that source before consecutive reliable-copy contraction. A verified plain/gzip pair contributes one prepared stream. |
+| Projected observations per logical source | Local `observations` equals `records - collapsed_copies`. Repeated unkeyed observations remain distinct. |
+
+For example, selecting two equivalent representations with two distinct
+records each gives four physical records, two prepared records and two
+projected observations. A shared anchor can occur in multiple projections.
+Use the reconciled batch count for the number of distinct logical observations.
+
+Local policy version 1 admits only `source_session` and `source_legacy`.
+Each pair retains its reasons, both endpoints' positions and global
+ambiguity. The [endpoint rules](analysis-integration.md#source-local-policy)
+apply in physical order. A real observation forced between the two
+endpoints suppresses the pair with `forced_interior`. The `interior` field
+distinguishes `forced`, `possible` and `none` under the modeled graph.
+Possible interleaving alone permits local measurement. Even `none`
+cannot establish uninterrupted capture.
+
+`shared_source` counts candidates whose endpoints have any source in
+common, including suppressed pairs. It equals the candidate count within
+each local domain, even if no second source contains the pair.
+`local_sources` lists all chains where those directed endpoints are
+immediate neighbors, including the current chain.
+`global_candidate` gives the exact global neighbor pair
+or `None`. For continuity-eligible pairs, `pair_overlap` counts local
+memberships and distinct local keys separately. The latter equal
+`shared + local_only`, while `global_eligible` equals `shared + global_only`.
+`eligible_in_multiple_sources` counts distinct keys repeated across local
+chains. These counts describe comparison opportunities before product
+validation. They cannot quantify additional time, errors or log events.
+
+Each source uses the same batch reference, observations and log snapshots.
+Read separations, transitions, run spans, complete and partial counter
+results and rolling-log comparisons independently for that source. Never
+add local measurements across sources or to the global values. Any
+missing source, alignment error or failed computation prevents return.
+See the [synthetic evidence and limits](analysis-integration.md#source-local-computation-checkpoint).
+
 ### Approved batch reporting design
 
-Source-local computation and report integration remain pending. The separate entry point and
+Both computation stages are accepted with qualifications. Report
+integration and historical measurement acceptance remain pending.
+The separate entry point and
 versioned schema will distinguish [four analytical domains](analysis-integration.md#four-analytical-domains).
 The design requires opt-in source-local analysis. When requested, all
 per-source results and figures must finish before the report can complete.

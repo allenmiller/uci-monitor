@@ -12,6 +12,7 @@ import pandas as pd
 
 from .archive_reader import parse_record
 from .archive_replay import ReplayError, ReplaySnapshot
+from .source_projection import Projection, project_sources
 
 
 POLICY_VERSION = 1
@@ -144,7 +145,7 @@ def _scan(snapshot):
     return nodes, edges
 
 
-def _walk(edges, incoming, priority):
+def _walk(edges, incoming, priority, *, traversal=None):
     """Kahn traversal. Consume bookkeeping vertices before measuring real choices."""
     degree = [len(group) for group in incoming]
     ready = [(priority.get(i, -1), i) for i, count in enumerate(degree) if not count]
@@ -153,6 +154,8 @@ def _walk(edges, incoming, priority):
     while ready:
         rank, node = heapq.heappop(ready)
         visited += 1
+        if traversal is not None:
+            traversal.append(node)  # Include auxiliary vertices for propagation only.
         if rank >= 0:
             yield node, bool(ready)
         for successor in edges[node]:
@@ -163,12 +166,12 @@ def _walk(edges, incoming, priority):
         raise ReplayError("Contradictory source and session ordering constraints")
 
 
-def _order(count, edges):
+def _order(count, edges, *, traversal=None):
     reverse = [set() for _ in edges]
     for node, successors in enumerate(edges):
         for successor in successors:
             reverse[successor].add(node)
-    forward = list(_walk(edges, reverse, {i: i for i in range(count)}))
+    forward = list(_walk(edges, reverse, {i: i for i in range(count)}, traversal=traversal))
     # Force the same linear order backwards. A competing ready node in either
     # direction means the observation can move later or earlier respectively.
     priority = {node: rank for rank, (node, _) in enumerate(reversed(forward))}
@@ -176,12 +179,13 @@ def _order(count, edges):
     return [(node, later or backward[node]) for node, later in forward]
 
 
-def _continuity(left, right, missing_day):
+def endpoint_reasons(left, right, *, missing_day=False):
+    """Shared identity and time checks. Each domain establishes its own adjacency."""
     reasons = []
-    if left.order_ambiguous or right.order_ambiguous:
-        reasons.append("order_ambiguous")
     if left.modem is None or right.modem is None:
         reasons.append("device_unknown")
+    elif left.modem != right.modem:
+        raise ReplayError("Conflicting known modem identities")
     if missing_day:
         reasons.append("unselected_day")
     if right.stamp == left.stamp:
@@ -193,18 +197,26 @@ def _continuity(left, right, missing_day):
     if left.session_id and right.session_id and left.session_id != right.session_id:
         reasons.append("session_change")
 
-    legacy = left.identity == right.identity == "legacy"
-    if legacy:
-        if left.positions[0].source != right.positions[0].source:
-            reasons.append("legacy_cross_source")
-    elif not (left.session_id and right.session_id and left.session_sequence is not None
-              and right.session_sequence is not None):
+    if left.identity == right.identity == "legacy":
+        return reasons
+    if not (left.session_id and right.session_id and left.session_sequence is not None
+            and right.session_sequence is not None):
         reasons.append("incomplete_identity")
     elif left.session_id == right.session_id:
         if right.session_sequence == left.session_sequence:
             reasons.append("sequence_tie")
         elif right.session_sequence > left.session_sequence + 1:
             reasons.append("sequence_gap")
+    return reasons
+
+
+def _continuity(left, right, missing_day):
+    reasons = endpoint_reasons(left, right, missing_day=missing_day)
+    if left.order_ambiguous or right.order_ambiguous:
+        reasons.insert(0, "order_ambiguous")
+    legacy = left.identity == right.identity == "legacy"
+    if legacy and left.positions[0].source != right.positions[0].source:
+        reasons.append("legacy_cross_source")
     if reasons:
         return replace(right, continuity="suppressed", reasons=tuple(reasons))
     return replace(right, continuity="legacy_local" if legacy else "session")
@@ -214,6 +226,7 @@ def _continuity(left, right, missing_day):
 class ObservationReplay:
     _snapshot: ReplaySnapshot = field(repr=False)
     _items: tuple[Observation, ...] = field(repr=False)
+    projections: tuple[Projection, ...] | None = field(default=None, repr=False)
 
     def __iter__(self):
         self._snapshot.require_open()
@@ -266,7 +279,7 @@ class ObservationReplay:
         return result
 
 
-def reconcile(snapshot: ReplaySnapshot):
+def reconcile(snapshot: ReplaySnapshot, *, source_local=False):
     """Plan one replay within prepare_archives(). No device or clock inference."""
     nodes, edges = _scan(snapshot)
     # Adjacent inventory dates share a segment. A gap splits it in either direction.
@@ -280,11 +293,16 @@ def reconcile(snapshot: ReplaySnapshot):
         previous = archive.day
 
     items = []
-    for node, ambiguous in _order(len(nodes), edges):
+    traversal = [] if source_local else None
+    order = _order(len(nodes), edges, traversal=traversal)
+    for node, ambiguous in order:
         item = replace(nodes[node], order_ambiguous=ambiguous)
         if items:
             left = items[-1]
             gap = segments[left.positions[0].source] != segments[item.positions[0].source]
             item = _continuity(left, item, gap)
         items.append(item)
-    return ObservationReplay(snapshot, tuple(items))
+    projections = None
+    if source_local:
+        projections = project_sources(snapshot.archives, nodes, edges, traversal, order)
+    return ObservationReplay(snapshot, tuple(items), projections)
