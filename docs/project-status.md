@@ -291,8 +291,9 @@ passed with [local recovery limited to the tested UTM installation](lab-qualific
 At lab close Kepler and UTM were stopped and no native cases had run.
 [13.2.2e.2b runner and fixtures](native-runner.md) are complete and published.
 [Nondestructive Lagrange preparation](lagrange-hardware.md) is complete.
-The smaller recovery card passed boot with the SSD attached and unmounted.
-The SSD-absent recovery check and physical SSD commissioning remain open.
+The smaller card booted with the SSD attached and unmounted on December 25.
+[December 27 recovery without the SSD](lagrange-hardware.md#december-27-independent-recovery)
+passed with qualifications. Physical SSD commissioning remains open.
 On December 24, Lagrange moved to UPS power, bypassing the existing output
 meter for the Pi and SSD. On December 25, the operator reported overnight
 NUT availability, switched Lagrange to wired-only connectivity and integrated
@@ -1278,10 +1279,13 @@ transport and operational acceptance remain pending.
 
 The BX500 remained unmounted through the December 25 diagnostics and boot
 recovery. The operator verified and booted a 16 GB recovery card, then
-reinstalled the original microSD. The demonstrated headless boot had the
-SSD attached and unmounted. Console and SSD-absent recovery evidence,
-DS3231 installation and clock qualification, filesystem and mount
-commissioning, and physical-target acceptance remain open.
+reinstalled the original microSD. On December 27 local console and
+independent SSH recovery passed without the SSD. The original card was
+restored and the SSD remained unpartitioned and unmounted. Authenticated
+console access, DS3231 installation and clock qualification, filesystem
+and mount commissioning, and physical-target acceptance remain open.
+Destructive work requires separate authorization under the
+[target gates](native-storage-acceptance.md#target-commissioning).
 
 While waiting, review the guest results before selecting another batch.
 Commissioning design and

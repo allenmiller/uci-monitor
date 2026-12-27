@@ -334,13 +334,17 @@ same finalized request in memory without further sampling.
 The [Lagrange checkpoint](lagrange-hardware.md) supplies preliminary H1
 and H2 observations. The [recovery-card boot](lagrange-hardware.md#december-25-boot-media-recovery)
 demonstrated verified restoration and headless SSH with the SSD attached
-and unmounted. Local-console and SSD-absent recovery remain open. This
-evidence closes no native case. Reconcile the private
+and unmounted. On [December 27](lagrange-hardware.md#december-27-independent-recovery)
+local console and independent SSH recovery passed with the SSD absent.
+This satisfies both pre-commissioning access checks. It closes no native
+case and leaves [H5 absence controls](#boot-without-the-ssd) open.
+Reconcile the private
 inventory and SMART baseline with fresh observations at e.3. Review
 [discard, flush and power limitations](lagrange-hardware.md#commissioning-limits)
-before H3. Destructive work awaits verified independent SD backup,
-restoration and headless recovery on the replacement card, e.2 review
-and separate authorization. The hardware wait does not block separately
+before H3. Preserve the verified independent SD backup and demonstrated
+replacement-card recovery path. Destructive work still requires e.2 review,
+fresh H1 and H2 checks and separate explicit H3 authorization.
+The hardware wait does not block separately
 authorized Kepler work or commissioning and packaging design.
 
 Use a local operator, non-serial recovery, verified SD backup and a stable power

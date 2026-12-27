@@ -62,9 +62,9 @@ swap use. Both samples followed desktop suspension.
 At the December 19 checkpoint there had been no target isolation or reboot.
 That boot still had `graphical.target` active. The later recovery boot
 demonstrated SSH, synchronized time and system health with the SSD attached
-and unmounted. The supplied recovery evidence does not include the
-SSD-absent boot, a local-console check, or explicit LightDM and boot-target
-observations.
+and unmounted. The [December 27 exercise](#december-27-independent-recovery)
+also demonstrated local console and SSH recovery without the SSD.
+Explicit LightDM and boot-target observations remain outstanding.
 
 **Rollback requires separate approval.** First establish safe SSD absence
 or verify effective desktop automount exclusion. Restore the former default
@@ -191,7 +191,7 @@ baseline.
   caching without FUA. [Linux flush handling](https://docs.kernel.org/block/writeback_cache_control.html)
   allows explicit flushes. End-to-end flush propagation and abrupt
   power-loss durability remain unverified.
-- Destructive work remains gated by the outstanding recovery and target checks.
+- Destructive work still requires separate approval and the remaining target checks.
   Review production power-loss mitigation, including UPS coverage, and
   separately qualify sustained writes, temperature, power, endurance and
   recovery on disposable data. Track wear and unexpected power losses.
@@ -344,9 +344,32 @@ At about 20:39 PST on December 25, the operator confirmed the original
 unmounted, both NUT queries reporting `OL`, Home Assistant telemetry
 restored, Wi-Fi disabled, zero failed units, throttling flags `0x0`, and
 NTP synchronized. This qualifies boot-media recovery of the tested
-configuration. SSD-absent operation, physical storage acceptance and
-production collector commissioning remain separate. The image inventory
+configuration with the SSD attached. The image inventory
 and checksums are private. The retained image files are on one computer.
+
+## December 27 independent recovery
+
+**PASS with qualifications.** On December 27, 2026 the operator booted
+the qualified spare offline with the SSD disconnected. Local console
+access and administration succeeded. After Ethernet was connected,
+independent SSH, remote administration and automatic NTP synchronization
+passed with the SSD still absent. The operator restored the original card
+and normal connections. The SSD was again unpartitioned and unmounted.
+The earlier image verification applies only to the pre-boot readback.
+
+Authenticated console login and password-based administration remain
+unverified. Recheck authenticated local recovery after security hardening.
+Both cards showed stale time before synchronization. Retain these
+observations for RTC qualification. Local UPS monitoring resumed, but
+dashboard freshness was not independently verified. The existing
+[metering limits](deployment.md#preliminary-ups-commissioning-and-measurement-coverage)
+still apply.
+
+This satisfies the pre-commissioning recovery checks only. It grants no
+destructive authorization and closes no native case. The [target gates](native-storage-acceptance.md#target-commissioning),
+including post-provisioning absence checks, remain in force. No destructive
+storage work, security changes, firmware upgrades, collector changes or
+production service installations took place.
 
 ## Private evidence
 

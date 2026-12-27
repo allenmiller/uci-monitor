@@ -248,10 +248,10 @@ in force. Discard qualification is deferred.
   original and verify physical restoration to the spare. Demonstrate
   headless cold boot and independent SSH with the SSD attached and
   unmounted. [Boot-media recovery evidence](lagrange-hardware.md#december-25-boot-media-recovery)
-- [ ] Demonstrate local console and independent SSH recovery without the
-  SSD. Defer destructive SSD commissioning until the outstanding recovery
-  checks pass and the [target gates](native-storage-acceptance.md#target-commissioning)
-  permit it.
+- [x] Demonstrate local console and independent SSH recovery without the
+  SSD. [December 27 recovery](lagrange-hardware.md#december-27-independent-recovery)
+  passed with qualifications. Destructive commissioning still requires
+  separate explicit authorization and the [target gates](native-storage-acceptance.md#target-commissioning).
 
 - [ ] Confirm a CR1220 backup battery is available before RTC installation.
   Verify physical installation, Linux driver registration and RTC initialization
