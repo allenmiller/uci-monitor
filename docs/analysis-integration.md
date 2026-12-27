@@ -1,8 +1,9 @@
 # Increment 2.2C · Multi-archive health report design
 
-**Design approved with minor clarifications incorporated.** Implementation
-and verification remain pending. The published baseline is
-`3942ae10c263faf36fccc5a6fe6cb212851dfee0`. The current
+**Design approved with minor clarifications incorporated.**
+[Increment 2.2C.1](#batch-computation-checkpoint) is accepted with
+qualifications against published design revision
+`062fbbc5c322968b51c4a191c9db95e405d5d211`. The current
 [health report](analysis.md#frozen-window-connection-health-summaries)
 still takes one frozen, uncompressed input. This design adds no command,
 changes no accepted policy and authorizes no historical run.
@@ -24,8 +25,9 @@ Input identities, exact measurements and supporting evidence remain private.
 **Approved scope.** Every successful report must show observation summaries
 and actual batch coverage. Increment 2.2C must deliver opt-in source-local
 analysis. An empty batch interval panel stays empty even when a local panel
-has measurements. The requirements below describe future behavior. The
-accepted global ordering and continuity policy remains unchanged.
+has measurements. Source-local computation and report integration remain
+future requirements. The accepted global ordering and continuity policy
+remains unchanged.
 
 ## Four analytical domains
 
@@ -332,6 +334,11 @@ revision and dirty state, declared scope, counts, exclusions and units.
 Keep raw messages, device and session identifiers out of summaries and
 failure diagnostics. Keep the inventory and all outputs private.
 
+For each supplied [verified slot inventory](analysis.md#batch-computation),
+2.2C.3 must record its evidence source and applicability to the device,
+channel type and selected window alongside the normalized identifiers.
+Distinguish the caller's external assertion from structural table checks.
+
 1. Create a fresh owner-only directory and atomically write `in_progress`.
    Declare the required inventory up front. Require `health-summary.md`,
    `health-summary.json`, `rf-overview.png` and `codewords-and-events.png`.
@@ -365,8 +372,78 @@ its coverage counts. Record requested and completed scopes separately.
 
 ## Verification requirements
 
-These checks are required for implementation review. No tests or
-historical replays were run for design closeout.
+### Batch computation checkpoint
+
+**Increment 2.2C.1 — ACCEPTED WITH QUALIFICATIONS.** Supplementary
+independent review and final diff review confirmed resolution of all four
+findings. No blocking defects remain. Acceptance covers the
+[batch library](analysis.md#batch-computation) for observations and
+globally qualified intervals. Increment 2.2C remains open.
+
+| Review finding | Accepted correction |
+|---|---|
+| F-01 · Ambiguous assignments | Keep reported RF rows and sample presence. Count only trustworthy states toward measured availability. |
+| F-02 · Boolean readings | Exclude Boolean power and SNR from batch measurements while retaining numeric zero. Single-file numerical helpers retain their existing behavior. |
+| F-03 · Counter diagnostics | Check structural defects and uncertain membership before numerical comparison. Conflicting membership cannot establish a decrease. |
+| F-04 · Frequency precision | Select upstream frequencies by normalized decimal identity before conversion to floating-point labels. |
+
+The initial checkpoint passed 28 batch tests and 205 isolated analytical
+tests. After corrections, all 11 new tests passed separately, all 39
+[batch tests](../tests_analysis/test_batch_health.py) passed together and
+all 216 isolated analytical tests passed. Independent review and documentation
+closeout used these results without running additional tests.
+
+The following results apply to synthetic fixtures only.
+
+| Fixture | Verified result |
+|---|---|
+| Independent legacy days | Four observations, three suppressed pairs, median power 2 dBmV and one T3 sighting. Global reference totals and peak unavailable. |
+| Session across midnight | Two eligible comparisons over 2.5 seconds. Increments of 40 received, 3 correctable and 6 uncorrectable. Uncorrectable fraction 0.15. The first tied peak of 3 in 0.5 seconds gives 6 per second. |
+| Plain/gzip twins and supplement | Seven physical records less two redundant representations and two duplicate copies leave three logical observations. Both source memberships survive. |
+| Two-frequency accounting example | Ten potential slots, eight eligible, six checked and three valid. One complete pair contributes 30 received. At 387 MHz, complete and partial pairs together contribute 40 received. |
+| Missing and partial tables | One active, one inactive, one confirmed absent and four unknown observations at 393 MHz. Sample presence is 1/7 and measured availability is 1/3. |
+| Finalization failures | A changed source or spool fails final verification. Injected cleanup failure also prevents return of a result. |
+| Ambiguous channel assignments | At 387 MHz, two of three observations reported locked rows. One state was active, one inactive and one unknown. At 399 MHz both comparisons remained valid, totaling 14 received. |
+| Boolean and missing fields | Five rows yielded two valid power and two valid SNR readings. The medians were 1 dBmV and −3 dB. Boolean power broke the upstream run. |
+| Conflicting membership | Both affected pairs were excluded for unknown membership even with decreasing or invalid counters. The valid pair retained 17 received and 2 uncorrectable. |
+| Decimal frequency collision | A neighboring frequency with the same float representation as 16.4 MHz neither changed the exact vector nor filled its missing member. |
+| Inventory and explicit reference | Missing, extra and substituted slots excluded three tables from derivation. A separate explicit 387 MHz fixture retained 12 received with either no plan or a disjoint automatic intersection. |
+| Peak and log boundaries | An increment of 10 over 10 seconds outranked 6 over 1 second. Log change timing restarted after a suppressed pair. |
+
+**Accepted qualifications**
+
+- The caller establishes the complete inventory for each channel type
+  throughout the batch. Structural agreement with [`verified_slots`](analysis.md#batch-computation)
+  cannot verify that assertion. Stale or incorrect sets can produce false
+  confirmed absences. [Report integration](#private-output-and-completion)
+  must retain the evidence source and applicability.
+- **SQ-01 · Deferred.** When competing non-active rows claim one slot,
+  their order can change the rejection label. Measurement eligibility
+  and numerical totals are unchanged.
+- Historical measurement usefulness remains unverified. Production resource
+  bounds remain unestablished.
+
+**Required handoff to 2.2C.2.** Reuse one reconciled replay plan, its open
+`BatchView`, the fixed batch reference, RF observations and log snapshots. Supply
+[`measure_intervals`](../analysis/batch_intervals.py) with each source's
+ordered points and separately qualified directed candidates using original
+batch indexes. Add source identity and local policy metadata at that stage.
+Keep the global disposition intact and each result independent. No local
+projection, graph exclusion, overlap accounting or report is implemented here.
+
+Two interface requirements apply before using the validators for 2.2C.2.
+
+- **Q-01.** Define explicit eligibility under the separately versioned local
+  policy. Preserve local dispositions independently of the global
+  `session` and `legacy_local` labels.
+- **Q-02.** Verify exactly one directed candidate for each adjacent pair of
+  projected points, in order, including suppressed pairs. Reject any length
+  or endpoint mismatch before measuring transitions, counters or logs.
+
+### Verification across all stages
+
+The remaining checks apply at the corresponding review stages. Historical
+validation still requires separate authorization.
 
 | Synthetic fixture | Required assertion |
 |---|---|

@@ -62,8 +62,9 @@ in private storage.
 [Archive preparation](#archive-preparation-acceptance) and
 [observation replay](#observation-replay-acceptance) are accepted with
 qualifications. The [multi-archive report design](analysis-integration.md)
-is approved. Implementation remains pending. The current health report
-still uses one frozen, uncompressed archive.
+is approved. [Batch computation](analysis.md#batch-computation) is
+accepted with qualifications. The current health report still uses one
+frozen, uncompressed archive.
 
 | Increment | Deliverable and acceptance boundary |
 |---|---|
@@ -153,13 +154,19 @@ separate authorization.
 **Increment 2.2C design approved with clarifications.** Implementation
 has three [required review stages](analysis-integration.md#approved-review-sequence-and-reuse).
 
-1. **2.2C.1** delivers intermediate computation for batch observations
-   and globally qualified intervals. This checkpoint cannot close 2.2C.
+1. **2.2C.1 · Accepted with qualifications.** The [acceptance record](analysis-integration.md#batch-computation-checkpoint)
+   covers batch observations and globally qualified intervals. This
+   intermediate deliverable leaves Increment 2.2C open. SQ-01 remains
+   deferred because row order affects only the rejection label.
 2. **2.2C.2** delivers opt-in source-local analysis, including the
    [forced-interior exclusion](analysis-integration.md#forced-interior-exclusion).
+   Use separate, versioned eligibility rules (Q-01). Verify that directed
+   candidates match projected neighbors exactly, including suppressed
+   boundaries (Q-02).
    Omitting this capability requires subsequent explicit review and approval.
 3. **2.2C.3** integrates the separate batch entry point, versioned schema,
-   summaries, figures, provenance and completion inventory. Keep local
+   summaries, figures, provenance and completion inventory. Record the
+   evidence source and applicability of each supplied slot inventory. Keep local
    measurements, totals and figures separate for each logical source.
 
 Share one reconciled replay plan across all analytical passes.

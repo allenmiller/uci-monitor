@@ -13,11 +13,13 @@ import pandas as pd
 
 if __package__:
     from .archive_reader import ArchiveSnapshot
-    from .docsis_events import EVENT_RE, extract_events, resolve_timestamp
+    from .docsis_events import (EVENT_RE, classify_event, extract_events,
+                                parse_event_metadata, resolve_timestamp)
     from .rf_statistics import format_time_axis, save_plot, set_time_limits
 else:
     from archive_reader import ArchiveSnapshot
-    from docsis_events import EVENT_RE, extract_events, resolve_timestamp
+    from docsis_events import (EVENT_RE, classify_event, extract_events,
+                               parse_event_metadata, resolve_timestamp)
     from rf_statistics import format_time_axis, save_plot, set_time_limits
 
 
@@ -48,7 +50,7 @@ def uptime(doc):
     return value if value.is_finite() and value >= 0 else None
 
 
-def measure(index, capture, doc, zone, capacity, folds):
+def measure(index, capture, doc, zone, capacity, folds, *, sightings=None):
     log = doc.get("ev_log_docsis")
     row = dict(snapshot=index, capture_utc=capture)
     if not isinstance(log, str):
@@ -60,8 +62,17 @@ def measure(index, capture, doc, zone, capacity, folds):
     count = len(lines)
     times = []
     uncertain = 0
-    for line in lines:
+    for ordinal, line in enumerate(lines):
         match = EVENT_RE.match(line)
+        if sightings is not None:
+            # Preserve every nonblank line's position, never its raw contents.
+            sighting = dict(snapshot=index, capture_utc=capture, ordinal=ordinal,
+                            status="unparsed", event_utc=None)
+            sightings.append(sighting)
+            if match:
+                message = match[2].strip()
+                sighting.update(status="unresolved", event_type=classify_event(message),
+                                **parse_event_metadata(message))
         if not match:
             continue
         try:
@@ -74,6 +85,9 @@ def measure(index, capture, doc, zone, capacity, folds):
             local = stamp.astimezone(zone).replace(tzinfo=None)
             stamp = folds.setdefault((local, match[2].strip()), stamp)
         times.append(pd.Timestamp(stamp))
+        if sightings is not None:
+            sighting.update(status="ambiguous" if ambiguous else "resolved",
+                            event_utc=times[-1])
 
     row.update(status="populated" if lines else "empty", entry_count=count,
                timestamped_count=len(times), malformed_count=count - len(times),
@@ -88,10 +102,11 @@ def measure(index, capture, doc, zone, capacity, folds):
     return row, lines
 
 
-def compare(previous, current, max_gap):
+def compare(previous, current, max_gap, *, interval_seconds=None):
     old, before, old_up = previous
     new, after, new_up = current
-    interval = seconds(new["capture_utc"], old["capture_utc"])
+    interval = (seconds(new["capture_utc"], old["capture_utc"])
+                if interval_seconds is None else interval_seconds)
     decrease = None if None in (old_up, new_up) else new_up < old_up
     reasons = []
     for side, row in (("previous", old), ("current", new)):

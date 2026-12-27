@@ -18,6 +18,20 @@ import matplotlib.pyplot as plt
 US_FREQS = [16.4, 22.8, 29.2, 35.6]
 
 
+def upstream_vectors(us, index):
+    """One rounded median power per required upstream frequency and observation."""
+    return (
+        us.pivot_table(
+            aggfunc="median",
+            index="snapshot",
+            columns="freq",
+            values="pwr",
+        )
+        .reindex(index=index, columns=US_FREQS)
+        .round(2)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -55,19 +69,7 @@ def main():
     # 1. Upstream power vectors
     # --------------------------------------------------
 
-    upstream = (
-        us.pivot_table(
-            aggfunc="median",
-            index="snapshot",
-            columns="freq",
-            values="pwr",
-        )
-        .reindex(
-            index=samples.index,
-            columns=US_FREQS,
-        )
-        .round(2)
-    )
+    upstream = upstream_vectors(us, samples.index)
 
     valid = upstream.notna().all(axis=1)
 

@@ -45,7 +45,7 @@ Four supplementary targeted tests passed, followed by all 34 observation
 replay tests. Across 1,536 graph and priority combinations, the independent
 oracle found no ordering, ambiguity or directed adjacency mismatches.
 The earlier 174 analytical passes include the original 31 observation
-tests. The combined suite was not rerun after supplementary verification.
+tests. The combined suite was not rerun during 2.2B closeout.
 
 The [two-day coverage assessment](analysis-roadmap.md#historical-comparison-coverage-assessment)
 found that independent source order suppressed every batch comparison
@@ -56,8 +56,27 @@ for that window.
 ### Analytics Increment 2.2C design acceptance
 
 The [multi-archive health report design](analysis-integration.md) is
-**approved with clarifications**. Implementation and verification remain
-pending. The current report still analyzes one frozen input.
+**approved with clarifications**. The current report still analyzes one frozen input.
+
+### Analytics Increment 2.2C.1 acceptance
+
+**ACCEPTED WITH QUALIFICATIONS.** Supplementary independent review and
+final diff review confirmed that F-01 through F-04 are resolved. No
+blocking defects remain. [Batch computation](analysis.md#batch-computation)
+returns observation measurements and globally qualified intervals in
+memory from one reconciled plan. Single-file numerical behavior is unchanged.
+
+The initial checkpoint passed 28 batch tests and 205 isolated analytical
+tests. After corrections, the 11 new tests passed separately, the batch
+module passed all 39 tests and the isolated analytical suite passed all
+216 tests. The 1,158 application and deployment passes remain prior evidence.
+No additional tests or historical replays ran during review or closeout.
+
+The [acceptance record](analysis-integration.md#batch-computation-checkpoint)
+retains the caller's responsibility for slot inventory evidence, the
+deferred SQ-01 rejection-label issue and the limits of synthetic validation.
+Historical measurement usefulness and production resource bounds remain
+unverified.
 
 The [three review stages](analysis-roadmap.md#multi-archive-report-requirements)
 cover batch computation, required opt-in source-local analysis and report

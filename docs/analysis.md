@@ -29,6 +29,7 @@ commands produce offline reports from a single archive prefix.
 | Archive quality and coverage | `archive_reader.py` bounds replay by file identity and byte length, ignores an unterminated tail, rejects malformed complete records, and reports file-order and chronological bounds. It assumes append-only input and has no cross-file continuity audit. |
 | Explicit archive preparation | `archive_replay.py` reconciles selected base representations and freezes each logical source for repeated traversal. |
 | Logical observation replay | `observation_replay.py` reconciles identified records, preserves source positions and qualifies ordering and adjacent comparisons. Multi-archive reporting remains pending. |
+| [Batch computation](#batch-computation) | `batch_health.py` returns private observation statistics and globally qualified measurements in memory. Increment 2.2C.1 is accepted with qualifications. |
 | RF and channel statistics | `rf_statistics.py` extracts SC-QAM and OFDM/OFDMA observations, reports active-channel counts, duplicate rows, per-frequency availability, power and SNR statistics, and produces CSV and plots. Availability measures observations from the archive. |
 | Channel transitions | `rf_transitions.py` groups complete, rounded upstream power vectors into acquisition-order runs, treats missing vectors as unknown, breaks runs on gaps or nonpositive intervals, and compares downstream regimes where measurements overlap. Transition windows bound observations. |
 | Codeword counters | `codeword_errors.py` reports eligible adjacent downstream SC-QAM deltas, rates, fractions and coverage, with per-frequency, interval and window summaries. Invalid or missing endpoints, reassignment, uptime decrease, counter decrease and excessive gaps are excluded. |
@@ -310,9 +311,142 @@ publication of `complete` must wait for successful replay-context exit,
 including final source and spool integrity verification and spool cleanup.
 The library produces no multi-archive report or batch DOCSIS totals.
 
+### Batch computation
+
+**Increment 2.2C.1 is [accepted with qualifications](analysis-integration.md#batch-computation-checkpoint).**
+The [analyze_batch](../analysis/batch_health.py) library computes batch
+observations and global intervals. Single-file numerical helpers retain
+their existing behavior. The example assumes independent evidence that
+the synthetic downstream plan has exactly two slots across both days.
+
+```python
+from analysis.batch_health import analyze_batch
+
+result = analyze_batch(
+    ["inform-2025-01-01.jsonl.gz", "inform-2025-01-02.jsonl"],
+    zone="UTC", max_gap=60, capacity=20, verified_slots={"DS-SCQAM": [1, 2]},
+)
+reference = result["observations"]["rf"]["reference"]
+slots = result["global_intervals"]["codewords"]["slots"]
+```
+
+Use explicit offline paths. The optional `expected_range` and `temp_dir`
+go to [archive preparation](#explicit-archive-preparation). The defaults
+are `America/Los_Angeles` for modem event times, 60 seconds for codeword
+and log comparisons, and 20 lines for assumed log capacity. Keep the
+in-memory result private. It contains typed values including Decimal
+numbers, UTC timestamps and tuple keys. It has no published file schema.
+
+One preparation and one reconciliation supply every pass. Inside the
+context, `BatchView` repeatedly yields points and their replay observations.
+A point key combines batch ID, policy version and zero-based replay index.
+Source indexes resolve through the logical archives in `provenance`.
+The result retains positions and memberships, inventory and identity counts,
+revision, analysis worktree state and parameters. It excludes raw documents
+and log text. Return requires final source and spool verification and
+successful cleanup. A failed exit raises an error.
+
+**Inventory evidence.** The documented [zero-frequency placeholders](telemetry-notes.md#transient-incomplete-downstream-channel-statistics)
+can even report `Locked`. The input format provides no reliable completeness
+flag. [Channel inspection](../analysis/batch_channels.py) therefore requires
+a caller-verified, batch-wide set of slot IDs per channel type to establish
+absence. Every expected slot must occur exactly once with no extra rows,
+a unique positive frequency and an explicit `Locked` or `Unlocked` state.
+Power, reported SNR and counters do not determine inventory completeness.
+Do not infer a plan from observed row counts or slot ranges.
+
+`verified_slots` maps each supplied type (`DS-SCQAM`, `US-SCQAM`,
+`DS-OFDM` or `US-OFDMA`) to a nonempty collection of distinct nonnegative
+integer identifiers. The caller must establish that each set covers the
+entire expected inventory for the relevant device and channel type, that
+each slot represents one channel assignment, and that this interpretation
+and inventory apply throughout the batch. Frequencies may change within
+that set. Omit the type when the inventory changes or the evidence is
+insufficient. An explicit comparison reference remains available.
+
+Matching the supplied set checks the table structure only. A stale or
+incorrect assertion can make a truncated table appear complete and turn
+an unknown omission into a false confirmed absence. The result retains
+the normalized sets in `parameters.verified_slots` and the selection method,
+contributors and exclusions in `observations.rf.reference`. The caller
+remains responsible for the supporting evidence.
+
+- Missing or null tables are missing. Malformed structures are invalid.
+  Empty lists, placeholders and uncertain inventories cannot prove absence.
+  Without a verified plan, even plausible tables remain incomplete.
+  Retain usable rows for measurement. No positive frequency to inspect
+  blocks counter validation for the entire endpoint.
+- Derive the downstream SC-QAM reference once by intersecting locked
+  frequencies across complete inventories. Record contributing indexes
+  and excluded table counts. No complete table, an empty active set and
+  disjoint active sets have distinct empty reasons. A nonempty `reference`
+  of distinct positive finite MHz values overrides derivation. It cannot
+  establish membership, repair measurements or alter single-file selection.
+- Locked rows contribute RF readings in dBmV and reported SNR in dB.
+  Count distinct observations, rows, duplicates and valid values separately.
+  Sample presence divides observations reporting a locked frequency by
+  all observations. Measured availability divides known active states by
+  known active, inactive and confirmed absent states. Duplicate frequencies,
+  conflicting slot claims (including placeholders), invalid slots and
+  uncertain lock states leave affected membership unknown. Other unique
+  assignments remain usable. Boolean power and SNR fields contribute no
+  measurement. Numeric zero and negative reported SNR retain their values.
+  Neither measure establishes uptime or physical SNR.
+
+**Interval interpretation.** `observations.capture` separates replay
+endpoints, UTC extrema and presentation indexes. `global_intervals.pairs`
+retains all original boundaries with signed seconds and continuity reasons.
+Only `session` and `legacy_local` reach [product validation](../analysis/batch_intervals.py).
+No exclusion creates a new neighbor. Long separations use eligible pairs
+before applying the comparison limit. Transitions preserve the independent
+60-second inclusive limit. Runs track state and assignment, including the
+rounded four-frequency upstream power vector. Vector membership uses exact
+normalized decimal MHz values (16.4, 22.8, 29.2 and 35.6) before conversion
+to the existing pivot labels. Missing power breaks a vector run. Run spans
+measure only observed endpoints.
+
+After continuity and pair-level checks, batch counter diagnostics prioritize
+structural defects at either active endpoint (previous first), including
+duplicate frequencies, ambiguous slots and invalid slots. Direct evidence
+of reassignment or a placeholder at the other endpoint's slot also precedes
+membership checks. Uncertain membership then yields `unknown_membership`.
+Confirmed inactive or absent channels remain excluded. Only two known
+active assignments at the same slot reach numerical comparison. An
+uncertain endpoint cannot establish a counter decrease.
+
+**SQ-01 · Deferred diagnostic issue.** If an unlocked row and a
+zero-frequency placeholder claim the same slot, reversing their order
+can change the rejection label between `unknown_membership` and
+`zero_or_invalid_frequency`. Both exclude the comparison and leave
+numerical totals unchanged.
+
+The [four slot counts](analysis-integration.md#codeword-measurement-accounting)
+separate potential, eligible, checked and valid comparisons. Complete
+totals and the first largest uncorrectable increment exclude partial
+pairs. Per-frequency totals retain valid partial contributions. Rates use
+valid elapsed seconds and fractions use summed received increments.
+Undefined ratios and unavailable totals or peaks are `None`. A measured
+zero remains zero. Error fractions do not measure packet loss.
+
+`observations.docsis` retains one sighting per nonblank line, including
+repeats. Each has a capture UTC and a separate reconstructed event UTC
+when available. Ambiguous folds are provisional within each observation.
+Unparsed, unresolved and out-of-span sightings remain visible. Capacity
+fractions use populated and empty logs. Qualified multiset comparisons
+reset change timing at breaks. A zero-overlap replacement of populated
+logs reaching assumed capacity flags possible saturation. Neither actual
+loss nor distinct occurrences, first-seen times or event rates follow.
+
+Memory grows with observations, readings, sightings and interval results.
+Channel runs can scale with observations times distinct frequencies.
+Decoded inputs also require [temporary storage](#snapshot-and-temporary-storage).
+Production resource bounds remain unestablished. The historical coverage
+assessment stopped before measurement validation, so historical usefulness
+of the batch measurements remains unverified.
+
 ### Approved batch reporting design
 
-Increment 2.2C awaits implementation. Its separate entry point and
+Source-local computation and report integration remain pending. The separate entry point and
 versioned schema will distinguish [four analytical domains](analysis-integration.md#four-analytical-domains).
 The design requires opt-in source-local analysis. When requested, all
 per-source results and figures must finish before the report can complete.
