@@ -143,10 +143,10 @@ and future reliability. No storage errors, USB resets or undervoltage events
 were apparent in the supplied diagnostic windows. Sustained-load behavior
 remains untested.
 
-The bridge reported transfer limits of `0xffff` logical blocks, accounting
-for the 33,553,920-byte optimal I/O size. This describes the transport, not
-NAND geometry. The unusually large read-ahead value may be related, but the
-relationship is unverified. The bridge advertises UNMAP while reporting
+The bridge reported transfer limits of `0xffff` logical blocks. At 512 bytes
+each this matches the 33,553,920-byte optimal I/O size. The cause of that
+value and its relationship to read-ahead are unverified. Neither establishes
+NAND geometry. The bridge advertises UNMAP while reporting
 logical-block provisioning management disabled. ATA reports native TRIM,
 but Linux exposes zero discard limits. Actual UNMAP-to-TRIM translation
 remains unverified. **TRIM qualification deferred.** Leave discard disabled,
@@ -345,7 +345,7 @@ unmounted, both NUT queries reporting `OL`, Home Assistant telemetry
 restored, Wi-Fi disabled, zero failed units, throttling flags `0x0`, and
 NTP synchronized. This qualifies boot-media recovery of the tested
 configuration with the SSD attached. The image inventory
-and checksums are private. The retained image files are on one computer.
+and checksums are private. The working image inventory was on one host.
 
 ## December 27 independent recovery
 
@@ -356,6 +356,14 @@ independent SSH, remote administration and automatic NTP synchronization
 passed with the SSD still absent. The operator restored the original card
 and normal connections. The SSD was again unpartitioned and unmounted.
 The earlier image verification applies only to the pre-boot readback.
+
+After image creation the operator reported successful local and off-site
+backup jobs on December 27. Coverage of the three images and checksum
+manifests is expected. Neither inclusion in either backup nor recovery
+from either has been independently verified. Before reliance, reconcile
+each backup inventory and verify retrieved bytes against the original
+manifests under separate authorization. The physical spare boot remains
+independent evidence.
 
 Authenticated console login and password-based administration remain
 unverified. Recheck authenticated local recovery after security hardening.
@@ -370,6 +378,43 @@ destructive authorization and closes no native case. The [target gates](native-s
 including post-provisioning absence checks, remain in force. No destructive
 storage work, security changes, firmware upgrades, collector changes or
 production service installations took place.
+
+## December 27 inventory and SSD closeout
+
+**H1/H2 observations complete with qualifications.** The operator supplied
+the December 27, 2026 observations at approximately 14:17–14:24 PST.
+Codex reviewed the records offline. Formal native target dispositions
+remain unchanged.
+
+- **H1.** The original microSD was active with matching boot and root
+  identities, writable root, about 20 GiB available and only zram listed as
+  active swap. Include its backing chain in future exclusion checks. The
+  Debian ARM64 and kernel baseline matched. NTP was synchronized, RTC
+  absent, no units failed, throttling flags were clear and local UPS
+  monitoring reported online with full charge.
+- **H2.1.** Independent aliases agreed on the expected SSD. No partitions,
+  mounts, holders or recognized disk or filesystem signatures appeared.
+  Signature probes cannot rule out old data. Require a fresh physical
+  identity and ancestry check and explicit clearance to destroy contents.
+- **H2.2. SMART PASS with qualifications.** Since December 25 both power
+  cycles and unexpected power losses rose from 6 to 12. Ordinary USB power
+  removal could explain the correlation. It establishes neither cause,
+  corruption nor failed Linux shutdown. Remaining lifetime was 100% and
+  monitored media and link error counters were zero. Prior successful
+  self-tests stand. Compare counters around each H4/H5 transition.
+- **H2.3.** UAS and link speeds held. The supplied filtered current-boot
+  journal showed clean attachment without resets, I/O errors or undervoltage.
+  Retain transport, write-back cache, scheduler and read-ahead. Leave
+  discard disabled. The observation window cannot establish durability.
+
+Both UPS output branches are now metered. See the [measurement boundary
+and remaining limitations](deployment.md#preliminary-ups-commissioning-and-measurement-coverage).
+Independent review found no blocking defect in the H3 procedure. The
+operator approved the [filesystem design](deployment.md#telemetry-storage).
+The [H3 admission review](native-storage-acceptance.md#december-27-h3-admission-review)
+keeps destructive work on hold. Confirm usable local administration and
+installed tool compatibility before either write. Durability through
+actual power removal remains unverified and separately gated.
 
 ## Private evidence
 

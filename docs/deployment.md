@@ -58,8 +58,19 @@ and failover validation remain pending.
 
 ### Telemetry storage
 
-Propose GPT and ext4 on the SSD, mounted by filesystem UUID at
-`/var/lib/uci-monitor/telemetry` with `noatime,nodev,nosuid,noexec`.
+**H3 design approved. Execution on hold.** Use GPT with one Linux
+filesystem partition at LBA 2,048 through 468,860,927 inclusive on the
+reviewed 468,862,128-sector disk (512 bytes per sector). The start and
+exclusive end are MiB aligned. Use ext4 with 4 KiB blocks, an internal
+journal, eager inode-table and journal
+initialization, 1% privileged blocks, default write barriers and no
+discard at creation or in use. Finish H3 unmounted. The 20% operating
+margin below is separate from privileged blocks. Base available-space
+decisions on unprivileged availability without deducting that 1% again.
+
+The H5 proposal is to mount by filesystem UUID at `/var/lib/uci-monitor/telemetry`
+with `noatime,nodev,nosuid,noexec`. Review the [absence and timeout
+policy](native-storage-acceptance.md#boot-without-the-ssd) separately.
 [Leave discard disabled](lagrange-hardware.md#december-25-ssd-characterization)
 pending controlled qualification. TRIM qualification can be deferred for the
 anticipated low-write-volume workload. Retain UAS, write-back caching and
@@ -160,15 +171,23 @@ and asynchronously updated sensors can still produce transient readings.
 Normal online operation passed the operator's check. Battery-mode suppression
 awaits a subsequent interruption test.
 
-From approximately 20:00 PST on December 24, the directly powered Pi and its
-USB SSD bypass the output meter. Input still covers the entire UPS. Output
-covers only part of its load, so the difference includes Pi and SSD draw and
-the reported efficiency is too low. Use the relocation as a measurement
-boundary when reading history. The helpers and graphs remain in place
-without an estimated correction for unmetered draw. A Zigbee meter was ordered
-for the Pi and SSD. Once installed, verify meter freshness and relay restoration behavior,
-then aggregate output in both helpers. The existing wireless output meter
-had a placement-related telemetry gap while the monitored load retained power.
+From approximately 20:00 PST on December 24 until the December 27 meter
+installation the Pi and SSD bypassed the output meter. Input covered the
+entire UPS. The difference included the unmetered load and efficiency was
+understated. Preserve this history without backfilling estimates. The
+original meter also had a placement-related telemetry gap while its load
+retained power.
+
+**December 27.** The operator reported both output branches metered after
+a clean shutdown, installation and normal restart. New helpers sum the two
+valid, nonnegative outputs and preserve the earlier definitions. Retain the
+online and input guards above and leave qualified results unclamped.
+Preliminary observations suggested 35–36 W combined output for 40–41 W
+input, about 4–6 W apparent overhead and 86–90% apparent efficiency.
+These observations establish neither calibrated efficiency nor statistical
+ranges. Qualify sampling skew, accuracy, meter consumption, charging,
+independent status freshness, relay restoration, runtime and active
+collector and compressor loads separately.
 
 On December 25, Home Assistant retrieved NUT telemetry and the operator
 reported normal operation through an approximately 90-second utility-input

@@ -221,7 +221,9 @@ was brought forward to inform Phase 13.2.
   Confirm synthetic executables cannot fall back to real capture commands.
 - [ ] In a separate supported analysis environment run
   `MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v`
-  (baseline 100). Record ARM package gaps separately. Analysis remains on Solstice.
+  (historical baseline 100, later checkpoint 340). Record ARM package
+  gaps separately. Analysis remains on Solstice. Reconcile both suites
+  against the selected revision for [target A1](lagrange-a1.md).
 - [ ] Use disposable directories on representative storage to test exclusive
   cross-process locks, hard links, directory and file fsync, ownership,
   symlink rejection, no-overwrite publication and low-space handling.
@@ -252,6 +254,17 @@ in force. Discard qualification is deferred.
   SSD. [December 27 recovery](lagrange-hardware.md#december-27-independent-recovery)
   passed with qualifications. Destructive commissioning still requires
   separate explicit authorization and the [target gates](native-storage-acceptance.md#target-commissioning).
+- [x] Record [December 27 H1/H2 observations](lagrange-hardware.md#december-27-inventory-and-ssd-closeout)
+  with qualifications. These operator observations leave native cases open.
+- [x] Independently review the H3 procedure and record operator approval
+  of the [filesystem design](deployment.md#telemetry-storage) only.
+- [ ] Reconcile backup contents and recoverability, local administrative
+  access and tool compatibility. Successful backup jobs alone leave image
+  coverage unverified.
+- [ ] Resolve the [H3 admission hold](native-storage-acceptance.md#december-27-h3-admission-review).
+  Record e.2d scope, reviewed physical-target controls and the
+  [A1 target repeat](lagrange-a1.md). Repeat H1/H2 and obtain explicit
+  target-specific authorization before destructive work.
 
 - [ ] Confirm a CR1220 backup battery is available before RTC installation.
   Verify physical installation, Linux driver registration and RTC initialization
@@ -393,11 +406,14 @@ battery operation and runtime remain open.
   Verify utility-loss and restoration status and battery-mode suppression
   by the power templates during separately authorized tests. Check audible
   alarm setting persistence during planned UPS maintenance.
-- [ ] Remeasure the full chain after RTC and SSD installation and with UTR
+- [x] Restore full output-branch metering and aggregate both branches in
+  new helpers. [December 27 operator evidence](deployment.md#preliminary-ups-commissioning-and-measurement-coverage)
+  covers preliminary online readings.
+- [ ] Verify meter freshness, accuracy, relay restoration and consumption
+  during active collection and compression under separate authorization.
+  Remeasure the full chain after RTC and SSD installation and with UTR
   and phone charging during failover. Check battery runtime against the
-  new and aged battery objectives as evidence becomes available. Restore
-  full output measurement with the ordered Zigbee meter and use aggregate
-  output in the derived sensors. Verify meter freshness and relay restoration.
+  new and aged battery objectives as evidence becomes available.
 - [ ] In controlled tests verify uninterrupted operation through brief outages,
   operation on battery during sustained outages and seamless early restoration.
 - [ ] Verify coordinated graceful Linux shutdown near depletion, output cutoff

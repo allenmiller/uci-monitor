@@ -331,8 +331,8 @@ same finalized request in memory without further sampling.
 
 ## Target commissioning
 
-The [Lagrange checkpoint](lagrange-hardware.md) supplies preliminary H1
-and H2 observations. The [recovery-card boot](lagrange-hardware.md#december-25-boot-media-recovery)
+The [December 27 H1/H2 record](lagrange-hardware.md#december-27-inventory-and-ssd-closeout)
+closes the operator observations with qualifications. The [recovery-card boot](lagrange-hardware.md#december-25-boot-media-recovery)
 demonstrated verified restoration and headless SSH with the SSD attached
 and unmounted. On [December 27](lagrange-hardware.md#december-27-independent-recovery)
 local console and independent SSH recovery passed with the SSD absent.
@@ -402,6 +402,124 @@ depends on the gateway, VPN, RTC delivery or collection cutover.
    fault. Preserve private commissioning evidence and retire destructive
    fixtures before any valuable archives. Never repeat destructive tests
    against commissioned telemetry. No production start at this gate.
+
+### December 27 H3 admission review
+
+**HOLD for execution.** The [review gates](#review-gates) support
+preparing a procedure. They require a reviewed disposition of applicable
+guest cases, teardown and limitations before destructive work. No e.2d
+sign-off or authority to bypass unresolved cases was found. The
+[runner procedure](native-runner.md#later-execution-procedure) also
+requires a reviewed physical target adapter before T. A manual command
+draft cannot qualify that adapter or confer native PASS.
+
+Offline review matched the sealed [150-pass inventory](native-runner.md#private-evidence-index)
+to its published digest and reconciled the [selectable case matrix](../native_acceptance/matrix.py)
+with the two separately sealed [D2.translated passes](native-runner.md#152-record-checkpoint).
+The F2 and G4 stop records confirm no native dispatch. Across 81 variants
+in two roles the result remains **152 PASS, 10 NOT_RUN, zero failures**.
+This was a checkpoint and disposition review. It included no new guest
+execution or independent replay of every underlying observation.
+
+Completed guest controls support the methods for identifying a mount,
+rejecting wrong UUIDs, checking absence and protected fallback, comparing
+ownership, ACLs and credential mappings, checking available capacity,
+distinguishing read-only layers and verifying stable repeats and cleanup.
+They cannot identify a physical disk, authorize erasure, demonstrate
+Pi boot behavior or prove write durability through a USB bridge.
+
+#### Decision required at e.2d
+
+The following is a recommendation for both collector and compressor.
+None of the five pairs exercises a partitioner or formatter. For manual
+H3 only, consider carrying them forward **as NOT_RUN** because it ends
+unmounted and uses no archive path, provider verdict or readiness decision.
+
+| Open pair | Why H3 can be assessed separately | Where the missing evidence matters |
+|---|---|---|
+| F2.object | No checked archive directory is replaced. Rebind the physical device before each write. Only a rehearsal passed. | Recheck scratch objects in H4 and the mountpoint in H5 after replacement. |
+| F2.mount | No covering mount is created. Independently exclude use in every relevant namespace. | H4 remounts and H5 wrong-device controls need fresh mount association. |
+| F2.restriction | No bind is used for access. Check device write protection and holders directly. | H4/H5 must distinguish changing bind restrictions from superblock read-only state. |
+| G3.disputed | No provider capacity decision is consumed. Independently verify exact geometry and stop on conflicting identity. | Withhold disputed identity and capacity before scratch writes or readiness. Distinguish mount-only changes. |
+| G4.prefix | No service path is provisioned. Protect system storage by independently tracing ancestry. | Verify protected ancestors before any mount and in H5. Retain only confirmed unsafe prefixes when deeper evidence is disputed. |
+
+Review e.2 evidence, clean teardown, stopped environments and limitations.
+For **each variant and role**, decide in writing whether it is required
+before entry to the limited e.3 scope through H3 or may remain open for
+that scope. Name the evidence, residual risk, independent safeguards,
+approver and review trigger. Revisit before H4, H5 or any earlier dependent
+T case. Authorize progression explicitly. A missing decision, failed
+control or required open case blocks progression. Complete required guest
+work under separate authority, reproduce discrepancies on fresh clones,
+distinguish fixture and provider defects and review fixes and reruns.
+If limited progression cannot be approved under the gates, finish the
+applicable work or obtain an explicit plan revision. No waiver, blanket
+e.2 closure or credit for unexecuted cases follows from this analysis.
+Carry unresolved cases and mandatory T repeats into the reviewed record.
+Two separately gated variants fall outside the ten. H3 makes no access
+denial classification and induces no device loss. D4.unexplained needs
+an independently established denial. F5.withdrawal requires guest-first
+withdrawal and recovery approval before the later expendable-media T
+repeat. Preserve the separate F5S sandbox controls for both services.
+See the [remaining plan](native-remaining-execution-plan.md).
+
+#### Physical adapter and sequence
+
+**Before T, including manual H3.** H1–H3 are themselves T activities.
+The [runner rule](native-runner.md#later-execution-procedure) therefore
+applies before the first target repeat. The [selector](../native_acceptance/matrix.py)
+admits V only. Its [contract](../native_acceptance/contract.py) and
+[observer](../native_acceptance/observe.py) assume disposable VirtIO disks, two scratch filesystems and guest
+mount setup. Never map a Pi to that profile or relax guest protections.
+
+The shortest proposed path is independent review of a limited adapter
+for H1–H3 in parallel with e.2d. The plan requires reviewed physical
+controls. It prescribes no automated formatter. Specify which checks are
+witnessed manually and which require code. Obtain explicit acceptance of
+that division and qualify the required controls before use. Implement and
+verify any missing enforcement first. The procedure review alone supplies
+no such decision.
+
+- Bind one authorized phase, host, boot, release, operator, deadline and
+  recovery path. Separate restricted observation from privileged setup.
+  Preserve independent supervision, trusted namespaces, before/after
+  controls, abort, cleanup and independently verified private evidence
+  transfer. Stop on uncertainty, interruption or drift.
+- Support an inventory-only platform check without an SSD filesystem.
+  For H2/H3 bind physical label and stable identifiers to USB route,
+  geometry, current device numbers and disk sequence. Trace SD boot/root,
+  aliases, mounts across namespaces, swap, loop backing and holders.
+  Exclude all protected and in-use devices. Revalidate the sole partition
+  and its parent after GPT. No reliance on a transient node name.
+
+**Before manual H3.** Following e.2d and adapter review, separately
+authorize [A1 and H1](lagrange-a1.md) and H2. Reconcile the target delta,
+power margin, current verified independent backup, working local recovery
+and administrative access, installed tool versions and options, fresh
+health, stable power and empty-target exclusions. Resolve backup coverage
+before reliance. Obtain explicit destructive authority for the exact SSD
+and [approved design](deployment.md#telemetry-storage). Reidentify and
+confirm **one GPT write**, verify the table and partition independently,
+then reidentify and separately confirm **one ext4 creation**. Verify
+health, geometry and unique filesystem UUID independently. Stop unmounted.
+
+**Before H4/H5 or further native execution.** Review prior results and
+remaining dependencies. Extend and qualify the adapter for each authorized
+case, including verified mount and UUID binding, role credentials, ACLs,
+scratch isolation, fault containment and measured write limits. Apply the
+[H4 budget and H5 boot controls](#target-commissioning) under separate
+approvals. Verify remount readback, protected fallback and present, late,
+absent, restored and wrong-device behavior. Durability through actual power
+removal remains unverified. Power loss, withdrawal and discard each need
+separate authority.
+
+**Before H6 and service activation.** Reconcile all required T evidence,
+stable repeats, cleanup and retirement of fixtures. F5 requires expendable
+media. H6 ends commissioning only. Require e.4 with reviewed launcher,
+units, independent assurance, both [actual service contexts](#actual-service-contexts)
+and rollback. Retain startup interlocks until separately authorized
+cutover with trusted time, correct storage, capacity, health and capture
+exclusivity confirmed.
 
 ### Boot without the SSD
 

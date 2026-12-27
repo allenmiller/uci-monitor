@@ -270,8 +270,8 @@ assessment. No historical analysis or resource benchmark ran for 3C.2.
 | Native guest acceptance | 152 PASS, 10 NOT_RUN and zero failures across 162 selectable records. F2.object, F2.mount, F2.restriction, G4.prefix and G3.disputed remain open for both roles. D4.unexplained and F5.withdrawal are separately gated outside the selectable count. |
 | Lab infrastructure | Kepler remains suspended at its last reported checkpoint. F2.object passed a qualification-only rehearsal. G4 stopped before registration or boot. A separate ARM64 maintenance guest handled offline filesystem reduction and checksum-verified export. |
 | Lagrange | Original microSD restored, wired SSH working, Wi-Fi disabled, RTC uninstalled, and NTP synchronized after boot. Initial wall-clock discrepancies reinforce the existing clock-readiness gates. The BX500 remains unpartitioned and unmounted. |
-| UPS and network | NUT startup corrected and cold-boot demonstrated on both cards. Home Assistant telemetry resumed through the scoped exception. Full output metering, battery-mode template suppression, sustained runtime, and automatic shutdown remain unqualified. |
-| Boot recovery | Verified full-size images and a derived image were retained. The smaller card passed all 12 operator-reported recovery checks. Image files are on one host, and independent secondary backup storage remains unestablished. |
+| UPS and network | NUT startup corrected and cold-boot demonstrated on both cards. Home Assistant telemetry resumed through the scoped exception. Both output branches metered December 27. Accuracy, relay restoration, battery-mode template suppression, sustained runtime and automatic shutdown remain unqualified. |
+| Boot recovery | Verified full-size images and a derived image were retained. The smaller card passed all 12 operator-reported recovery checks. The operator reported two successful backup jobs on December 27 after image creation. Image inclusion and restoration from those backups remain unverified. |
 | Production | Physical SSD and actual service-context acceptance remain pending. Production startup interlocks and collector cutover disposition are unchanged. |
 
 [Native verification](native-runner.md#transition-rc2-and-f2object-rehearsal) ·
@@ -321,8 +321,12 @@ NUT availability, switched Lagrange to wired-only connectivity and integrated
 Home Assistant through a scoped UniFi firewall exception. An approximately
 90-second operational transfer test passed with limited retained evidence.
 See the [measurement boundary and UPS limits](deployment.md#preliminary-ups-commissioning-and-measurement-coverage).
-The [nondestructive SSD characterization](lagrange-hardware.md#december-25-ssd-characterization)
-is complete. The SSD remains unmounted and physical-target acceptance is pending.
+The operator's [December 27 H1/H2 observations](lagrange-hardware.md#december-27-inventory-and-ssd-closeout)
+are complete with qualifications. Both UPS output branches are metered.
+The SSD remains unpartitioned and unmounted. Independent review found no
+blocking defect in the procedure and the operator approved the [H3
+design](deployment.md#telemetry-storage). The [H3 admission review](native-storage-acceptance.md#december-27-h3-admission-review)
+keeps both destructive steps on hold. Physical-target acceptance remains pending.
 The six-record Kepler pilot and 12-record A2/B1 batch are accepted.
 The 42 C1–C4 records, including all eight C4 ACL results, are accepted.
 B2 through B5 added 18 accepted records. Six E1.accounting, E3.writable
@@ -1280,7 +1284,7 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.2a.5 | [Scratch storage, lifecycle and recovery](lab-qualification.md#scratch-storage-and-recovery) | PASS with firmware limitation. Separate 88-test profile result (70 inherited, 18 new) |
 | 13.2.2e.2b | [Native acceptance runner and fixtures](native-runner.md) | Complete and published. 73 synthetic runner tests passed |
 | 13.2.2e.2c | Guest native execution | [Kepler guest results](native-runner.md#kepler-guest-results). Suspended. 152 of 162 selectable V records passed, 10 NOT_RUN. Remaining qualification and tickets require separate approval |
-| 13.2.2e.3 | Lagrange SSD commissioning and target repeats | Not run, separate authorization required |
+| 13.2.2e.3 | Lagrange SSD commissioning and target repeats | H1/H2 operator observations complete with qualifications. Native target cases remain NOT_RUN. H3 on hold pending review and separate authorization |
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.2.7 | [Debian packaging and release engineering](debian-packaging.md) | Direction approved in principle. Architecture, dependency compatibility and lifecycle decisions pending. Lifecycle acceptance in 13.4 and installation in 13.5 remain gated |
