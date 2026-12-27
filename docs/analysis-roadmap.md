@@ -59,6 +59,11 @@ in private storage.
 
 ## Incremental roadmap
 
+**Increment 2.2A is accepted with qualifications.** The
+[archive preparation checkpoint](#archive-preparation-acceptance) closes
+the input preparation portion of Increment 2. Multi-archive reporting
+remains pending.
+
 | Increment | Deliverable and acceptance boundary |
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
@@ -69,6 +74,35 @@ in private storage.
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
 | 7. Incremental processing | Process explicitly released data, track replay positions and revisions, and handle appended supplements, missed runs and restarts. For the same input, match full replay after restart or a late arrival. Live production scheduling depends on archive access and safe handoff. It is outside the offline increments. |
 | 8. Metrics, dashboards and alerting | Choose publication and UI boundaries after reporting cadence and metric definitions stabilize. Track enough history to evaluate persistence, hysteresis and suppression before delivery. Replay known incidents, noise and gaps and test maintenance, data freshness, repeated alerts and clear transitions. Report false positives and evidence gaps before enabling external notification. |
+
+### Archive preparation acceptance
+
+The operator accepted Increment 2.2A after independent review. The
+[archive preparation library](analysis.md#explicit-archive-preparation)
+verifies explicitly selected offline inputs, reconciles equivalent base
+representations and keeps supplements separate. Each source supports
+repeatable traversal with original record bytes and source positions.
+
+The implementation checkpoint recorded 142 passing analytical tests
+(114 existing and 28 replay cases) and 1,158 passing application and
+deployment synthetic tests. Closeout reused those results. The new
+same-size mutation test passed independently and again in the **29 passing
+replay module tests**. With filesystem metadata checks disabled after
+preparation, the final SHA-256 comparison detected the changed source
+and blocked successful context exit.
+
+Acceptance includes the [resource, verification, iteration and gzip
+qualifications](analysis.md#snapshot-and-temporary-storage). Resource
+limits and the remaining supplementary tests are deferred. Increment 2.2B
+still needs to reconcile device and observation identity, acquisition
+order and continuity. The two-day historical check requires separate
+authorization.
+
+**Increment 2.2C publication requirement.** A multi-archive report may
+publish `complete` only after the replay context exits successfully,
+including final source and spool verification and spool cleanup. Any
+failure during verification or cleanup must prevent successful publication,
+even if all report artifacts already exist.
 
 ### Batch event semantics
 

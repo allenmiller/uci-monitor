@@ -13,6 +13,13 @@ def _invalid_constant(value):
     raise ValueError("Nonfinite JSON number")
 
 
+def _unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON key")
+    return obj
+
+
 def capture_timestamp(value):
     """Convert decimal epoch seconds to UTC without an intermediate float."""
     seconds = Decimal(str(value))
@@ -27,6 +34,24 @@ def capture_timestamp(value):
     if pd.isna(stamp):
         raise ValueError("Invalid timestamp")
     return stamp
+
+
+def parse_record(line, number, *, strict=False):
+    """Return UTC capture time and the original envelope, with safe diagnostics."""
+    try:
+        record = json.loads(
+            line.decode("utf-8") if strict else line,
+            parse_float=Decimal, parse_constant=_invalid_constant,
+            object_pairs_hook=_unique_object if strict else None,
+        )
+        stamp = capture_timestamp(record["capture"]["timestamp"])
+        if not isinstance(record["document"], dict):
+            raise ValueError
+        if strict and "header" in record and not isinstance(record["header"], dict):
+            raise ValueError
+    except (ValueError, InvalidOperation, TypeError, KeyError, OverflowError, RecursionError):
+        raise ValueError(f"Invalid archive record at line {number}") from None
+    return stamp, record
 
 
 class ArchiveSnapshot:
@@ -74,23 +99,14 @@ class ArchiveSnapshot:
                         raise OSError("Archive shortened during analysis")
                     self.ignored_tail_bytes = len(line)
                     break
-                try:
-                    record = json.loads(
-                        line, parse_float=Decimal, parse_constant=_invalid_constant
-                    )
-                    stamp = capture_timestamp(record["capture"]["timestamp"])
-                    doc = record["document"]
-                    if not isinstance(doc, dict):
-                        raise ValueError
-                except (ValueError, InvalidOperation, TypeError, KeyError, OverflowError):
-                    raise ValueError(f"Invalid archive record at line {number}") from None
+                stamp, record = parse_record(line, number)
 
                 if number == 1:
                     self.first = self.start = self.end = stamp
                 self.last = stamp
                 self.start = min(self.start, stamp)
                 self.end = max(self.end, stamp)
-                yield stamp, doc
+                yield stamp, record["document"]
 
     def report(self):
         print(f"Archive snapshot bytes: {self.size:,}")

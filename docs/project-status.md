@@ -19,6 +19,20 @@ original and corrected historical JSON summaries were byte-identical.
 The report is accepted for one frozen, uncompressed JSONL input. Native
 acceptance and deployment prerequisites retain the dispositions below.
 
+### Analytics Increment 2.2A acceptance
+
+The operator accepted [archive reconciliation and frozen-input preparation](analysis-roadmap.md#archive-preparation-acceptance)
+with the documented [review qualifications](analysis.md#snapshot-and-temporary-storage).
+The library verifies explicit offline selections and supports repeated
+traversal of each source. The health report still takes one frozen JSONL.
+
+At closeout the same-size source mutation test passed independently with
+metadata checks disabled and again among all 29 passing replay tests.
+The 142 analytical and 1,158 application and deployment test passes
+remain prior evidence. No historical replay or native acceptance run
+was performed for this checkpoint. Deployment prerequisites and native
+acceptance dispositions remain unchanged.
+
 ### Implementation and operational evidence
 
 - **Collection and archival.** The live collector streams gateway tcpdump

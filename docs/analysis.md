@@ -9,8 +9,9 @@ cadence, saturation and possible event loss** is complete and operationally vali
 The [A5.2.4 feasibility assessment](findings/2026-12-16-docsis-event-sequences.md)
 is complete. It adds no production command.
 
-Each script analyzes one uncompressed JSONL archive per invocation. It does not
-discover compressed archives or combine daily and supplemental files.
+Each reporting command analyzes one uncompressed JSONL archive per invocation.
+The separate [archive preparation library](#explicit-archive-preparation)
+can verify a selected set of daily inputs for later replay.
 Use an authorized offline copy and keep inputs and derived reports private.
 No collector or gateway connection is required.
 
@@ -26,6 +27,7 @@ commands produce offline reports from a single archive prefix.
 | Capability | Implemented behavior and evidence boundary |
 |---|---|
 | Archive quality and coverage | `archive_reader.py` bounds replay by file identity and byte length, ignores an unterminated tail, rejects malformed complete records, and reports file-order and chronological bounds. It assumes append-only input and has no cross-file continuity audit. |
+| Explicit archive preparation | `archive_replay.py` reconciles selected base representations and freezes each logical source for repeated traversal. Observation ordering and multi-archive reporting remain pending. |
 | RF and channel statistics | `rf_statistics.py` extracts SC-QAM and OFDM/OFDMA observations, reports active-channel counts, duplicate rows, per-frequency availability, power and SNR statistics, and produces CSV and plots. Availability measures observations from the archive. |
 | Channel transitions | `rf_transitions.py` groups complete, rounded upstream power vectors into acquisition-order runs, treats missing vectors as unknown, breaks runs on gaps or nonpositive intervals, and compares downstream regimes where measurements overlap. Transition windows bound observations. |
 | Codeword counters | `codeword_errors.py` reports eligible adjacent downstream SC-QAM deltas, rates, fractions and coverage, with per-frequency, interval and window summaries. Invalid or missing endpoints, reassignment, uptime decrease, counter decrease and excessive gaps are excluded. |
@@ -55,6 +57,122 @@ validated packages are pandas 3.1.2, NumPy 2.5.5 and Matplotlib 3.11.2.
 JupyterLab 4.7.0 is optional for exploration. It can be installed separately
 with `.venv-analysis/bin/python -m pip install jupyterlab==4.7.0`.
 Collector dependencies remain in `requirements.txt`.
+
+## Explicit archive preparation
+
+Increment 2.2A provides a Python context manager for explicitly selected,
+immutable offline copies. The example assumes synthetic files in a trusted
+private directory. The caller supplies the paths. No directory is scanned
+for additional inputs.
+
+```python
+from datetime import date
+from pathlib import Path
+from analysis.archive_replay import prepare_archives
+
+root = Path("private-synthetic")
+paths = [root / "inform-2025-01-01.jsonl.gz",
+         root / "inform-2025-01-01.late.jsonl",
+         root / "inform-2025-01-02.jsonl"]
+with prepare_archives(paths, expected_range=(date(2025, 1, 1), date(2025, 1, 2)),
+                      temp_dir=root) as snapshot:
+    inventory = snapshot.manifest()
+    for archive in snapshot.archives:
+        count = sum(1 for _ in snapshot.records(archive))
+        assert count == archive.record_count
+```
+
+Treat the results as provisional until the context exits successfully.
+Keep the inventory and all source material private. The library writes no
+report or persistent manifest.
+
+### Selection and integrity
+
+Select at most one singly linked regular file per UTC day and filename
+form. Duplicate paths, symlinks, scratch and recovery names, noncanonical
+dates and multiple copies of the same form fail selection. An empty
+selection also fails.
+
+| Selected form for `inform-YYYY-MM-DD` | Handling |
+|---|---|
+| `.jsonl` alone | Use the original as the base. |
+| `.jsonl.gz` alone | Verify gzip decoding and trailers through EOF. Equivalence to an original remains unknown. |
+| Both base forms | Require equal decompressed length and SHA-256 against the original. Read the gzip as one logical base. A conflict fails preparation. |
+| `.late.jsonl` | Require the corresponding gzip in the selection. Keep the supplement as a separate logical source. Omission of the gzip establishes only an incomplete selection. |
+
+An optional inclusive pair of UTC dates must enclose every selected day.
+Otherwise the inventory spans the first through last selected dates.
+`range_supplied` distinguishes those cases. Dates in `unselected_dates`
+have no selected input. Their presence on disk and collection coverage
+remain unknown. An empty logical archive has zero records and still
+appears in the inventory.
+
+Each LF-terminated record must be UTF-8 JSON with unique keys, a usable
+decimal epoch capture timestamp on the named UTC day and an object-valued
+document. A supplied header must be an object. Missing modem and session
+identities remain unknown. An unterminated plain suffix contributes to
+byte counts and hashes but is excluded from traversal, even if it parses.
+Published gzip content with such a suffix fails. No input is repaired.
+
+### Identity and traversal
+
+`manifest()` records each physical file's canonical name, filesystem
+identity, timestamps, byte count and SHA-256. Each logical source records
+its selected representation, decompressed size and SHA-256, record and
+ignored-byte counts, `gzip_verified` and `original_equivalence_verified`.
+The latter is true only for a verified pair. The versioned `batch_id`
+hashes the ordered UTC days, roles, decompressed lengths and digests.
+It is stable across copies, gzip encodings, input argument permutations
+and inventory range changes. A changed suffix or added supplement changes
+the identity.
+
+Inventory order is UTC day, then base before supplement. Within one
+archive, `records(archive)` yields the one-based line number, zero-based
+decompressed byte offset and original bytes including LF. Traversal can
+be repeated inside the context. Use `archive_reader.parse_record` with
+`strict=True` to retrieve the capture time and complete envelope.
+Inventory order establishes no cross-file acquisition order. The library
+preserves repeated observations. Device reconciliation, observation
+identity, continuity, batch event handling and report integration remain
+outside this checkpoint.
+
+### Snapshot and temporary storage
+
+Increment 2.2A was [accepted with qualifications](analysis-roadmap.md#archive-preparation-acceptance)
+for controlled offline inputs. The gzip reader accepts valid concatenated
+members as one decompressed stream and permits trailing zero padding.
+Padding contributes to the physical digest only. Concatenated members
+have synthetic coverage. The padding behavior was confirmed by source
+review.
+
+Preparation records all selected file identities and sizes before copying,
+bounds reads to those sizes and checks path and descriptor metadata.
+`verify()` checks the spool and rehashes every selected file, including
+any retained original. It runs before the caller receives the snapshot
+and again on normal context exit. Detected appends, replacements, removals,
+truncations or edits invalidate the run. Final verification is sequential.
+An earlier file can change while a later one is being checked. Inputs are
+individually frozen without a writer lock or atomic cross-file snapshot.
+Use trusted parent directories.
+
+Finish all traversal inside the replay context. Single-threaded callers
+can interleave iterators. Concurrent threaded traversal is unsupported.
+Starting traversal after closure raises `ReplayError`. Resuming a suspended
+iterator after closure can raise the underlying file's `ValueError` on
+its next read.
+
+Allow temporary space for one decompressed copy of each logical source,
+including tails. Preparation reads a whole decompressed line or trailing
+fragment into memory. There is no enforced record size or temporary
+storage limit, so a large line can exhaust memory and highly compressed
+input can exhaust disk space. Repeated traversal avoids further decompression.
+The seekable `TemporaryFile` requests owner-only access and uses an unnamed
+or immediately unlinked file on Linux and macOS. Supply a trusted private
+`temp_dir` or ensure the system temporary location is appropriate.
+Normal exit and handled failures close the spool. Abrupt termination
+can bypass final verification and application cleanup. The OS normally
+reclaims unlinked storage when the last descriptor closes. Secure erasure
+and cleanup after a system crash are not guaranteed.
 
 ## Producing reports
 
