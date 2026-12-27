@@ -154,8 +154,33 @@ and all 282 isolated analytical tests passed. Documentation closeout reused
 these results without rerunning any suites. The 1,158 application and
 deployment passes remain prior evidence. Native acceptance remains
 152 PASS, 10 NOT_RUN and zero failures across 162 records. No historical
-analysis ran for 3A. Increment 3B has not started. Cross-observation identity
-and temporal compatibility require separate reconciliation policy approval.
+analysis ran for 3A.
+
+### Analytics Increment 3B.1 · Synthetic occurrence reconciliation
+
+**Accepted with qualifications.** The operator accepted the bounded
+[in-memory engine](../analysis/docsis_reconciliation.py) after independent
+review of the complete six-file candidate found no blocking defects.
+It validates the declared observation population and temporal evidence,
+accounts for all sightings and counts qualified candidates. Conflicting
+families retain diagnostic memberships and contribute no candidates.
+Existing sighting products and both continuity policies remain unchanged.
+
+The reviewer independently ran the finite reference models separately from
+production reconciliation and reproduced both sets of aggregate results.
+The [acceptance record](analysis-occurrences.md#acceptance-of-increment-3b1)
+preserves the findings, fingerprints and limitations.
+
+In the earlier Codex verification, all 20 focused tests and both exhaustive
+tests passed. The engine matched the expected per-case results across 343
+assignment sequences and 1,000 temporal sequences. All 304 isolated analytical
+tests passed. Closeout reused this evidence without rerunning suites. The
+1,158 application and deployment passes remain prior evidence. Native
+acceptance remains 152 PASS, 10 NOT_RUN and zero failures across 162 records.
+
+Historical applicability and resource requirements remain unverified.
+Increment 3C is the next decision gate. Integration and first-observation
+attribution remain pending. No 3C work has started.
 
 ### Implementation and operational evidence
 
