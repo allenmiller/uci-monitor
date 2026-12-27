@@ -9,26 +9,27 @@ cadence, saturation and possible event loss** is complete and operationally vali
 The [A5.2.4 feasibility assessment](findings/2026-12-16-docsis-event-sequences.md)
 is complete. It adds no production command.
 
-Each reporting command analyzes one uncompressed JSONL archive per invocation.
+The [multi-archive command](#multi-archive-health-report) analyzes an
+explicit batch. The single-file commands still take one uncompressed JSONL.
 The separate [archive preparation library](#explicit-archive-preparation)
 verifies selected daily inputs for [logical observation replay](#logical-observation-replay).
 Use an authorized offline copy and keep inputs and derived reports private.
 No collector or gateway connection is required.
 
 The [analysis readiness review and implementation plan](analysis-roadmap.md)
-records the accepted connection-health report and separates its scope from
-later analytics increments.
+records the acceptance boundaries for both health reports and the
+remaining analytical work.
 
 ## Implemented capabilities
 
-This inventory includes the December 26 frozen-window report. The
-commands produce offline reports from a single archive prefix.
+This inventory includes the accepted frozen-window and multi-archive reports.
 
 | Capability | Implemented behavior and evidence boundary |
 |---|---|
 | Archive quality and coverage | `archive_reader.py` bounds replay by file identity and byte length, ignores an unterminated tail, rejects malformed complete records, and reports file-order and chronological bounds. It assumes append-only input and has no cross-file continuity audit. |
 | Explicit archive preparation | `archive_replay.py` reconciles selected base representations and freezes each logical source for repeated traversal. |
-| Logical observation replay | `observation_replay.py` reconciles identified records, preserves source positions and qualifies ordering and adjacent comparisons. Multi-archive reporting remains pending. |
+| Logical observation replay | `observation_replay.py` reconciles identified records, preserves source positions and qualifies ordering and adjacent comparisons. |
+| [Multi-archive report](#multi-archive-health-report) | `batch_report.py` publishes private summaries, figures and a completion manifest. Increment 2.2C.3 is accepted with qualifications. |
 | [Batch computation](#batch-computation) | `batch_health.py` returns private observation statistics and globally qualified measurements in memory. Increment 2.2C.1 is accepted with qualifications. |
 | [Source-local computation](#source-local-computation) | Increment 2.2C.2 is accepted with qualifications. It provides optional interval results per logical source and counts comparison overlap. |
 | RF and channel statistics | `rf_statistics.py` extracts SC-QAM and OFDM/OFDMA observations, reports active-channel counts, duplicate rows, per-frequency availability, power and SNR statistics, and produces CSV and plots. Availability measures observations from the archive. |
@@ -310,7 +311,8 @@ without retaining decoded documents. The [spool qualifications](#snapshot-and-te
 still apply. Under the [multi-archive report requirements](analysis-roadmap.md#multi-archive-report-requirements),
 publication of `complete` must wait for successful replay-context exit,
 including final source and spool integrity verification and spool cleanup.
-The library produces no multi-archive report or batch DOCSIS totals.
+The [report command](#multi-archive-health-report) consumes the library
+results. Batch DOCSIS evidence remains limited to sightings.
 
 ### Batch computation
 
@@ -441,9 +443,9 @@ loss nor distinct occurrences, first-seen times or event rates follow.
 Memory grows with observations, readings, sightings and interval results.
 Channel runs can scale with observations times distinct frequencies.
 Decoded inputs also require [temporary storage](#snapshot-and-temporary-storage).
-Production resource bounds remain unestablished. The historical coverage
-assessment stopped before measurement validation, so historical usefulness
-of the batch measurements remains unverified.
+Production resource bounds remain unestablished. The [historical assessment](analysis-integration.md#historical-acceptance-gate)
+validated global suppression. Successful global counter comparisons
+remain unverified on historical inputs.
 
 ### Source-local computation
 
@@ -508,20 +510,164 @@ add local measurements across sources or to the global values. Any
 missing source, alignment error or failed computation prevents return.
 See the [synthetic evidence and limits](analysis-integration.md#source-local-computation-checkpoint).
 
-### Approved batch reporting design
+## Multi-archive health report
 
-Both computation stages are accepted with qualifications. Report
-integration and historical measurement acceptance remain pending.
-The separate entry point and
-versioned schema will distinguish [four analytical domains](analysis-integration.md#four-analytical-domains).
-The design requires opt-in source-local analysis. When requested, all
-per-source results and figures must finish before the report can complete.
+**Increment 2.2C.3 · [Accepted with qualifications](analysis-integration.md#report-integration-checkpoint).**
+The [command](../analysis/batch_report.py)
+uses one reconciled plan and keeps [four analytical domains](analysis-integration.md#four-analytical-domains)
+separate. This closes Increment 2.2. In the authorized historical window,
+source-local reporting exposed useful interval measurements even though
+ordering ambiguity suppressed every global comparison. Each local total
+describes only its own projection. Keep it separate from all other totals.
+
+```text
+.venv-analysis/bin/python -m analysis.batch_report ARCHIVE [ARCHIVE ...]
+    --output-dir NEW_DIRECTORY [--temp-dir PRIVATE_DIRECTORY]
+    [--expected-range FIRST LAST] [--timezone ZONE]
+    [--max-gap-seconds SECONDS] [--capacity LINES]
+    [--reference-frequencies MHz[,MHz...]] [--slot-inventory FILE]
+    [--source-local]
+```
+
+Supply [canonical inputs](#explicit-archive-preparation) individually.
+No files are discovered. FIRST and LAST are inclusive UTC dates in
+`YYYY-MM-DD` form. Without them the inventory spans the selected days.
+Unselected dates are unobserved. Use an existing trusted private parent
+for the new output directory and a private location for the temporary
+spool. The default uses the system temporary directory. The event zone
+defaults to `America/Los_Angeles`, the comparison limit to 60 seconds and
+the assumed log capacity to 20 lines. The transition limit stays at 60 s.
+
+### Reproducible synthetic example
+
+From the repository root with the [analysis environment](#environment-and-tests)
+installed, generate one gzip base, one supplement and their slot evidence.
+
+```bash
+work=$(mktemp -d)
+export MPLBACKEND=Agg
+.venv-analysis/bin/python -m tests_analysis.measure_batch_report --example-dir "$work/inputs"
+.venv-analysis/bin/python -m analysis.batch_report \
+  "$work/inputs/inform-2025-01-01.jsonl.gz" \
+  "$work/inputs/inform-2025-01-01.late.jsonl" \
+  --output-dir "$work/report" --temp-dir "$work" \
+  --expected-range 2025-01-01 2025-01-01 --timezone UTC \
+  --max-gap-seconds 60 --capacity 3 \
+  --slot-inventory "$work/inputs/slots.json" --source-local
+printf '%s\n' "$work/report"
+```
+
+The [synthetic example](analysis-integration.md#report-integration-checkpoint)
+has 48 logical observations and 43 complete global comparisons. To exercise
+global-only reporting, repeat the report command with a fresh output path,
+omit `--source-local` and optionally supply `--reference-frequencies 387,393`.
+
+### Verified slot evidence
+
+The optional UTF-8 JSON file maps each verified channel type to an
+inventory and a caller attestation. For example, the synthetic input uses
+
+```json
+{
+  "DS-SCQAM": {
+    "slots": [1, 2],
+    "evidence_source": "synthetic-example",
+    "applies_to_selected_device": true,
+    "utc_dates": ["2025-01-01", "2025-01-01"]
+  }
+}
+```
+
+Use a non-sensitive evidence reference of 1–80 ASCII letters, digits,
+periods, underscores or hyphens. The device attestation must be true and
+the inclusive date bounds must cover every selected archive day. The
+caller must independently establish the [inventory](#batch-computation)
+for that device, channel type and window. A stale assertion can produce
+false confirmed absences. Omit unverified channel types.
 
 The [batch reference rule](analysis-integration.md#fixed-downstream-sc-qam-reference)
 separates unavailable channel inventories from confirmed absence. One
 fixed reference applies across interval domains. The [measurement counts](analysis-integration.md#codeword-measurement-accounting)
 separate continuity eligibility, channel validation and valid comparisons.
-The single-file commands and reference rules below remain unchanged.
+An explicit reference selects frequencies without asserting inventory
+completeness. Without verified complete downstream tables or an explicit
+reference, counter measurements are unavailable.
+
+### Batch schema and completion
+
+The [JSON schema](../analysis/batch_summary.py) uses `schema` =
+`uci-monitor.batch-health` and `schema_version` = 1. Keep all results private.
+
+| Section | Meaning |
+|---|---|
+| `provenance`, `parameters`, `policies` | Physical and logical inventories with digests, lengths, ignored tails, batch ID, revision and dirty state, zone, limits, explicit reference, verified slots, supporting evidence and independent continuity versions. |
+| `observations` | One array of batch points, capture order and extrema, RF tables, measurements, fixed reference, log snapshots and repeated sightings. A point key combines batch ID, observation policy version and zero-based index. |
+| `global_intervals` | Directed pairs use original `left` and `right` point indexes. Retain suppressed pairs, eligible durations, exclusions, runs, complete and per-frequency measurements, peaks and rolling-log coverage. |
+| `source_intervals` | Null when disabled. Otherwise one entry per logical source, ordered by zero-based inventory index. Each has the full source key, projected point indexes and independent results. Local pairs carry `local_sources` and the exact matching `global_candidate` or null. |
+| `pair_overlap` | Null when disabled. Otherwise [directed comparison populations](#source-local-computation) before measurement checks. Never add local measurements across sources or into global totals. |
+| `requested_scope`, `completed_scope`, `run_id` | Requested and computed domains and source indexes, bound to one invocation. The summary alone cannot certify publication. |
+
+Counters are exact JSON integers. Read them with an arbitrary-precision
+integer parser. Decimal measurements and frequency identities use decimal
+strings. UTC timestamps include the offset and available fractional precision.
+RF floating-point statistics remain finite JSON numbers. Tuples become
+arrays and sets become sorted arrays. Channel maps use rows with
+`channel_type`, `frequency_mhz` and `value`. Frequency-only maps use
+`frequency_mhz` and `value`. Source keys contain day, role, decoded bytes
+and digest. Unsupported values and nonfinite numbers fail serialization.
+Null denotes unavailable values, including zero-denominator ratios.
+Check coverage, `unavailable_reason`, reference selection and exclusions
+before interpreting numeric zero.
+
+Read transition spans alongside the eligible comparison count. A single
+observation gives a zero-second span and no measured dwell time. It cannot
+establish that the channel stayed unchanged. Gap-limit counts cover only
+continuity-eligible pairs. A suppressed boundary can span a long break even
+when no eligible gap exceeds the limit. Treat negative SC-QAM and zero OFDM
+SNR values as device reports whose physical interpretation remains unresolved.
+
+The [Markdown summary](../analysis/batch_markdown.py) links the
+[figures](../analysis/batch_figures.py). Interval marks use endpoint UTC.
+The ring identifies the largest complete increment. Exclusion lanes can
+overlap. Each local figure uses its own capture span. Capture and reconstructed
+times occupy separate lanes. Larger coincident markers indicate repeated
+sightings with capped size. Unusable and out-of-span reconstructions remain
+counted. Dense marks can overlap. Repeated DOCSIS sightings do not establish
+distinct event occurrences or event rates. Codeword fractions cannot
+establish packet loss, and timing alone cannot establish causation.
+The exclusion panel covers continuity, codeword comparisons and the gap
+limit. Rolling-log and transition eligibility are reported separately in
+the summaries. When no log lines are visible, the figure distinguishes
+observed empty snapshots from missing or invalid evidence.
+
+Each successful invocation creates a fresh owner-only directory. The atomic
+`report-status.json` declares the scope and filenames at `in_progress`.
+Required artifacts are `health-summary.md`, `health-summary.json`,
+`rf-overview.png`, `codewords-and-events.png` and, when requested,
+`source-000-intervals.png` onward, including empty or fully suppressed
+sources. Successful replay verification and cleanup precede rendering.
+The writer checks the exact inventory and rereads sizes and SHA-256 digests
+against the generated bytes. It validates the serialized completion manifest
+in a closed temporary file, including the schema, both scopes, ordered source
+indexes and required inventory. Scope flags must be Booleans. Schema version,
+source indexes and byte counts must be integers.
+
+Atomic replacement of the status with `complete` commits the report.
+The command requires no further readback or cleanup after replacement.
+If publication fails beforehand and recording `failed` also fails, an
+absent or `in_progress` manifest leaves the report incomplete. Process
+exit and filesystem publication are separate events. External termination
+immediately after replacement can leave a complete manifest without an
+observed successful exit.
+
+Require exit zero and retain the run ID independently for later checks.
+Call `analysis.batch_report.verify_report(Path(directory), expected_run_id)`
+using the recorded ID. A failed check, stale ID, absent or unreadable
+manifest, incomplete disposition or inventory mismatch invalidates the
+report. Both writer and reader verify files sequentially. Keep the report
+directory unchanged by other processes throughout generation and verification.
+These checks provide no atomic snapshot across files. A failed run may leave partial
+artifacts and a safe failure stage. Retry only in a fresh directory.
 
 ## Producing reports
 

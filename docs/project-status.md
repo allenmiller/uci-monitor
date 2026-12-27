@@ -24,7 +24,7 @@ acceptance and deployment prerequisites retain the dispositions below.
 The operator accepted [archive reconciliation and frozen-input preparation](analysis-roadmap.md#archive-preparation-acceptance)
 with the documented [review qualifications](analysis.md#snapshot-and-temporary-storage).
 The library verifies explicit offline selections and supports repeated
-traversal of each source. The health report still takes one frozen JSONL.
+traversal of each source. The single-file report still takes one frozen JSONL.
 
 At closeout the same-size source mutation test passed independently with
 metadata checks disabled and again among all 29 passing replay tests.
@@ -50,13 +50,13 @@ tests. The combined suite was not rerun during 2.2B closeout.
 The [two-day coverage assessment](analysis-roadmap.md#historical-comparison-coverage-assessment)
 found that independent source order suppressed every batch comparison
 despite known device identity. Separate source replays recovered
-substantial candidate coverage. Measurement validity remains untested
-for that window.
+substantial candidate coverage. The later [report assessment](analysis-integration.md#historical-acceptance-gate)
+checked measurements in that window.
 
 ### Analytics Increment 2.2C design acceptance
 
 The [multi-archive health report design](analysis-integration.md) is
-**approved with clarifications**. The current report still analyzes one frozen input.
+**approved with clarifications**. The single-file command remains available.
 
 ### Analytics Increment 2.2C.1 acceptance
 
@@ -75,8 +75,7 @@ No additional tests or historical replays ran during review or closeout.
 The [acceptance record](analysis-integration.md#batch-computation-checkpoint)
 retains the caller's responsibility for slot inventory evidence, the
 deferred SQ-01 rejection-label issue and the limits of synthetic validation.
-Historical measurement usefulness and production resource bounds remain
-unverified.
+This checkpoint used synthetic inputs only.
 
 The [three review stages](analysis-roadmap.md#multi-archive-report-requirements)
 cover batch computation, required opt-in source-local analysis and report
@@ -102,9 +101,42 @@ reused this evidence without additional tests or benchmarks. The 1,158
 application and deployment passes remain prior evidence. Native acceptance
 remains 152 PASS, 10 NOT_RUN and zero failures across 162 records.
 
-Both computation stages are accepted with qualifications. Report
-integration and historical measurement acceptance remain pending.
-Historical usefulness and production resource bounds remain unverified.
+Both computation stages are accepted with qualifications. Historical
+validation followed during report integration. Production resource bounds
+remain unestablished.
+
+### Analytics Increment 2.2C.3 report integration
+
+**ACCEPTED WITH QUALIFICATIONS.** The operator accepted 2.2C.3 and closed
+**Analytics Increment 2.2**. The separate [multi-archive command](analysis.md#multi-archive-health-report)
+generates private Markdown and versioned JSON summaries, RF and interval
+figures, and a completion manifest. Opting into source-local analysis
+requires a separate interval figure for every logical source. DOCSIS
+reporting counts sightings including repeats. The accepted single-file
+command and both analytical computation stages remain unchanged.
+
+The initial checkpoint passed 21 reporting tests and 258 isolated analytical
+tests. After [review corrections](analysis-integration.md#independent-review-corrections),
+nine targeted checks and all 266 isolated analytical tests passed. Both
+synthetic reports retained their numerical JSON results. The four bounded
+report measurements predate the corrections. Supplementary independent
+review resolved F-01, F-02 and Q-01 through Q-03 and found the corrected
+report ready for historical acceptance.
+
+The [historical assessment](analysis-integration.md#historical-acceptance-gate)
+passed with qualifications. One authorized execution reproduced complete
+global suppression while revealing useful differences between source-local
+error bursts. The accepted ordering and continuity policy is unchanged.
+Independent reconciliation found no unexplained numerical discrepancies
+or artifact integrity failures. Acceptance covers only that window.
+Successful historical global counter comparisons, modern cross-midnight
+sessions and supplemental archives remain unverified.
+
+The next planned analytical increment is [batch DOCSIS occurrence reconciliation](analysis-roadmap.md#batch-event-semantics).
+Production readiness, Lagrange deployment and native acceptance remain
+separate. The 1,158 application and deployment passes remain prior evidence.
+Native acceptance remains 152 PASS, 10 NOT_RUN and zero failures across
+162 records. Closeout reused the existing results without further execution.
 
 ### Implementation and operational evidence
 

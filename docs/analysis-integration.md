@@ -5,11 +5,12 @@
 qualifications against published design revision
 `062fbbc5c322968b51c4a191c9db95e405d5d211`.
 [Increment 2.2C.2](#source-local-computation-checkpoint) is also accepted
-with qualifications. Both computation stages are complete. Report integration
-and historical measurement acceptance remain pending. The current
-[health report](analysis.md#frozen-window-connection-health-summaries)
-still takes one frozen, uncompressed input. This design adds no command,
-changes no accepted policy and authorizes no historical run.
+with qualifications. The operator accepted [2.2C.3 reporting](#report-integration-checkpoint)
+and **closed Increment 2.2 with qualifications** after supplementary
+independent review and the [bounded historical assessment](#historical-acceptance-gate).
+The [single-file report](analysis.md#frozen-window-connection-health-summaries)
+still takes one frozen, uncompressed input. Accepted analytical policies
+remain unchanged.
 
 ## Evidence and decision
 
@@ -21,12 +22,13 @@ pair was suppressed. Running the accepted policy on each source separately
 recovered substantial candidate coverage. No mathematical counterexample
 or implementation defect was found.
 
-That assessment stopped before measurement validation. It establishes
-neither usable counter coverage nor typical behavior across other windows.
+That first assessment stopped before measurement validation. The later
+report assessment demonstrated useful local measurements in the same
+window. Neither assessment establishes typical coverage across windows.
 Input identities, exact measurements and supporting evidence remain private.
 
 **Approved scope.** Every successful report must show observation summaries
-and actual batch coverage. Increment 2.2C must deliver opt-in source-local
+and actual batch coverage. Increment 2.2C provides opt-in source-local
 analysis. An empty batch interval panel stays empty even when a local panel
 has measurements. The accepted global ordering and continuity policy
 remains unchanged.
@@ -301,10 +303,10 @@ cross-archive reconciliation to [Increment 3](analysis-roadmap.md#batch-event-se
 | 2.2C.2 · Source-local computation | Add the reviewed source projections, forced-interior check, local policy and pair membership accounting. Reuse product validators behind explicit domain selection. | Show local independence from tie-breaking, separate denominators and unchanged global results with local analysis enabled or disabled. |
 | 2.2C.3 · Report integration | Deliver the separate batch entry point, versioned summaries, figures, provenance and completion inventory. Include clearly labeled per-source sections and figures whenever requested. | Demonstrate artifact integrity, visual clarity and failure behavior, followed by separately authorized historical validation. |
 
-**2.2C.1 is an intermediate computation checkpoint.** It cannot close
-Increment 2.2C. The source-local capability in 2.2C.2 is required even
-though users choose whether to enable it for each run. Omitting this
-stage requires subsequent explicit review and approval.
+**2.2C.1 was an intermediate computation checkpoint.** Acceptance of
+2.2C also required source-local computation and report integration.
+Users choose whether to enable local reporting for each run. Removing
+the capability requires explicit review and approval.
 
 - [RF statistics](../analysis/rf_statistics.py) currently opens a path or
   accepts an `ArchiveSnapshot`. Separate row extraction from that wrapper,
@@ -329,7 +331,7 @@ stage requires subsequent explicit review and approval.
   Keep their single-file behavior intact.
 - Reuse decimal serialization, revision lookup and atomic status writing
   from [health reporting](../analysis/health_report.py) and UTC axis helpers
-  from [health figures](../analysis/health_figures.py). The current interval
+  from [health figures](../analysis/health_figures.py). The single-file interval
   figure cannot distinguish order suppression from incomplete references.
   Give the batch renderer explicit domain, reason and measurement fields.
 
@@ -387,7 +389,7 @@ its coverage counts. Record requested and completed scopes separately.
 independent review and final diff review confirmed resolution of all four
 findings. No blocking defects remain. Acceptance covers the
 [batch library](analysis.md#batch-computation) for observations and
-globally qualified intervals. Increment 2.2C remains open.
+globally qualified intervals. This was the first of three required stages.
 
 | Review finding | Accepted correction |
 |---|---|
@@ -429,8 +431,8 @@ The following results apply to synthetic fixtures only.
 - **SQ-01 · Deferred.** When competing non-active rows claim one slot,
   their order can change the rejection label. Measurement eligibility
   and numerical totals are unchanged.
-- Historical measurement usefulness remains unverified. Production resource
-  bounds remain unestablished.
+- This computation checkpoint used synthetic inputs only. Production
+  resource bounds remain unestablished.
 
 ### Source-local computation checkpoint
 
@@ -496,8 +498,8 @@ without running additional tests or benchmarks.
   shared eligible local pair under global ambiguity. The other would check
   propagation through successive auxiliary vertices with shared anchors.
 - The [verified slot evidence contract and SQ-01](#batch-computation-checkpoint)
-  still apply. Historical measurement usefulness remains unverified and
-  production resource bounds remain unestablished. Synthetic computation
+  still apply. Historical validation followed at the reporting stage.
+  Production resource bounds remain unestablished. Synthetic computation
   measurements cannot qualify real telemetry workloads or report rendering.
 
 **2.2C.3 handoff.** Keep one reconciled replay plan and one fixed batch
@@ -515,8 +517,8 @@ final source and spool verification and spool cleanup.
 
 ### Verification across all stages
 
-The remaining checks apply at the corresponding review stages. Historical
-validation still requires separate authorization.
+These checks define the synthetic review criteria. Historical evidence
+is scoped separately in the [acceptance record](#historical-acceptance-gate).
 
 | Synthetic fixture | Required assertion |
 |---|---|
@@ -642,26 +644,138 @@ filesystem caches, other temporary allocations or future report sizes.
 Larger inventories, wider channel tables and longer logs remain untested
 by this harness. No production capacity or latency guarantee follows.
 
+### Report integration checkpoint
+
+**Increment 2.2C.3 · ACCEPTED WITH QUALIFICATIONS.** The [batch command and schema](analysis.md#multi-archive-health-report)
+use the accepted computation library without changes. One successful
+`analyze_batch` call covers the entire requested scope, including final
+input and spool verification and cleanup. A separate inventory derived
+from explicit day and role selections determines the required local
+filenames before computation. The report reconciles those selections and
+full local identities with the verified result. JSON and Markdown share
+one structured summary. Figures consume the same detached measurements.
+
+At the initial checkpoint all 21 [synthetic reporting tests](../tests_analysis/test_batch_report.py)
+passed separately and the isolated analytical suite passed all 258 tests.
+These results complement the preceding 237 tests, 78,240 gap checks with
+zero mismatches and 20 computation-only resource runs.
+
+| Synthetic check | Verified evidence |
+|---|---|
+| [Reproducible example](analysis.md#reproducible-synthetic-example) | 30 base and 20 supplemental records share two anchors. The 48 observations yielded 47 global candidates, 46 eligible, 43 complete, two partial and one unavailable. One sequence jump was suppressed. |
+| Reference and peak | 94 potential, 92 eligible, 90 checked and 88 valid slots. Complete totals were 9,460 received and 80 uncorrectable over 430 s. The largest increment was 72 over 10 s, or 7.2/s. The 387 MHz result included partial pairs and retained 4,500 received. |
+| Membership and sightings | 47 eligible local memberships represented 46 distinct directed pairs. One pair appeared in both sources. Capture and reconstructed markers represented 101 log sightings with repeats. |
+| Independent legacy chains | All three global candidates were suppressed. Global totals and peak stayed unavailable. Separate local received increments were 20 and 80. One local peak measured zero. |
+| Twins and ambiguity | Seven physical records became five prepared records and three logical observations. Two local memberships yielded one distinct local-only comparison. |
+| Cross-midnight precision | Preserved a 0.999999999 s interval, distinct decimal frequencies and an exact received increment of 36,893,488,147,419,103,240 across both channels. |
+| Failure handling | Missing source results, local computation or rendering failure, unsupported serialization, input or spool mutation, cleanup failure, missing, extra or same-length damaged artifacts and failed final status replacement prevented completion. |
+
+Independent readback of the example and the two independent legacy
+chains matched the selected input sizes and digests, requested and
+completed scopes, and all six required artifact sizes and SHA-256 digests
+per report. Visual checks covered the peak ring, external legend, UTC axes,
+source label, exclusion lanes and fully suppressed global panel. Summary
+rounding is for display only. Dense markers can overlap on long spans.
+
+#### Independent review corrections
+
+The initial review placed the candidate on hold. Eight new tests plus
+the existing replacement-failure test passed in the targeted run. All
+266 isolated analytical tests passed after correction. Supplementary
+independent review resolved the following reporting findings and returned
+**READY FOR HISTORICAL ACCEPTANCE**.
+
+- **F-01.** Markdown compares Decimal run spans numerically. All nine
+  corrected rows reconciled with the numerical JSON. The example
+  now shows a longest upstream vector span of 130 s globally, 120 s for
+  the base and 110 s for the supplement. All six supplemental channel
+  rows show 110 s. Tests also cover fractional spans and unavailable runs.
+- **F-02.** Replay verification and cleanup, serialization, artifact
+  readback and validation of the closed temporary manifest precede the
+  [terminal atomic replacement](analysis.md#batch-schema-and-completion).
+  No required verification or cleanup follows this commit point. Tests
+  cover failed replacement and failed recovery. Process exit is separate.
+- **Q-01.** Manifest checks enforce schema, requested and completed scope,
+  exact inventory and strict types, rejecting Booleans in integer fields.
+- **Q-02.** Figures identify codeword exclusions and distinguish missing
+  log snapshots from observed empty ones. Annotations left peaks visible.
+- **Q-03.** Sequential readback assumes the directory stays unchanged
+  throughout verification. It provides no atomic snapshot of all files.
+
+Both regenerated synthetic reports passed independent scope, size and
+digest checks for all 12 artifacts. Only the run IDs changed in JSON.
+Apart from run IDs, the Markdown changes were confined to the nine
+corrected spans. Only the two legacy source figures changed.
+
+#### Bounded report measurements
+
+The [synthetic harness](../tests_analysis/measure_batch_report.py) ran
+before the review corrections with the uncommitted reporting candidate over
+`4808fce157a53198bd75701df9688bd9e3085afe` on macOS 27.3.1 arm64,
+Python 3.15.3, pandas 3.1.2, NumPy 2.5.5 and Matplotlib 3.11.2.
+Reproduce with `MPLBACKEND=Agg .venv-analysis/bin/python -B -W error::UserWarning -m tests_analysis.measure_batch_report --benchmark`.
+Each mode used the same generated inputs for its workload, with the
+[shared anchors and tied groups](#synthetic-resource-measurements)
+and 32 or 64 prepared records per source. Each call used a fresh process.
+
+| Sources | Logical observations | Local | Input bytes | Decoded bytes | Compute ms | Serialize ms | Figures ms | Verify ms | Total ms | Peak RSS MiB | Output bytes |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 62 | Off | 11654 | 22080 | 26.09 | 2.80 | 222.52 | 0.30 | 253.20 | 124.4 | 353672 |
+| 2 | 62 | On | 11654 | 22080 | 27.92 | 4.06 | 440.82 | 0.44 | 475.25 | 138.1 | 703579 |
+| 4 | 252 | Off | 45100 | 86400 | 35.91 | 8.92 | 219.55 | 0.53 | 266.83 | 131.6 | 951896 |
+| 4 | 252 | On | 45100 | 86400 | 40.66 | 15.58 | 637.21 | 0.99 | 697.99 | 141.3 | 2042652 |
+
+All four calls succeeded. Wall time covers report generation through
+completion publication. Computation includes replay verification and
+cleanup. Serialization covers schema conversion and both summaries.
+Figures include drawing and PNG encoding. Verification covers artifact
+readback. Total time also includes file writes, initial digests and status
+handling. Output volume includes the manifest. Peak RSS includes imports
+and interpreter overhead. Fixture generation, process launch and the
+subsequent consumer check are outside the timed call. Rendering dominated
+these single trials. They establish no variability bounds, production
+capacity, real telemetry performance or historical usefulness.
+
 ### Historical acceptance gate
 
-Use the [previously assessed rollover window](analysis-roadmap.md#historical-comparison-coverage-assessment)
-as the initial historical fixture. A new run requires separate authorization,
-verified immutable inputs and a fresh private output location.
-For the same selection and boundaries, independently
-match the retained inventory, digests, observation and identity counts,
-ambiguities, global dispositions and overlapping reasons. Reconcile local
-results with the prior isolated diagnostics by directed endpoint identity
-where available, otherwise by counts and independently checked positions.
-Document any differences caused by retained cross-source evidence. Stop on
-unexplained discrepancies. No minimum eligible percentage is a pass criterion.
+**PASS WITH QUALIFICATIONS.** The operator accepted the bounded report
+for the [previously assessed rollover window](analysis-roadmap.md#historical-comparison-coverage-assessment).
+Authorization covered one execution with source-local reporting enabled.
+It superseded the proposed paired historical runs. Equivalence of global
+results with local analysis enabled and disabled has synthetic evidence
+only. No minimum eligible percentage was required.
 
-Independently check representative RF populations and accepted or rejected
-interval calculations against the frozen endpoints. Confirm global absence
-remains visible when local values exist. Review UTC axes, legends, units,
-time labels, exclusions and agreement between JSON, Markdown and figures.
-Verify hashes before and after, successful context exit and all inventory
-digests. The initial fixture must reproduce full global suppression and
-cannot validate successful global counter comparisons. A modern session
-spanning UTC midnight and a batch containing a supplemental archive are
-complementary future validation candidates. Each requires separate
-authorization. Keep historical limitations distinct from synthetic evidence.
+The private record binds the reviewed implementation and invocation to
+the verified input boundaries, parameters, run ID and resource observations.
+Preflight and postflight checks agreed. The command exited successfully
+with the requested scope and a complete manifest. Independent checks
+matched every required artifact size and SHA-256 digest and the retained
+evidence inventory. Visual review confirmed legible UTC axes, units,
+legends, exclusions and peak markers.
+
+Independent reconciliation covered source positions, observation and
+identity populations, overlapping suppression reasons, RF measurements,
+counter increments, transitions, sightings and log coverage. There were
+no unexplained numerical discrepancies or artifact integrity failures.
+Independent source ordering again suppressed every global comparison.
+Global counter totals correctly remained unavailable. Separate local
+results distinguished a broad error burst from a frequency-specific one
+without relaxing global continuity or adding totals across sources.
+
+**Limits and deferred work**
+
+- Successful historical global counter comparisons, modern cross-midnight
+  sessions and supplemental archives remain unverified. Further runs need
+  separate authorization, verified frozen inputs and fresh private output.
+  This window establishes neither general applicability nor production
+  readiness. Existing resource observations establish no production bounds.
+- External inventory assertions still require independent evidence. The
+  [batch](#batch-computation-checkpoint) and [source-local](#source-local-computation-checkpoint)
+  qualifications, including SQ-01, lower-level Boolean validation and
+  deferred regression fixtures, remain in force.
+- A singleton span establishes neither dwell time nor absence of transitions.
+  DOCSIS sightings can repeat. Physical interpretation of reported SNR
+  remains unresolved. Timing alone cannot establish cause or service impact.
+- Defer inline singleton explanations, explicit eligible-pair denominators
+  on gap figures, clearer long-window exclusions and sighting density,
+  focused synchronized timelines and per-frequency RF views.

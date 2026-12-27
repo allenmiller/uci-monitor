@@ -1,11 +1,12 @@
 # DOCSIS analytics readiness and implementation plan
 
-December 25, 2026 checkpoint · Increment 1 accepted December 26
+December 26, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
 
-The accepted connection-health report uses one frozen archive. It provides
-useful RF, codeword and DOCSIS summaries and tests how well the report conveys
-measurement coverage. Build multi-archive replay and verify batch-level
-event deduplication before automating daily or longitudinal event reports.
+The frozen-window connection-health report and the separate
+[multi-archive report](analysis.md#multi-archive-health-report) are accepted.
+**Increment 3, batch DOCSIS occurrence reconciliation, is next.** The
+batch report counts sightings, including repeats. Daily and longitudinal
+event totals still require verified occurrence reconciliation.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.
 
@@ -34,6 +35,9 @@ Source and behavior references are in [offline analysis](analysis.md),
 
 ### Recorded datasets for controlled analysis
 
+This inventory reflects the original planning review. The acceptance
+records below describe subsequent authorized uses and their limits.
+
 | Recorded evidence | Suitable use and access qualification |
 |---|---|
 | December 16 Incident 001 frozen input | Primary pilot. The recorded snapshot has 3,175 complete observations over about 19 h 38 min. Retained evidence includes checksummed reports, logs, provenance and dashboard captures. Later codeword, event and coverage replays used the same input. The redacted gateway CEF extract is separate corroborating evidence. Reconfirm the private input and manifest before any authorized replay. [Incident evidence](incidents/2026-12-16.md#evidence-dataset) |
@@ -61,16 +65,14 @@ in private storage.
 
 [Archive preparation](#archive-preparation-acceptance) and
 [observation replay](#observation-replay-acceptance) are accepted with
-qualifications. The [multi-archive report design](analysis-integration.md)
-is approved. [Batch computation](analysis.md#batch-computation) is
-accepted with qualifications. The current health report still uses one
-frozen, uncompressed archive.
+qualifications. The [multi-archive report](#multi-archive-report-requirements)
+completes the accepted replay work. The single-file report remains available.
 
 | Increment | Deliverable and acceptance boundary |
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
-| 2. Deterministic multi-archive replay | Accept an explicit, frozen set of canonical UTC-day inputs. Select one decompressed base when the retained original agrees, include each supplement once, and surface gzip corruption, competing contents, orphan supplements, missing days and ambiguous chronology. Preserve source identity, original position and session order evidence. Distinguish acquisition order from display order. Cross-day comparisons still need valid endpoints and defensible continuity. Acceptance includes synthetic UTC rollover, a verified dual-copy case, a late arrival and a conflicting copy, plus an authorized two-day historical check if both inputs can be verified. |
-| 3. Batch event deduplication | Replay an explicit multi-archive batch with event state shared across day boundaries. Verify the semantics below before enabling daily or longitudinal event totals. A batch result remains reproducible without persistent state. |
+| 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
+| 3. Batch DOCSIS occurrence reconciliation | **Next planned increment.** Replay an explicit multi-archive batch with event state shared across day boundaries. Verify the semantics below before enabling daily or longitudinal event totals. A batch result remains reproducible without persistent state. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
@@ -144,19 +146,19 @@ ambiguous and suppressed every global comparison. Separate single-source
 replays recovered substantial candidate coverage. The assessment identified
 no implementation defect or ordering counterexample.
 
-The assessment stopped before measurement validation. Exact results,
-input identities and integrity records remain private. This single window
-cannot establish typical coverage. Further historical work requires
-separate authorization.
+The original assessment stopped before measurement validation. The later
+[report assessment](analysis-integration.md#historical-acceptance-gate)
+used the same window. Exact results, input identities and integrity
+records remain private. This window cannot establish typical coverage.
 
 ### Multi-archive report requirements
 
-**Increment 2.2C design approved with clarifications.** Implementation
-has three [required review stages](analysis-integration.md#approved-review-sequence-and-reuse).
+**Increment 2.2 complete with qualifications.** All three
+[required review stages](analysis-integration.md#approved-review-sequence-and-reuse)
+of 2.2C are accepted.
 
 1. **2.2C.1 · Accepted with qualifications.** The [acceptance record](analysis-integration.md#batch-computation-checkpoint)
-   covers batch observations and globally qualified intervals. This
-   intermediate deliverable leaves Increment 2.2C open. SQ-01 remains
+   covers batch observations and globally qualified intervals. SQ-01 remains
    deferred because row order affects only the rejection label.
 2. **2.2C.2 · Accepted with qualifications.** [Source-local computation](analysis.md#source-local-computation)
    supports opt-in analysis per logical source, including the
@@ -167,10 +169,11 @@ has three [required review stages](analysis-integration.md#approved-review-seque
    documents the F-01 terminology correction, deferred F-02 validation,
    supplementary fixture proposals and synthetic verification limits.
    Omitting this capability requires subsequent explicit review and approval.
-3. **2.2C.3 · Pending.** Integrate the separate batch entry point, versioned schema,
-   summaries, figures, provenance and completion inventory. Record the
-   evidence source and applicability of each supplied slot inventory. Keep local
-   measurements, totals and figures separate for each logical source.
+3. **2.2C.3 · Accepted with qualifications.** The [reporting checkpoint](analysis-integration.md#report-integration-checkpoint)
+   adds a separate batch entry point, versioned schema, summaries, figures,
+   provenance and completion inventory. Each supplied inventory records its
+   evidence source and applicability. Local measurements, totals and figures
+   remain separate for each logical source.
 
 Share one reconciled replay plan across all analytical passes.
 Apply [continuity dispositions](analysis.md#ordering-and-continuity)
@@ -181,12 +184,14 @@ and report [measurement coverage by stage](analysis-integration.md#codeword-meas
 Keep the existing transition gap rule. Limit DOCSIS presentation to
 sightings until Increment 3.
 
-Both computation stages are accepted. The [synthetic resource measurements](analysis-integration.md#synthetic-resource-measurements)
-cover computation only. Report integration and historical measurement
-acceptance remain pending. The [historical acceptance gate](analysis-integration.md#historical-acceptance-gate)
-starts with the assessed rollover window. A modern cross-midnight session
-and supplemental archives remain complementary candidates. Each historical
-run requires separate authorization.
+The [synthetic resource measurements](analysis-integration.md#synthetic-resource-measurements)
+cover computation only. The [bounded report measurements](analysis-integration.md#bounded-report-measurements)
+include serialization, figures and artifact verification. Neither establishes
+production resource limits. The [historical assessment](analysis-integration.md#historical-acceptance-gate)
+passed with qualifications. Separate source measurements proved useful
+despite complete global suppression. Successful historical global counter
+comparisons, modern cross-midnight sessions and supplemental archives remain
+unverified. Further historical work requires separate authorization.
 
 **Increment 2.2C publication requirement.** A multi-archive report may
 publish `complete` only after the replay context exits successfully,
