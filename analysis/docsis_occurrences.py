@@ -11,8 +11,8 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from . import docsis_log_coverage
 from .docsis_events import EVENT_RE
-from .docsis_log_coverage import measure
 
 if TYPE_CHECKING:
     from .batch_health import BatchView, Point
@@ -63,17 +63,25 @@ def extract_snapshot(view: BatchView, index: int, zone: ZoneInfo, capacity: int)
         raise ValueError("Expected a logical observation index")
     if not isinstance(zone, ZoneInfo) or type(capacity) is not int or capacity <= 0:
         raise ValueError("Expected a modem timezone and positive integer log capacity")
-    point = view.points[index]
-    doc = view.document(index)
+    _, _, evidence = _measure_snapshot(view.points[index], view.document(index), zone, capacity)
+    return evidence
+
+
+def _measure_snapshot(point: Point, doc: dict, zone: ZoneInfo,
+                      capacity: int) -> tuple[dict, list[dict], SnapshotEvidence]:
+    """Produce health rows and private evidence from the same observation-local measurement."""
     rows = []
-    snapshot, lines = measure(index, point.stamp, doc, zone, capacity, {}, sightings=rows)
+    snapshot, lines = docsis_log_coverage.measure(
+        point.index, point.stamp, doc, zone, capacity, {}, sightings=rows)
+    if (snapshot["snapshot"], snapshot["capture_utc"]) != (point.index, point.stamp):
+        raise ValueError("Misaligned DOCSIS snapshot reference")
 
     # measure owns parsing, metadata and time interpretation. Recover only the
     # private comparison fields it intentionally omits from detached sighting rows.
     contents = {}
     sightings = []
     for ordinal, (line, row) in enumerate(zip(lines or (), rows, strict=True)):
-        if (row["snapshot"], row["capture_utc"], row["ordinal"]) != (index, point.stamp, ordinal):
+        if (row["snapshot"], row["capture_utc"], row["ordinal"]) != (point.index, point.stamp, ordinal):
             raise ValueError("Misaligned DOCSIS sighting reference")
         match = EVENT_RE.match(line)
         if (match is None) != (row["status"] == "unparsed"):
@@ -87,12 +95,13 @@ def extract_snapshot(view: BatchView, index: int, zone: ZoneInfo, capacity: int)
             key = Content(None, None, line)
         # Keep one comparison string per distinct content within this snapshot.
         content = contents.setdefault(key, key)
-        del row["snapshot"], row["capture_utc"]
-        sightings.append(LineEvidence(content=content, local_timestamp=local, **row))
+        fields = {k: v for k, v in row.items() if k not in ("snapshot", "capture_utc")}
+        sightings.append(LineEvidence(content=content, local_timestamp=local, **fields))
 
     counts = Counter(s.content for s in sightings)
-    return SnapshotEvidence(
+    evidence = SnapshotEvidence(
         point=point, zone=zone, device_time_present="time" in doc, device_time=doc.get("time"),
         status=snapshot["status"], entry_count=snapshot["entry_count"], assumed_capacity=capacity,
         sightings=tuple(sightings), multiplicities=MappingProxyType(counts),
     )
+    return snapshot, rows, evidence

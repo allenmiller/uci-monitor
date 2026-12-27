@@ -1,13 +1,14 @@
 # Increment 3 · DOCSIS occurrence reconciliation
 
-**[3A](#3a-acceptance), [3B.1](#acceptance-of-increment-3b1) and
-[3C.1](#increment-3c1-checkpoint) accepted with qualifications.**
+**[3A](#3a-acceptance), [3B.1](#acceptance-of-increment-3b1),
+[3C.1](#increment-3c1-checkpoint) and [3C.2](#increment-3c2-verified-replay-integration)
+accepted with qualifications.**
 The operator approved policy decisions 3B-P01 through P13 and clarifications
 Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
-The [3C design](#increment-3c-design) is approved. Verified replay
-integration in 3C.2 is the next implementation gate.
+The [3C design](#increment-3c-design) is approved. The next implementation
+gate is [3C.3](#approved-review-sequence).
 The [batch report](analysis.md#multi-archive-health-report) continues to count
-sightings including repeats. Integration requires separate authorization.
+sightings including repeats.
 
 ## Approved principles
 
@@ -298,16 +299,16 @@ fingerprints. Their acceptance qualifications and prior verification stand.
   Its points carry capture UTC and every logical source position.
   Each document read checks the record digest. The view exposes ordering
   qualifications but omits the precedence graph.
-- Both `log_observations` and [extract_snapshot](../analysis/docsis_occurrences.py)
-  read a document and call [measure](../analysis/docsis_log_coverage.py)
+- At that revision, both `log_observations` and [extract_snapshot](../analysis/docsis_occurrences.py)
+  read a document and called [measure](../analysis/docsis_log_coverage.py)
   with observation-local fold state. Calling both separately would repeat
-  decoding, classification and timestamp reconstruction. The extractor
-  also removes `snapshot` and `capture_utc` from its own sighting rows.
+  decoding, classification and timestamp reconstruction. The original extractor
+  also removed `snapshot` and `capture_utc` from its own sighting rows.
 - [reconcile_snapshots](../analysis/docsis_reconciliation.py) already
   consumes an iterable and checks it against the declared plan. Its final
   memberships contain the point indexes and ordinals needed for attribution.
   Internal consistency checks alone cannot authenticate the inputs.
-  No integrated occurrence result or resource envelope exists yet.
+  No integrated occurrence result or resource envelope existed at that checkpoint.
 
 ### Approved 3C decisions
 
@@ -602,13 +603,82 @@ All **325 isolated analytical tests passed**, including the prior 304
 and these 21 new tests. Documentation closeout reused this evidence
 without rerunning tests, benchmarks or historical analyses.
 
-**Next implementation gate · 3C.2.** Use one verified archive replay
-and one reconciled observation plan
-throughout the [integrated computation](#recommended-integration-lifecycle).
-Preserve complete health and coverage results and independence from the
-source-local option. Integrated compatibility and failure handling,
-historical applicability and resource requirements remain unverified.
-Neither 3C.2 nor 3C.3 has started.
+## Increment 3C.2 verified replay integration
+
+**Accepted with qualifications.** The operator accepted the private
+integration after independent review found no blocking defects. The starting revision
+`e4fba10be91a78b7e602a31befa9299256ea75e9` added only hardware documentation
+to the published 3C.1 revision `7bbe53b8d09c0e51eabee02733e18394001401f2`.
+The 3A, 3B.1 and 3C.1 fingerprints above describe the accepted files at
+that baseline. This increment changes the 3A extraction internals and
+preserves the standalone interface and both version 1 engines.
+
+**Independent source review.** The reviewer confirmed the complete
+pre-closeout inventory of seven files, 498 insertions and 41 deletions.
+Using the supplied baseline diffs and candidate, the reviewer reconstructed
+the three changed Python files and verified their syntax and full-file
+SHA-256 fingerprints.
+
+| Reviewed file | SHA-256 |
+|---|---|
+| `analysis/batch_health.py` | `9c5f2622d9d3dcba2b29c87fae1fee5c3b5914aee0bf39afe1c14db0a43fc279` |
+| `analysis/docsis_occurrences.py` | `828e6144f0d4af4ce4ecda8135b343518400ac3a6e62ebf275cb879ea41b00ea` |
+| `tests_analysis/test_batch_occurrences.py` | `b09fd5c86dfccb6539e0f804c53aca648b13c338f5dbb8d4bd34c67146f2000d` |
+
+The review confirmed shared measurement, replay and observation planning,
+unchanged ordinary analysis, correct evidence-state selection and private
+result ownership. It also confirmed explicit generator cleanup on consumer
+failure and that successful return requires verified replay-context exit.
+The reviewer ran no repository regression suites.
+
+The private [analyze_batch_with_occurrences](../analysis/batch_health.py)
+function takes the same parameters as `analyze_batch` and requires a named
+event zone. It returns `(health, occurrences)`. Ordinary analysis still
+returns only health and skips occurrence extraction, reconciliation and
+temporal summarization. Both paths use the same runner for archive
+preparation, observation reconciliation, RF, log summaries and intervals.
+
+During the opt-in log pass, the [shared 3A adapter](../analysis/docsis_occurrences.py)
+measures each logical document once with fresh fold state. It reads the
+original nonblank lines and detached rows together, preserving ordinals
+and nullable metadata. Only health copies receive capture-span flags.
+One producer streams every snapshot, including unavailable logs, into
+`reconcile_snapshots` using the original `BatchView`. It closes even if
+consumption stops early. The temporal summarizer receives the finalized
+result, original points and manifest, and the same zone and capacity.
+Interval passes retain their own endpoint reads and continuity rules.
+The runner returns only after final input and spool verification and
+successful cleanup.
+
+`occurrences.reconciliation` references the same object held by
+`occurrences.temporal`. Recover tied point indexes through
+`occurrences.temporal.witnesses(reference, k)`. The first applicable
+`occurrences.evidence_state` is `no_points`, `no_available_logs`,
+`empty_logs_only`, `no_eligible_family` or `qualified`. Always interpret
+candidate totals with coverage, exclusions and qualifications. Even
+qualified thresholds describe capture evidence only. Keep both results
+private. Raw clocks and comparison strings stay within synchronous
+processing and the occurrence output retains no open replay.
+
+**Existing Codex verification.** All 15 [focused synthetic checks](../tests_analysis/test_batch_occurrences.py)
+passed. The instrumented run observed one selection, spool, observation plan,
+view, occurrence reconciliation and temporal computation. It measured logs
+once per point and matched the ordinary document decode count. Fixtures
+checked complete health equality, source-local independence, standalone
+agreement, ordinal membership, clock qualifications, supplements and ties.
+Early consumer failure closed the producer. An injected final verification failure
+prevented return and closed the spool. All 340 isolated analytical tests
+passed, including the prior 325. All 1,158 application and deployment tests
+passed. Native acceptance remains 152 PASS, 10 NOT_RUN and zero failures
+across 162 records. Documentation closeout reused the recorded evidence.
+
+**Qualifications and next gate.** All earlier qualifications remain in
+force, including the [limits of sequential verification](analysis.md#snapshot-and-temporary-storage).
+Historical applicability and production resource limits remain unverified.
+3C.3 requires separate authorization for expanded compatibility checks,
+actual mutation of synthetic source files and the private spool after
+measurement, cleanup failure testing, privacy checks and the
+[bounded synthetic resource assessment](#resource-assessment).
 
 ## Implementation and decision gates
 
@@ -616,7 +686,7 @@ Neither 3C.2 nor 3C.3 has started.
 |---|---|
 | 3A | [Accepted with qualifications](#3a-acceptance). Per-observation library and [synthetic fixtures](../tests_analysis/test_docsis_occurrences.py). |
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
-| 3C | [Design approved](#increment-3c-design). [3C.1 accepted with qualifications](#increment-3c1-checkpoint). 3C.2 is the next implementation gate and requires separate authorization. |
+| 3C | [Design approved](#increment-3c-design). [3C.1](#increment-3c1-checkpoint) and [3C.2](#increment-3c2-verified-replay-integration) accepted with qualifications. 3C.3 is the next implementation gate and requires separate authorization. |
 | 3D | Separately authorize frozen historical numerical acceptance. Independently reconcile inputs, populations, qualifications and exclusions in private. |
 | 3E | Review schema, time buckets, carry-in and optional diagnostics. Preserve sightings, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
 | 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |

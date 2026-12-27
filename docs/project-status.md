@@ -203,10 +203,31 @@ reused this evidence. The 1,158 application and deployment passes remain
 prior evidence. Native acceptance remains 152 PASS, 10 NOT_RUN and zero
 failures across 162 records.
 
-3C.2 is the next implementation gate. Integration requires one verified
-replay and one reconciled observation plan throughout. Integrated
-compatibility, failure handling, historical applicability and resource
-requirements remain unverified. 3C.2 and 3C.3 await separate authorization.
+### Analytics Increment 3C.2 · Verified replay integration
+
+**Accepted with qualifications.** The operator accepted the private
+[analyze_batch_with_occurrences](analysis-occurrences.md#increment-3c2-verified-replay-integration)
+entry point after independent review found no blocking defects.
+It pairs the existing health result with detached occurrence and
+temporal evidence. One verified replay, observation plan and batch view
+supply all requested work. The shared extraction path measures each log
+once and streams one snapshot per logical point. Ordinary batch analysis,
+both interval policies and public reports retain their existing behavior.
+
+The reviewer reconstructed the three changed Python files, verified syntax
+and SHA-256 fingerprints, and reviewed the shared computation, evidence
+ownership and cleanup paths. The reviewer ran no repository suites.
+The earlier independent execution of 1,024 cases covered only 3C.1.
+
+Codex previously recorded 15 [focused integration passes](../tests_analysis/test_batch_occurrences.py),
+340 total isolated analytical passes and 1,158 application and deployment
+passes. Native acceptance remains 152 PASS, 10 NOT_RUN and zero failures
+across 162 records. Closeout reused this evidence without rerunning suites.
+
+3C.3 is the next implementation gate and awaits separate authorization.
+It covers expanded compatibility, actual mutation of synthetic sources
+and the spool, cleanup failure, privacy and bounded synthetic resource
+assessment. No historical analysis or resource benchmark ran for 3C.2.
 
 ### Implementation and operational evidence
 

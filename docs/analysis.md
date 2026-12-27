@@ -311,8 +311,11 @@ without retaining decoded documents. The [spool qualifications](#snapshot-and-te
 still apply. Under the [multi-archive report requirements](analysis-roadmap.md#multi-archive-report-requirements),
 publication of `complete` must wait for successful replay-context exit,
 including final source and spool integrity verification and spool cleanup.
-The [report command](#multi-archive-health-report) consumes the library
-results. Batch DOCSIS evidence remains limited to sightings.
+The [report command](#multi-archive-health-report) consumes the ordinary
+library result and continues to report DOCSIS sightings, including repeats.
+The private `analyze_batch_with_occurrences` entry point, [accepted with
+qualifications in 3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration),
+also computes occurrence and temporal evidence within the same replay.
 
 ### Batch computation
 

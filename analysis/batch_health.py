@@ -1,9 +1,11 @@
 """Private in-memory batch computation. No report, discovery or publication."""
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from contextlib import closing
+from dataclasses import dataclass, field
 from decimal import Decimal
 from itertools import pairwise
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -15,6 +17,9 @@ from .batch_intervals import measure_intervals, validate_pairs
 from .health_report import source_revision
 from .observation_replay import POLICY_VERSION, Position, endpoint_reasons, reconcile
 from .source_projection import SourceKey
+
+if TYPE_CHECKING:
+    from .docsis_temporal import TemporalEvidence
 
 
 LOCAL_POLICY_VERSION = 1
@@ -168,6 +173,10 @@ def log_observations(view, zone, capacity, capture):
             point.index, point.stamp, observation.envelope["document"],
             zone, capacity, {}, sightings=sightings)
         snapshots.append(row)
+    return _log_summary(snapshots, sightings, capture)
+
+
+def _log_summary(snapshots, sightings, capture):
     states = Counter(row["status"] for row in snapshots)
     usable = states["populated"] + states["empty"]
     at_limit = sum(row.get("at_or_above_capacity", False) for row in snapshots)
@@ -184,6 +193,54 @@ def log_observations(view, zone, capacity, capture):
                 parsing={k: parsing[k] for k in ("unparsed", "unresolved", "ambiguous", "resolved")},
                 outside_span=sum(row["within_capture_span"] is False for row in sightings),
                 by_type=dict(Counter(row["event_type"] for row in sightings if "event_type" in row)))
+
+
+@dataclass(frozen=True, slots=True)
+class BatchOccurrences:
+    """Private batch evidence. The temporal result owns the single finalized reconciliation."""
+    evidence_state: str
+    temporal: "TemporalEvidence" = field(repr=False)
+
+    @property
+    def reconciliation(self):
+        return self.temporal.reconciliation
+
+
+def _occurrence_state(logs, reconciliation):
+    if not logs["snapshots"]:
+        return "no_points"
+    if not logs["valid_logs"]:
+        return "no_available_logs"
+    if not logs["nonblank_lines"]:
+        return "empty_logs_only"
+    if not reconciliation.candidates:
+        return "no_eligible_family"
+    return "qualified"
+
+
+def _logs_with_occurrences(view, zone, capacity, capture):
+    # The standalone engines depend on Point. Load them only for this opt-in pass.
+    from .docsis_occurrences import _measure_snapshot
+    from .docsis_reconciliation import reconcile_snapshots
+    from .docsis_temporal import summarize_temporal
+
+    snapshots, sightings = [], []
+
+    def stream_snapshots():
+        for point, observation in view:
+            snapshot, rows, evidence = _measure_snapshot(
+                point, observation.envelope["document"], zone, capacity)
+            snapshots.append(snapshot)
+            # Only the health copies will be annotated with capture-span flags.
+            sightings.extend(row.copy() for row in rows)
+            yield evidence
+
+    with closing(stream_snapshots()) as stream:
+        reconciliation = reconcile_snapshots(view, stream, zone=zone, capacity=capacity)
+    temporal = summarize_temporal(reconciliation, view.points, manifest=view.manifest,
+                                  zone=zone, capacity=capacity)
+    logs = _log_summary(snapshots, sightings, capture)
+    return logs, BatchOccurrences(_occurrence_state(logs, reconciliation), temporal)
 
 
 def pair_overlap(global_pairs, plans):
@@ -206,6 +263,22 @@ def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Lo
     reference is an optional explicit collection of downstream frequencies in MHz.
     source_local=True requires independent interval results for every logical source.
     """
+    return _analyze_batch(paths, expected_range=expected_range, temp_dir=temp_dir, zone=zone,
+                          max_gap=max_gap, capacity=capacity, reference=reference,
+                          verified_slots=verified_slots, source_local=source_local, occurrences=False)
+
+
+def analyze_batch_with_occurrences(paths, *, expected_range=None, temp_dir=None,
+                                   zone="America/Los_Angeles", max_gap=60, capacity=20,
+                                   reference=None, verified_slots=None, source_local=False):
+    """Return (health, BatchOccurrences) privately after verified exit. Requires a named event zone."""
+    return _analyze_batch(paths, expected_range=expected_range, temp_dir=temp_dir, zone=zone,
+                          max_gap=max_gap, capacity=capacity, reference=reference,
+                          verified_slots=verified_slots, source_local=source_local, occurrences=True)
+
+
+def _analyze_batch(paths, *, expected_range, temp_dir, zone, max_gap, capacity, reference,
+                   verified_slots, source_local, occurrences):
     if type(source_local) is not bool:
         raise ValueError("Expected a Boolean source_local selection")
     max_gap = codeword_errors.number(max_gap)
@@ -214,6 +287,8 @@ def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Lo
     zone = ZoneInfo(zone) if isinstance(zone, str) else zone
     if not isinstance(zone, ZoneInfo):
         raise ValueError("Expected a modem event timezone")
+    if occurrences and not zone.key:
+        raise ValueError("Expected a named modem event timezone")
     explicit = batch_channels.frequencies(reference)
     plan = batch_channels.slot_plan(verified_slots if verified_slots is not None else {})
     with prepare_archives(paths, expected_range=expected_range, temp_dir=temp_dir) as snapshot:
@@ -225,7 +300,10 @@ def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Lo
             view.validate_plans(snapshot.archives, plans)
         capture = view.capture()
         radio = batch_channels.observe(view, plan, explicit)
-        logs = log_observations(view, zone, capacity, capture)
+        if occurrences:
+            logs, evidence = _logs_with_occurrences(view, zone, capacity, capture)
+        else:
+            logs = log_observations(view, zone, capacity, capture)
         intervals = measure_intervals(view.points, global_pairs, view.document,
                                       radio, logs["snapshots"], max_gap)
         result = dict(
@@ -246,4 +324,4 @@ def analyze_batch(paths, *, expected_range=None, temp_dir=None, zone="America/Lo
                                      collapsed_copies=records - len(points), **measured)
             result["source_intervals"] = local
             result["pair_overlap"] = pair_overlap(global_pairs, plans)
-    return result
+    return (result, evidence) if occurrences else result
