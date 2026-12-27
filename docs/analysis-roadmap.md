@@ -61,8 +61,9 @@ in private storage.
 
 [Archive preparation](#archive-preparation-acceptance) and
 [observation replay](#observation-replay-acceptance) are accepted with
-qualifications. Multi-archive reporting remains pending. The current
-health report still uses one frozen, uncompressed archive.
+qualifications. The [multi-archive report design](analysis-integration.md)
+is approved. Implementation remains pending. The current health report
+still uses one frozen, uncompressed archive.
 
 | Increment | Deliverable and acceptance boundary |
 |---|---|
@@ -130,34 +131,58 @@ cycle formed by collapsing an exact duplicate shared across sources.
 Acquisition order is bounded by the available physical source and session
 constraints. Independent sources can leave few or no eligible pairs across
 a batch. Unknown device identity can eliminate legacy comparisons.
-Historical comparison coverage and analytical usefulness remain unverified.
-Qualified analysis within individual sources is deferred for design review.
 The accepted [continuity policy](analysis.md#ordering-and-continuity)
 remains unchanged.
 
-### Candidate historical comparison coverage assessment
+### Historical comparison coverage assessment
 
-**Separate authorization is required.** If both [recorded rollover inputs](#recorded-datasets-for-controlled-analysis)
-can be verified, assess one frozen two-day batch offline. Count adjacent
-pairs by continuity disposition and summarize suppression reasons, allowing
-multiple reasons per pair. Keep inputs and results private. The purpose
-is to inform how Increment 2.2C reports comparison coverage. This assessment
-would stop before measurement calculations and would apply the accepted
-policy without relaxing any exclusion.
+The separately authorized two-day assessment is complete. Reconciliation
+and integrity checks passed. All observations were retained with known
+device identity. Independent source chains left all batch positions
+ambiguous and suppressed every global comparison. Separate single-source
+replays recovered substantial candidate coverage. The assessment identified
+no implementation defect or ordering counterexample.
+
+The assessment stopped before measurement validation. Exact results,
+input identities and integrity records remain private. This single window
+cannot establish typical coverage. Further historical work requires
+separate authorization.
 
 ### Multi-archive report requirements
 
-**Increment 2.2C integration remains pending.** Share one reconciled replay
-plan across all analytical passes. Apply [continuity dispositions](analysis.md#ordering-and-continuity)
+**Increment 2.2C design approved with clarifications.** Implementation
+has three [required review stages](analysis-integration.md#approved-review-sequence-and-reuse).
+
+1. **2.2C.1** delivers intermediate computation for batch observations
+   and globally qualified intervals. This checkpoint cannot close 2.2C.
+2. **2.2C.2** delivers opt-in source-local analysis, including the
+   [forced-interior exclusion](analysis-integration.md#forced-interior-exclusion).
+   Omitting this capability requires subsequent explicit review and approval.
+3. **2.2C.3** integrates the separate batch entry point, versioned schema,
+   summaries, figures, provenance and completion inventory. Keep local
+   measurements, totals and figures separate for each logical source.
+
+Share one reconciled replay plan across all analytical passes.
+Apply [continuity dispositions](analysis.md#ordering-and-continuity)
 before measurement eligibility checks, report exclusions and preserve
 uncertainty about first observations. Keep presentation ordering separate.
-Batch event semantics remain subject to Increment 3.
+Use one [fixed downstream SC-QAM reference](analysis-integration.md#fixed-downstream-sc-qam-reference)
+and report [measurement coverage by stage](analysis-integration.md#codeword-measurement-accounting).
+Keep the existing transition gap rule. Limit DOCSIS presentation to
+sightings until Increment 3.
+
+Require [synthetic verification and resource measurements](analysis-integration.md#forced-interior-and-resource-verification)
+with explicit test bounds. The [historical acceptance gate](analysis-integration.md#historical-acceptance-gate)
+starts with the assessed rollover window. A modern cross-midnight session
+and supplemental archives remain complementary candidates. Each historical
+run requires separate authorization.
 
 **Increment 2.2C publication requirement.** A multi-archive report may
 publish `complete` only after the replay context exits successfully,
 including final source and spool verification and spool cleanup. Any
 failure during verification or cleanup must prevent successful publication,
-even if all report artifacts already exist.
+even if all report artifacts already exist. If requested source-local work
+cannot finish, the run must fail without falling back to batch-only output.
 
 ### Batch event semantics
 

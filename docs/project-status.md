@@ -47,11 +47,24 @@ oracle found no ordering, ambiguity or directed adjacency mismatches.
 The earlier 174 analytical passes include the original 31 observation
 tests. The combined suite was not rerun after supplementary verification.
 
-Independent sources and unknown device identities can leave no eligible
-pairs. Historical usefulness and comparison coverage remain unverified.
-The [candidate two-day assessment](analysis-roadmap.md#candidate-historical-comparison-coverage-assessment)
-requires separate authorization. Multi-archive report integration remains
-pending. Native acceptance and deployment prerequisites are unchanged.
+The [two-day coverage assessment](analysis-roadmap.md#historical-comparison-coverage-assessment)
+found that independent source order suppressed every batch comparison
+despite known device identity. Separate source replays recovered
+substantial candidate coverage. Measurement validity remains untested
+for that window.
+
+### Analytics Increment 2.2C design acceptance
+
+The [multi-archive health report design](analysis-integration.md) is
+**approved with clarifications**. Implementation and verification remain
+pending. The current report still analyzes one frozen input.
+
+The [three review stages](analysis-roadmap.md#multi-archive-report-requirements)
+cover batch computation, required opt-in source-local analysis and report
+integration. Batch computation alone cannot close the increment. The
+accepted global continuity policy remains unchanged. Native acceptance
+remains 152 PASS, 10 NOT_RUN and zero failures across 162 records.
+Deployment prerequisites are unchanged.
 
 ### Implementation and operational evidence
 

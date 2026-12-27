@@ -249,8 +249,10 @@ These guarantees extend only to the modeled physical source and session
 constraints. Independent sources can interleave even between consecutive
 records in one file. This can eliminate all eligible pairs across a batch,
 even when the sources cover disjoint capture times. Missing modem identity
-can suppress every legacy comparison within a single source. Historical
-comparison coverage and analytical usefulness remain unverified.
+can suppress every legacy comparison within a single source. The
+[historical assessment](analysis-roadmap.md#historical-comparison-coverage-assessment)
+confirmed that ordering ambiguity alone can eliminate batch eligibility
+even when device identity is known throughout.
 
 Replay order is deterministic. For chronological display,
 `presentation_order()` returns replay indexes sorted by capture UTC,
@@ -278,6 +280,11 @@ separate evaluation. A `suppressed` pair records all applicable reasons.
 | `incomplete_identity` | A nonlegacy or mixed pair lacks a session or sequence at either endpoint. |
 | `sequence_gap`, `sequence_tie` | A session sequence jumps or repeats among retained observations. |
 
+Here `legacy_local` still requires fixed **batch** positions. The
+[approved source-local design](analysis-integration.md#source-local-policy)
+requires separate evaluation of neighbors within each logical source.
+This future capability cannot override a batch suppression.
+
 ### Replay provenance and cost
 
 The private manifest retains the archive `batch_id`. Pair it with
@@ -302,6 +309,19 @@ still apply. Under the [multi-archive report requirements](analysis-roadmap.md#m
 publication of `complete` must wait for successful replay-context exit,
 including final source and spool integrity verification and spool cleanup.
 The library produces no multi-archive report or batch DOCSIS totals.
+
+### Approved batch reporting design
+
+Increment 2.2C awaits implementation. Its separate entry point and
+versioned schema will distinguish [four analytical domains](analysis-integration.md#four-analytical-domains).
+The design requires opt-in source-local analysis. When requested, all
+per-source results and figures must finish before the report can complete.
+
+The [batch reference rule](analysis-integration.md#fixed-downstream-sc-qam-reference)
+separates unavailable channel inventories from confirmed absence. One
+fixed reference applies across interval domains. The [measurement counts](analysis-integration.md#codeword-measurement-accounting)
+separate continuity eligibility, channel validation and valid comparisons.
+The single-file commands and reference rules below remain unchanged.
 
 ## Producing reports
 
