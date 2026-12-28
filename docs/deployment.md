@@ -307,7 +307,9 @@ storage, power supply, package sources and supported unit directives before inst
    fallback. Verify effective SSH policy as the service user. A changed host
    key requires investigation, never automatic acceptance. Decide how to allow
    unattended key use after reboot without relying on an operator's agent.
-5. Provision the Inform key through an authorized private channel. Use the
+5. Review [Inform key recovery](inform-key.md#replacement-and-recovery)
+   and the [open provisioning checks](deployment-validation.md#135--separately-authorized-transport-and-provisioning).
+   Provision the Inform key through an authorized private channel. Use the
    [configuration reference](configuration.md) to set all site-specific values,
    including the remote username, and absolute key and archive paths. Do not
    use source defaults as site configuration. Protect staging files from first

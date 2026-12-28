@@ -303,6 +303,9 @@ in force. Discard qualification is deferred.
   compressor credential isolation, correct ownership and a rejected second
   synthetic writer. Verify both watchdogs and EOF reconnect with a stable
   collector ID, fresh session ID and sequence restarting at 1.
+- [ ] Demonstrate protected credential replacement, interruption handling
+  and rollback with synthetic inputs before relying on the procedure for
+  a real key.
 - [ ] Stop during capture, backoff and lock contention. Require bounded child
   cleanup and released locks. Simulate unexpected collector death and confirm
   restart, new IDs and preserved archive prefix. Exercise prolonged failure
@@ -316,12 +319,23 @@ in force. Discard qualification is deferred.
 
 ### 13.5 — Separately authorized transport and provisioning
 
+- [ ] After synthetic commissioning, review [Inform key evidence](inform-key.md#what-a-successful-decode-proves).
+  Confirm that an authorized operator can repeat acquisition for the
+  selected controller version and current adoption without exposing the
+  key. Record unresolved compatibility or identity questions separately.
+- [ ] Approve independent custody and demonstrate isolated recovery without
+  either runtime copy. Confirm a recovered candidate against approved
+  current-device evidence. Keep superseded-key retention undecided pending
+  separate review.
 - [ ] If the Debian design is approved, follow its [installation gate](debian-packaging.md#decision-gates)
   instead of selecting a parallel /opt release. Verify continued inhibition.
 
 - [ ] Verify there is no competing capture. Provision the protected production
   files and independently verified host key. Validate effective SSH destination,
   identity and host checking. Confirm a mismatch fails closed using a test host.
+- [ ] Under separate provisioning approval verify the [credential layout](deployment.md#boundaries-and-layout),
+  explicit key path, effective collector read access and compressor isolation.
+  Keep activation inhibited pending its own approval.
 - [ ] In a bounded live test verify actual OpenSSH option termination, remote
   tcpdump arguments, tshark extraction, authenticated decoding and persistent
   writes. Confirm cleanup including remote capture termination. Test a controlled

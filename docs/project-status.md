@@ -490,6 +490,14 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [ ] Complete the session follow-up checks in section 14 under separate authorization.
 
+- [ ] Verify the Inform acquisition runbook independently for the current
+  controller version and adopted device. Record the scope and limitations.
+- [ ] Approve independent credential custody and demonstrate isolated
+  recovery without relying on either installed copy.
+- [ ] Verify [target provisioning and rollback](deployment-validation.md#135--separately-authorized-transport-and-provisioning)
+  after synthetic commissioning, including restricted access and current
+  authenticated decoding under separate authorization.
+
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
 - [ ] Implement persistent event timestamp normalization.
@@ -619,7 +627,9 @@ from uci_monitor.decoder import (
 
 ## 6. Authentication key
 
-The UCG-Ultra uses PostgreSQL rather than MongoDB for its UniFi Network database.
+**Historical findings.** The original investigation (`df1479f`) records
+the [environment](#2-environment) and successful retrieval. The UCG-Ultra
+investigated then used PostgreSQL for its UniFi Network database.
 
 Relevant database details:
 
@@ -636,7 +646,7 @@ Relevant database details:
 
 The UCI authentication key is a 16-byte key represented as 32 hexadecimal characters.
 
-The key has already been retrieved and stored locally in:
+The investigation recorded local storage at:
 
 ```text
 secrets/uci_authkey
@@ -644,7 +654,15 @@ secrets/uci_authkey
 
 It is excluded from Git.
 
-The key may change if the modem is readopted.
+The key may change if the modem is readopted. The notes preserve neither
+the acquisition commands nor the rule used to select one current device.
+The two cluster ports above do not establish which session was used.
+The [packet capture](#7-validated-packet-capture) documents capture and
+offline decode commands, 14 complete messages, an expected 14 successes
+and zero failures, and a successful comparison against prior decoded files.
+It cannot establish the current adoption key or recoverability of either
+host. See [validation and recovery](inform-key.md) and the
+[pending credential work](#pending). No key was revalidated for this update.
 
 ## 7. Validated packet capture
 

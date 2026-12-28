@@ -169,7 +169,10 @@ chmod 600 secrets/uci_authkey
 
 Never commit the authentication key to version control.
 
-The [authentication key notes](docs/project-status.md#6-authentication-key) describe the key format and investigation findings. A complete retrieval procedure is not documented.
+See [Inform key validation, troubleshooting and recovery](docs/inform-key.md).
+The [original investigation](docs/project-status.md#6-authentication-key)
+records successful retrieval. Reproducing acquisition for the current
+adoption and independently restoring a usable key remain open.
 
 ## Usage
 
