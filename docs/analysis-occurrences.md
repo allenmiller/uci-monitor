@@ -1,12 +1,13 @@
 # Increment 3 · DOCSIS occurrence reconciliation
 
 **[3A](#3a-acceptance), [3B.1](#acceptance-of-increment-3b1),
-[3C.1](#increment-3c1-checkpoint) and [3C.2](#increment-3c2-verified-replay-integration)
-accepted with qualifications.**
+[3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration)
+and [3C.3](#increment-3c3-integrated-verification) accepted with qualifications.**
 The operator approved policy decisions 3B-P01 through P13 and clarifications
 Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
-The [3C design](#increment-3c-design) is approved. The next implementation
-gate is [3C.3](#approved-review-sequence).
+**Increment 3C is CLOSED WITH QUALIFICATIONS.** The next gate is
+[3D historical verification](#implementation-and-decision-gates), which
+requires separate authorization.
 The [batch report](analysis.md#multi-archive-health-report) continues to count
 sightings including repeats.
 
@@ -500,8 +501,8 @@ off and on. Record wall and CPU time, peak RSS, retained result size,
 spool bytes, document reads, measurement and resolver calls, membership
 and threshold counts. Check that opt-in adds no second spool or log
 measurement pass. Investigate growth against the declared populations.
-Exclude diagnostic serialization and rendering. The resource assessment
-is deferred to 3C.3. No production limit is established.
+Exclude diagnostic serialization and rendering. See the
+[3C.3 measurements](#bounded-synthetic-measurements). No production limit is established.
 
 ### Approved review sequence
 
@@ -675,10 +676,253 @@ across 162 records. Documentation closeout reused the recorded evidence.
 **Qualifications and next gate.** All earlier qualifications remain in
 force, including the [limits of sequential verification](analysis.md#snapshot-and-temporary-storage).
 Historical applicability and production resource limits remain unverified.
-3C.3 requires separate authorization for expanded compatibility checks,
+At 3C.2 closeout, separate authorization was still required for expanded compatibility checks,
 actual mutation of synthetic source files and the private spool after
 measurement, cleanup failure testing, privacy checks and the
 [bounded synthetic resource assessment](#resource-assessment).
+
+## Increment 3C.3 integrated verification
+
+**December 28, 2026 · ACCEPTED WITH QUALIFICATIONS.** The operator accepted
+3C.3 following independent review in ChatGPT. Codex executed both the
+initial verification and the successful supplemental repeat. Both used
+the same five-file candidate (914 insertions and 17 deletions before
+closeout) against `43a098cc0e509bbe99577e2097ca20def2edf867`.
+The new checks and bounded measurement harness identified no production
+defect. The 3C.2 implementation, both version 1 policies, replay, continuity,
+serializers and reporting interfaces are unchanged.
+
+### Compatibility evidence
+
+The [15 new checks](../tests_analysis/test_batch_occurrence_verification.py)
+extend the [15 integration checks](../tests_analysis/test_batch_occurrences.py).
+Each comparison fixture declares the expected disposition of every
+nonblank ordinal. The standalone extractor, reconciliation and temporal
+summarizer use a separate verified replay. The checks found full health
+equality and standalone agreement even with reversed selection. Enabling
+local intervals left global measurements and occurrence results unchanged.
+Threshold counts and classification weights reconciled to candidate totals.
+
+| Synthetic selection | Observed result matching the fixture |
+|---|---|
+| Unknown device, invalid clock, unparsed line, two fold choices, conflicting year and later eligible copies | D/P/U/Q/R/F = 1/1/1/4/2/2. Three T3 candidates. Content at second 2, both R levels at 40, F at 10. All four conflicting Y sightings quarantined. |
+| Plain/gzip twins and duplicate keyed supplement rows | Eight physical records, six prepared, two logical points and three sightings. One global pair, two eligible local memberships and one distinct local pair. Received delta 9 in each domain. |
+| Forced interior | The intervening point forces suppression of the base pair and supplies the sole level-three witness. Neither domain has an eligible pair. |
+| Possible interior in either source | The physical neighbor pair remains eligible locally with received delta 30. Both families count despite global suppression. |
+| Mixed clock and message markers | Five batch sightings and two single-file observed occurrences. Both reports completed while occurrence extraction, reconciliation and temporal calls were forbidden. |
+
+**Separate pre-integration comparison.** A temporary package loaded the
+public `analysis/*.py` modules from `e4fba10be91a78b7e602a31befa9299256ea75e9`.
+The old ordinary calculation, current ordinary calculation and opt-in
+health used identical paths and bytes, UTC, capacity 2 and reference
+387 MHz. The comparison matched dataclasses by name and fields across
+packages. It held Git provenance constant and used a fixed batch run ID.
+All remaining health fields and output file bytes were compared.
+
+All eight comparisons agreed with source-local computation off and on
+for each of four selections. These were `marked_records()`, the 48-point
+[report example](../tests_analysis/measure_batch_report.py), the first
+and last marked records as twins with all three as supplement, and twins
+with legacy A → AB plus independent A → AA at seconds 1 and 2. All 17
+artifacts matched byte for byte, including status and figures. Five were
+from the marked single-file report, five from the global example and seven
+from its source-local report. Codex ran this comparison separately from
+test discovery in both cycles. The repeat reproduced all eight health
+matches and all 17 byte-identical artifacts.
+
+### Failure containment and privacy
+
+Each negative path raised instead of returning a pair. The checks observed
+the underlying temporary file closed. The following distinctions matter.
+
+- The fixture appended one byte during the first occurrence measurement to
+  the retained plain twin, selected gzip and supplement in separate runs.
+  Temporal computation completed against the spool. The actual final
+  source checks rejected all three.
+- After global and local measurements and overlap counting, three runs
+  replaced a source with a byte-identical file, overwrote the first spool
+  byte at unchanged length or truncated the spool. The final identity,
+  digest and length checks respectively rejected these changes.
+  The existing injected failure on the second verification also
+  passed. [Sequential verification limits](analysis.md#snapshot-and-temporary-storage)
+  remain. There is no writer lock or atomic cross-file snapshot.
+- Conflicting keyed replay records failed before extraction. Real
+  reconciliation rejected missing, duplicate and foreign point evidence.
+  Interruptions after the first or last yield both stopped computation
+  before temporal work. Consumer rejection closed the suspended producer.
+- Reconciliation interrupted before family finalization, temporal
+  summarization with a missing point and a requested local interval failure
+  all prevented success. A simulated close error after actual close
+  prevented success both alone and after a temporal exception. This covers
+  error propagation. A real OS cleanup failure can leave cleanup uncertain.
+
+**Q-3A-01.** During integrated computation the freshly decoded document
+supplies raw clock state to synchronous extraction and consumption.
+Only its status and derived analytical evidence survive. A weakly referenced
+mutable clock became collectible on success and after interrupted
+reconciliation once the exception was released. The comparison lookup
+was empty on both paths. Mutating a separately extracted clock did not
+alter detached results. Standalone callers still own mutable inputs and
+must prevent mutation or sharing during use. Frozen records remain shallow.
+
+**Q-3A-02.** The checks used distinct synthetic parsed, unparsed, clock,
+modem, collector and session markers. They inspected detached fields
+including hidden dataclass fields and mapping keys, ordinary representations,
+exception text, formatted failure traces without locals, captured diagnostics,
+report artifacts and figure labels. No marker escaped. Both existing
+serializer boundaries rejected nested private evidence. Explicit field
+access, arbitrary exception payloads, retained traceback frames, custom
+serializers and logging with locals remain caller risks. Keep both results
+private, avoid retaining exceptions and never log or serialize raw evidence.
+No secure memory erasure or general redaction guarantee is claimed.
+
+### Bounded synthetic measurements
+
+Run from the repository root with a private writable Matplotlib cache.
+The [harness](../tests_analysis/measure_batch_occurrences.py) is outside
+unittest discovery.
+
+```sh
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m tests_analysis.measure_batch_occurrences
+```
+
+Darwin 27.3.0 arm64, CPython 3.15.3, pandas 3.1.2, NumPy 2.5.5 and
+Matplotlib 3.11.2. The parent generated one synthetic daily JSONL per
+case. Each used a consecutive session, one downstream channel at 387 MHz,
+a fixed valid device clock and UTC. Capture times advanced by one second
+except in `tied`, which repeated the first stamp. For each local setting
+ordinary then integrated ran sequentially in fresh spawned processes on
+the same file. Each cycle used 24 pairs, 48 processes and one sample per cell.
+
+**Population checks.** Groups of M equal messages cycle through the
+specified families. B counts ASCII bytes of the message after its timestamp.
+The harness inverts the cycle to check each member's observation and ordinals, earliest
+content time and every threshold time and witness count. All sightings
+were R. With N points and L lines per point, there were N × L sightings,
+N × L / M compact memberships and M thresholds per family. W sums witness
+counts across thresholds. Each row applies separately to both local settings.
+Spool values give logical bytes and maximum allocated bytes at the two
+verifications (`st_blocks × 512`). Both paths matched in every pair.
+
+| Case | N | L | Families | M | B | Sightings | Members | Thresholds | W | Spool bytes logical / allocated |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | 256 | 20 | 64 | 2 | 64 | 5,120 | 2,560 | 128 | 128 | 523,668 / 524,288 |
+| short | 32 | 20 | 64 | 2 | 64 | 640 | 320 | 128 | 128 | 65,431 / 65,536 |
+| long | 1,024 | 20 | 64 | 2 | 64 | 20,480 | 10,240 | 128 | 128 | 2,095,145 / 2,097,152 |
+| sparse | 256 | 4 | 64 | 2 | 64 | 1,024 | 512 | 128 | 128 | 191,892 / 192,512 |
+| dense | 256 | 64 | 64 | 2 | 64 | 16,384 | 8,192 | 128 | 128 | 1,436,052 / 1,437,696 |
+| few | 256 | 20 | 20 | 2 | 64 | 5,120 | 2,560 | 40 | 40 | 523,668 / 524,288 |
+| many | 256 | 20 | 1,024 | 2 | 64 | 5,120 | 2,560 | 2,048 | 2,048 | 523,668 / 524,288 |
+| single | 256 | 20 | 64 | 1 | 64 | 5,120 | 5,120 | 64 | 64 | 523,668 / 524,288 |
+| repeat | 256 | 20 | 64 | 20 | 64 | 5,120 | 256 | 1,280 | 1,280 | 523,668 / 524,288 |
+| wide | 256 | 20 | 64 | 2 | 512 | 5,120 | 2,560 | 128 | 128 | 2,817,428 / 2,818,048 |
+| distinct | 256 | 20 | 5,120 | 1 | 64 | 5,120 | 5,120 | 5,120 | 5,120 | 523,668 / 524,288 |
+| tied | 256 | 20 | 64 | 20 | 64 | 5,120 | 256 | 1,280 | 5,120 | 523,668 / 524,288 |
+
+Each invocation had one preparation, one spool, one reconciled plan,
+one view, two successful verifications and N shared log measurements.
+Only integrated runs made N snapshots, one occurrence reconciliation
+and one temporal computation. No extra decoding occurred. Each path
+parsed N records for validation and N for identification, then decoded
+2N documents for RF and logs together and N for each eligible interval
+domain. The tied case suppressed all adjacent pairs, eliminating interval
+reads. Thus parses were 5N globally, 6N with local intervals and 4N for
+ties under either setting.
+
+Across the 24 runs **per path in each cycle**, instrumentation counted 7,232 points
+and log measurements, 24,544 document reads, 39,008 total record parses
+and 158,976 log resolver calls. Integrated runs added 158,976 independent
+resolver checks required by 3B.1. They reconciled 80,512 memberships,
+13,480 families, 21,200 candidates and thresholds and 28,880 threshold
+witnesses across repeated workloads. These sums describe verification
+work only.
+
+**Initial paired measurements.** Values are ordinary / integrated. Time covers
+the instrumented call through verification and cleanup. Wall time uses
+`perf_counter` and process CPU uses `process_time`, excluding child CPU.
+Peak process RSS uses `ru_maxrss` and includes interpreter and imports.
+The retained estimate walks reachable Python fields and containers with
+`sys.getsizeof`, counting identities once across the entire result.
+It includes shared values but cannot measure allocator overhead or all
+native storage. RSS was sampled before the population checks and size walk.
+Timing excluded fixture creation and process startup. The harness counted
+calls without retaining arguments and skipped rendering and serialization.
+
+| Case | Local | Wall ms | CPU ms | Peak RSS MiB | Retained MiB |
+|---|---|---:|---:|---:|---:|
+| base | off | 98.00 / 154.69 | 72.72 / 136.67 | 115.61 / 115.73 | 4.46 / 4.87 |
+| base | on | 94.95 / 165.77 | 77.76 / 149.39 | 116.67 / 116.56 | 5.31 / 5.72 |
+| short | off | 29.89 / 38.39 | 15.56 / 24.12 | 111.03 / 111.09 | 0.59 / 0.67 |
+| short | on | 31.90 / 41.37 | 16.99 / 26.46 | 111.17 / 111.23 | 0.70 / 0.79 |
+| long | off | 288.92 / 560.62 | 273.44 / 544.76 | 129.75 / 131.77 | 17.77 / 19.24 |
+| long | on | 318.35 / 594.86 | 300.39 / 578.00 | 133.47 / 135.30 | 21.13 / 22.60 |
+| sparse | off | 46.09 / 61.86 | 31.89 / 47.31 | 112.67 / 113.00 | 2.15 / 2.28 |
+| sparse | on | 52.35 / 68.84 | 37.97 / 54.18 | 114.16 / 113.94 | 2.99 / 3.13 |
+| dense | off | 188.92 / 402.90 | 174.02 / 385.98 | 122.19 / 123.36 | 10.83 / 11.97 |
+| dense | on | 201.81 / 409.17 | 186.87 / 393.18 | 122.97 / 124.12 | 11.68 / 12.81 |
+| few | off | 85.59 / 153.53 | 70.90 / 138.80 | 115.64 / 115.66 | 4.46 / 4.84 |
+| few | on | 93.96 / 170.16 | 79.20 / 149.02 | 116.34 / 116.62 | 5.31 / 5.69 |
+| many | off | 92.13 / 157.68 | 70.76 / 140.34 | 115.41 / 116.53 | 4.46 / 5.52 |
+| many | on | 96.89 / 172.66 | 79.56 / 153.94 | 116.30 / 117.47 | 5.31 / 6.37 |
+| single | off | 91.07 / 175.32 | 72.87 / 152.44 | 115.33 / 116.19 | 4.46 / 5.16 |
+| single | on | 99.94 / 171.17 | 81.98 / 151.53 | 116.19 / 117.06 | 5.31 / 6.01 |
+| repeat | off | 85.54 / 147.20 | 70.71 / 132.52 | 115.34 / 115.55 | 4.46 / 4.61 |
+| repeat | on | 95.39 / 165.00 | 77.72 / 144.01 | 116.23 / 116.45 | 5.31 / 5.46 |
+| wide | off | 106.88 / 181.22 | 91.27 / 162.40 | 115.42 / 116.08 | 4.46 / 4.87 |
+| wide | on | 115.80 / 190.64 | 101.13 / 172.23 | 116.33 / 116.83 | 5.31 / 5.72 |
+| distinct | off | 89.92 / 188.40 | 72.39 / 169.66 | 115.55 / 122.31 | 4.46 / 8.70 |
+| distinct | on | 95.72 / 210.41 | 80.92 / 193.20 | 116.22 / 122.31 | 5.31 / 9.55 |
+| tied | off | 79.31 / 141.78 | 64.57 / 126.56 | 114.67 / 114.73 | 3.87 / 4.02 |
+| tied | on | 80.76 / 145.77 | 65.97 / 130.34 | 115.08 / 115.11 | 4.06 / 4.21 |
+
+The largest incremental retained estimate was 4,440,257 bytes for
+`distinct`. Compared with `single` at the same multiplicity and sighting
+count, each of 5,120 families now needs a separate summary. Longer messages
+increased spool volume while `wide` and `base` had identical retained
+estimates. At multiplicity 20 the 5,120 lines occupied only 256 memberships.
+The tied case increased threshold witnesses fourfold without retaining
+witness lists. Its suppressed intervals also changed the health workload.
+
+**Supplemental repeat.** For all 48 synthetic processes, the repeat
+reproduced the initial populations, invocation counts, logical and allocated
+spool bytes and retained-result size estimates exactly. Integrated wall time
+relative to ordinary analysis was **1.28–2.20×** initially and **1.27–2.21×**
+on repeat. Timing and peak RSS varied. Small RSS differences changed sign
+across runs.
+
+Each cycle sampled each cell once. Fixed run order, cache state,
+instrumentation, synthetic content and simple topology limit comparability.
+The two executions do not establish a production resource envelope,
+historical applicability, capacity limit or guarantee for large records.
+
+### Regression and remaining gates
+
+Codex ran the focused module and both [full discovery commands](../AGENTS.md#synthetic-suites)
+in each cycle with CPython 3.15.3 in their respective environments.
+
+| Verification | Passes per cycle | Initial | Supplemental repeat |
+|---|---:|---:|---:|
+| Focused 3C.3 | 15 | 1.286 s | 1.320 s |
+| Isolated analysis, including the 15 new tests and the prior 340 | 355 | 21.571 s | 21.941 s |
+| Application and deployment | 1,158 | 3.199 s | 3.287 s |
+
+Test identifiers matched across cycles. Neither cycle had failures, errors
+or skips. Each application run emitted 31 expected synthetic routing and
+recovery warnings. No analytical warnings occurred. The 168 synthetic
+runner passes remain prior evidence. Neither new Python file affects the
+runner, shared fixtures, deployment or storage interfaces, or runtime.
+
+| New input under `tests_analysis/` | SHA-256 |
+|---|---|
+| `test_batch_occurrence_verification.py` | `9b96e073c9a0fc3cbd7829b38e0dd6587eb6d5e0ca2794e67660f7105c8f6071` |
+| `measure_batch_occurrences.py` | `657c0ee47e107e0643605581458bcfc7f7e51de3dbbf269d6821aa8aeb4a70f4` |
+
+**Increment 3C is CLOSED WITH QUALIFICATIONS.** Documentation-only closeout
+reused both verification cycles with unchanged reviewed Python inputs.
+All earlier limits on evidence, attribution, replay and privacy remain.
+Increment 3D is the next historical verification gate and requires separate
+authorization. Historical execution, reporting changes and persistence
+remain outside this acceptance.
 
 ## Implementation and decision gates
 
@@ -686,8 +930,8 @@ measurement, cleanup failure testing, privacy checks and the
 |---|---|
 | 3A | [Accepted with qualifications](#3a-acceptance). Per-observation library and [synthetic fixtures](../tests_analysis/test_docsis_occurrences.py). |
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
-| 3C | [Design approved](#increment-3c-design). [3C.1](#increment-3c1-checkpoint) and [3C.2](#increment-3c2-verified-replay-integration) accepted with qualifications. 3C.3 is the next implementation gate and requires separate authorization. |
-| 3D | Separately authorize frozen historical numerical acceptance. Independently reconcile inputs, populations, qualifications and exclusions in private. |
+| 3C | **Closed with qualifications.** The [approved design](#increment-3c-design) covers [3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration) and [3C.3](#increment-3c3-integrated-verification), each accepted with qualifications. |
+| 3D | **Next gate, separate authorization required.** For frozen historical numerical acceptance, independently reconcile inputs, populations, qualifications and exclusions in private. |
 | 3E | Review schema, time buckets, carry-in and optional diagnostics. Preserve sightings, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
 | 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 

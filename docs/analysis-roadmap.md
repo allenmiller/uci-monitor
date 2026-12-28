@@ -1,13 +1,14 @@
 # DOCSIS analytics readiness and implementation plan
 
-December 27, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
+December 28, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
 
 The frozen-window connection-health report and the separate
 [multi-archive report](analysis.md#multi-archive-health-report) are accepted.
-**[Increment 3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration)
-was accepted with qualifications.** The batch report counts sightings, including
-repeats. Daily and longitudinal event totals remain gated on validation
-and reporting decisions.
+**Increment 3C is CLOSED WITH QUALIFICATIONS** following acceptance of
+[3C.3](analysis-occurrences.md#increment-3c3-integrated-verification).
+Increment 3D historical verification requires separate authorization.
+The batch report counts sightings, including repeats. Daily and longitudinal
+event totals remain gated on validation and reporting decisions.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.
 
@@ -73,7 +74,7 @@ completes the accepted replay work. The single-file report remains available.
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
-| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint) and [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) accepted with qualifications.** 3C.3 is the next implementation gate. Historical work requires separate authorization. |
+| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** [3D historical verification](analysis-occurrences.md#implementation-and-decision-gates) is the next gate. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
@@ -232,10 +233,18 @@ Independent source and fingerprint review found no blocking defects.
 Codex previously ran the 15 focused tests and the full 340-test isolated
 analytical suite. All passed.
 
-**3C.3 is the next implementation gate.** It requires separate authorization
-for expanded compatibility checks, actual source and spool mutation tests
-using synthetic inputs, cleanup failure tests, privacy checks and a
-[bounded synthetic resource assessment](analysis-occurrences.md#resource-assessment).
+**3C.3 is ACCEPTED WITH QUALIFICATIONS** following independent review in
+ChatGPT. Codex ran the initial and supplemental cycles. Both confirmed
+compatibility with ordinary analysis and both reports. The checks for
+private evidence retention passed, and mutations of synthetic sources
+and spool contents prevented successful return.
+
+The [bounded assessment](analysis-occurrences.md#bounded-synthetic-measurements)
+found no additional spool, record decoding or log measurement. Existing
+reconciliation checks repeat timestamp resolution for eligible inputs.
+All 48 process populations, invocation counts, spool allocations and
+retained-result size estimates matched exactly on repeat. Production
+sizing and historical applicability remain open.
 
 The following remain longer-term verification goals.
 

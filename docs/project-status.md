@@ -224,10 +224,40 @@ Codex previously recorded 15 [focused integration passes](../tests_analysis/test
 passes. Native acceptance remains 152 PASS, 10 NOT_RUN and zero failures
 across 162 records. Closeout reused this evidence without rerunning suites.
 
-3C.3 is the next implementation gate and awaits separate authorization.
-It covers expanded compatibility, actual mutation of synthetic sources
-and the spool, cleanup failure, privacy and bounded synthetic resource
-assessment. No historical analysis or resource benchmark ran for 3C.2.
+No historical analysis or resource benchmark ran for 3C.2.
+
+### Analytics Increment 3C.3 · Integrated verification
+
+**ACCEPTED WITH QUALIFICATIONS.** The operator accepted the
+[December 28 verification](analysis-occurrences.md#increment-3c3-integrated-verification)
+following independent review in ChatGPT. Codex executed the initial and
+supplemental verification cycles. Neither required a production change.
+In each cycle, all eight health comparisons agreed and all 17 report files
+matched the pre-integration reference byte for byte with controlled
+provenance and run IDs.
+Actual changes to temporary synthetic inputs and spool contents, invalid
+evidence, interrupted computation and simulated cleanup errors all
+prevented successful return.
+
+In each cycle, all 355 isolated analytical tests (including the 15 new
+checks) and all 1,158 application and deployment tests passed.
+The test identifiers matched. Documentation-only closeout reused both
+cycles without further execution. The 168 synthetic runner passes remain
+prior evidence. Native acceptance remains 152 PASS, 10 NOT_RUN and zero
+failures across 162 records.
+
+The [bounded assessment](analysis-occurrences.md#bounded-synthetic-measurements)
+compared 24 ordinary and opt-in pairs in fresh processes per cycle.
+Both paths used one spool and the same decoding and measurement counts.
+The repeat reproduced the populations, invocation counts, spool allocations
+and retained-result size estimates exactly for all 48 processes. Integrated
+wall time relative to ordinary analysis was 1.28–2.20× initially and
+1.27–2.21× on repeat. These results do not establish a production resource envelope.
+
+**Increment 3C is CLOSED WITH QUALIFICATIONS.** All prior qualifications
+remain in force. [Increment 3D](analysis-occurrences.md#implementation-and-decision-gates)
+is the next historical verification gate and requires separate authorization.
+Reporting changes and persistence remain outside this acceptance.
 
 ### Implementation and operational evidence
 
