@@ -259,6 +259,34 @@ remain in force. [Increment 3D](analysis-occurrences.md#implementation-and-decis
 is the next historical verification gate and requires separate authorization.
 Reporting changes and persistence remain outside this acceptance.
 
+### Analytics Increment 3D · Historical verification design
+
+**Synthetic verification preparation is ACCEPTED WITH QUALIFICATIONS.** The
+[design](analysis-historical-3d.md) uses the public 3C closeout at
+`015ed13628d9a4f5b8be072250c27759f5213ac9`. It specifies a bounded
+single-source pilot followed by the frozen 2.2 rollover selection,
+independent accounting from source positions through tied witnesses,
+and exact ordinary versus integrated health comparison. Diagnostic
+usefulness and historical coverage require separate findings.
+
+The operator approved [3D-P01 through 3D-P06](analysis-historical-3d.md#decisions-for-the-operator)
+subject to Q-3D-01 through Q-3D-04. The [synthetic tooling](analysis-historical-3d.md#synthetic-qualification)
+adds independent calculations, exact comparisons, corruption tests and
+supervised execution under `tests_analysis/`. No production changes.
+The [macOS probes](analysis-historical-3d.md#q-3d-01--resource-enforcement)
+measured threshold overshoot. Independent review reproduced the reference
+ordering and legacy fixture and found a shutdown defect with closed stdout.
+Independent supplementary review is complete. [F-3D-01 and Q-3D-05](analysis-historical-3d.md#synthetic-preparation-acceptance)
+are resolved. The documentation closeout retains Codex's 23 focused and
+403 isolated analytical passes with all eight reviewed Python files unchanged.
+
+**Increment 3D remains open.** [Q-3D-06](analysis-historical-3d.md#q-3d-06--whole-job-containment-on-solstice)
+remains open because whole-job containment is unproven. Historical
+execution and H3 destructive execution remain on HOLD.
+No private inventory, controls or historical data were examined. Separate
+[execution approvals](analysis-historical-3d.md#execution-authorizations)
+remain outstanding. Prior qualifications and operational holds remain in force.
+
 ### Implementation and operational evidence
 
 - **Collection and archival.** The live collector streams gateway tcpdump

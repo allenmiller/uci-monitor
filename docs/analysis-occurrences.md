@@ -5,9 +5,11 @@
 and [3C.3](#increment-3c3-integrated-verification) accepted with qualifications.**
 The operator approved policy decisions 3B-P01 through P13 and clarifications
 Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
-**Increment 3C is CLOSED WITH QUALIFICATIONS.** The next gate is
-[3D historical verification](#implementation-and-decision-gates), which
-requires separate authorization.
+**Increment 3C is CLOSED WITH QUALIFICATIONS.** The
+[3D design](analysis-historical-3d.md) is approved with four clarifications.
+[Synthetic verification preparation](analysis-historical-3d.md#synthetic-preparation-acceptance)
+is accepted with qualifications. Increment 3D remains open.
+Q-3D-06 blocks historical execution.
 The [batch report](analysis.md#multi-archive-health-report) continues to count
 sightings including repeats.
 
@@ -931,7 +933,7 @@ remain outside this acceptance.
 | 3A | [Accepted with qualifications](#3a-acceptance). Per-observation library and [synthetic fixtures](../tests_analysis/test_docsis_occurrences.py). |
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
 | 3C | **Closed with qualifications.** The [approved design](#increment-3c-design) covers [3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration) and [3C.3](#increment-3c3-integrated-verification), each accepted with qualifications. |
-| 3D | **Next gate, separate authorization required.** For frozen historical numerical acceptance, independently reconcile inputs, populations, qualifications and exclusions in private. |
+| 3D | **Open.** [Synthetic preparation accepted with qualifications](analysis-historical-3d.md#synthetic-preparation-acceptance). Historical execution remains on HOLD pending whole-job containment and separate [execution approvals](analysis-historical-3d.md#execution-authorizations). |
 | 3E | Review schema, time buckets, carry-in and optional diagnostics. Preserve sightings, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
 | 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 
