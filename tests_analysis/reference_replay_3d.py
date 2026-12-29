@@ -1,4 +1,4 @@
-"""Small synthetic byte populations only. No production imports or filesystem reader."""
+"""Bounded byte populations. No production imports or filesystem reader."""
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -18,6 +18,10 @@ import pandas as pd
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_RECORDS = 128
+# Deliberately narrower byte admission than the 2 GiB planning ceiling.
+MULTI_BYTES = 128 * 1024**2
+MULTI_RECORDS = 8192
+MULTI_LINES = 262144
 
 
 def require(condition):
@@ -77,8 +81,8 @@ def _record(raw, day):
     return Node(stamp, doc, device, cap.get("session_id"), cap.get("collector_id"), seq)
 
 
-def _streams(files):
-    require(0 < len(files) <= 4 and sum(map(len, files.values())) <= MAX_BYTES)
+def _streams(files, ceiling=MAX_BYTES):
+    require(0 < len(files) <= 4 and sum(map(len, files.values())) <= ceiling)
     bases, late = {}, {}
     for name, data in files.items():
         match = re.fullmatch(r"inform-(\d{4}-\d\d-\d\d)\.(jsonl|jsonl\.gz|late\.jsonl)", name)
@@ -89,7 +93,7 @@ def _streams(files):
         else:
             bases.setdefault(day, {})[match[2]] = data
     require(late.keys() <= bases.keys() and len(bases) + len(late) <= 2)
-    remaining = MAX_BYTES
+    remaining = ceiling
     for day, forms in sorted(bases.items()):
         if "jsonl.gz" in forms:
             require(forms["jsonl.gz"])
@@ -108,40 +112,68 @@ def _streams(files):
 
 
 def _order(nodes, chains):
-    # A bounded transitive closure instead of production's two priority walks.
-    before = [set() for _ in nodes]
+    # Exact transitive closure. Integer masks keep the dense two-chain
+    # case bounded without materializing millions of Python set entries.
+    n = len(nodes)
+    edges = [0] * n
     for chain in chains:
         for a, b in pairwise(chain):
-            before[b].add(a)
+            edges[b] |= 1 << a
+    sessions = defaultdict(list)
     for i, node in enumerate(nodes):
         if node.session and node.sequence:
-            before[i].update(j for j, other in enumerate(nodes)
-                             if other.session == node.session and other.sequence
-                             and other.sequence < node.sequence)
+            sessions[node.session].append((node.sequence, i))
+    for entries in sessions.values():
+        previous = current = 0
+        seq = None
+        for value, i in sorted(entries):
+            if seq != value:
+                previous |= current
+                current, seq = 0, value
+            edges[i] |= previous
+            current |= 1 << i
+
     order = []
-    remaining = set(range(len(nodes)))
+    remaining = (1 << n) - 1
     while remaining:
-        ready = [i for i in remaining if not before[i] & remaining]
-        require(ready)
-        i = min(ready)
-        for j in tuple(before[i]):
-            before[i].update(before[j])
-        remaining.remove(i)
+        candidates = remaining
+        while candidates:
+            bit = candidates & -candidates
+            i = bit.bit_length() - 1
+            if not edges[i] & remaining:
+                break
+            candidates ^= bit
+        require(candidates)
         order.append(i)
-    for i, node in enumerate(nodes):
-        latest = len(nodes) - 1 - sum(i in earlier for earlier in before)
-        node.ambiguous = len(before[i]) != latest
+        remaining ^= bit
+
     rank = {node: i for i, node in enumerate(order)}
+    before, after = [0] * n, [0] * n
+    for i, node in enumerate(order):
+        parents = edges[node]
+        while parents:
+            bit = parents & -parents
+            j = rank[bit.bit_length() - 1]
+            before[i] |= (1 << j) | before[j]
+            parents ^= bit
+    for i in reversed(range(n)):
+        parents = edges[order[i]]
+        while parents:
+            bit = parents & -parents
+            j = rank[bit.bit_length() - 1]
+            after[j] |= (1 << i) | after[i]
+            parents ^= bit
+        nodes[order[i]].ambiguous = before[i].bit_count() + after[i].bit_count() != n - 1
     return ([nodes[i] for i in order], [[rank[i] for i in chain] for chain in chains],
-            [{rank[j] for j in before[i]} for i in order])
+            (before, after))
 
 
-def replay(files):
+def replay(files, *, multi=False):
     """Read fixture bytes once. Positions bind every later comparison to the same records."""
     nodes, chains, sources, inventory = [], [], [], []
     devices, collectors, keyed, unkeyed = set(), {}, {}, defaultdict(list)
     prepared = physical = lines = 0
-    for source, (day, role, data, copies) in enumerate(_streams(files)):
+    for source, (day, role, data, copies) in enumerate(_streams(files, MULTI_BYTES if multi else MAX_BYTES)):
         identity = dict(day=str(day), role=role, bytes=len(data), sha256=sha256(data).hexdigest())
         sources.append(identity)
         chains.append([])
@@ -150,7 +182,7 @@ def replay(files):
             prepared += 1
             physical += copies
             count += 1
-            require(prepared <= MAX_RECORDS and end + 1 - offset <= 4 * 1024**2)
+            require(prepared <= (MULTI_RECORDS if multi else MAX_RECORDS) and end + 1 - offset <= 4 * 1024**2)
             raw = data[offset:end + 1]
             node = _record(raw, day)
             log = node.document.get("ev_log_docsis")
@@ -158,7 +190,7 @@ def replay(files):
                 require(len(log.encode()) <= 128 * 1024)
                 width = sum(bool(line.strip()) for line in log.splitlines())
                 lines += width
-                require(width <= 128 and lines <= 8192)
+                require(width <= 128 and lines <= (MULTI_LINES if multi else 8192))
             if node.device:
                 devices.add(node.device)
                 require(len(devices) == 1)
@@ -221,12 +253,14 @@ def _boundary(nodes, a, b, local, interior):
     return (a, b, elapsed, "suppressed" if reasons else kind, tuple(reasons), interior)
 
 
-def intervals(nodes, chains, before):
+def intervals(nodes, chains, closure):
+    before, after = closure
+    universe = (1 << len(nodes)) - 1
+
     def interior(a, b):
-        if any(a in before[k] for k in before[b]):
+        if after[a] & before[b]:
             return "forced"
-        if any(k not in (a, b) and k not in before[a] and b not in before[k]
-               for k in range(len(nodes))):
+        if universe & ~(before[a] | after[b] | (1 << a) | (1 << b)):
             return "possible"
         return "none"
 

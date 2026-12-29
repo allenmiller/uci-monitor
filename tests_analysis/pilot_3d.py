@@ -119,10 +119,15 @@ def _run(path, plan):
         job._write(copy, job._encoded(plan))
         return job._supervised(root, limits, pilot_plan=copy, validate=validate)
 
+    return _publish(LIMITS, SCHEMA, identity, supervise, validate)
+
+
+def _publish(limits, schema, identity, supervise, validate, *, limit_type=job.Limits):
     with TemporaryDirectory() as root:
         directory = Path(root).resolve(strict=True) / "job"
-        digest = job._run(directory, LIMITS, SCHEMA, identity, supervise, validate)
-        job._verify_files(directory, digest, pending=False, schema=SCHEMA)
+        digest = job._run(directory, limits, schema, identity, supervise, validate,
+                          limit_type=limit_type)
+        job._verify_files(directory, digest, pending=False, schema=schema)
         status = job._private_bytes(directory / "status.json")
         metrics = job._private_bytes(directory / "measurements.json")
         _require(sha256(status).hexdigest() == digest)
@@ -131,19 +136,19 @@ def _run(path, plan):
     return status + b"\n" + metrics + b"\n", digest
 
 
-def check_evidence(packet, receipt, plan):
+def check_evidence(packet, receipt, plan, *, schema=SCHEMA, validate=_validate):
     """Read the two exported canonical files using the externally returned receipt."""
     status, data, tail = packet.split(b"\n")
     _require(not tail and sha256(status).hexdigest() == receipt)
     header = json.loads(status)
-    _require(header["schema"] == SCHEMA and header["complete"] is True)
+    _require(header["schema"] == schema and header["complete"] is True)
     _require(header["execution"]["plan_sha256"] == sha256(job._encoded(plan)).hexdigest())
     _require(header["bytes"] == len(data) and header["sha256"] == sha256(data).hexdigest())
     metrics = json.loads(data)
     for k in ("elapsed_ms", "worker_rss", "reserved_and_visible"):
         value = metrics.pop(k)
         _require(type(value) is int and value >= 0)
-    _validate(metrics, plan)
+    validate(metrics, plan)
 
 
 def main(args):

@@ -10,7 +10,7 @@ Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
 [Synthetic verification preparation](analysis-historical-3d.md#synthetic-preparation-acceptance)
 is accepted with qualifications. Increment 3D remains open.
 The [attended historical pilot](analysis-historical-3d.md#historical-pilot-acceptance)
-is accepted with qualifications. Q-3D-06 applies only to that pilot.
+is accepted with qualifications. The [qualified supervision exception](analysis-historical-3d.md#multi-archive-synthetic-candidate) also covers the exact attended 2.2 selection.
 The [batch report](analysis.md#multi-archive-health-report) continues to count
 sightings including repeats.
 

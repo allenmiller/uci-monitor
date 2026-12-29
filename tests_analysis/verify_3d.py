@@ -300,8 +300,8 @@ def compare_synthetic(files, *, zone="UTC", capacity=20):
     return _compare_bytes(files, zone=zone, capacity=capacity)
 
 
-def _compare_bytes(files, *, zone, capacity):
-    """Run the accepted comparison on byte fixtures or an admitted pilot prefix."""
+def _compare_bytes(files, *, zone, capacity, multi=None):
+    """Run the accepted comparison on bounded byte fixtures or an admitted frozen selection."""
     timings = []
 
     def phase(operation, *args, **kwargs):
@@ -311,7 +311,9 @@ def _compare_bytes(files, *, zone, capacity):
         return value
 
     files = dict(files)
-    ref = phase(reference, files, zone=zone, capacity=capacity)
+    ref = phase(reference, files, zone=zone, capacity=capacity, **({"multi": True} if multi else {}))
+    if multi:
+        multi.check_inventory(ref)
     with TemporaryDirectory() as directory:
         root = Path(directory)
         paths = [root / name for name in reversed(files)]
@@ -321,11 +323,17 @@ def _compare_bytes(files, *, zone, capacity):
             path.chmod(0o400)
         original = [_identity(p, files[p.name]) for p in paths]
         options = dict(zone=zone, capacity=capacity, temp_dir=root, source_local=True, reference=[387])
+        if multi:
+            options.update(multi.options)
         health, ordinary = phase(_instrumented, paths, options, False, ref)
         pair, integrated = phase(_instrumented, paths, options, True, ref)
         _check("decode and measurement counts", ordinary[0], integrated[0])
         _check("ordinary resolver rechecks", 0, ordinary[1])
         phase(verify, ref, health, pair)
+        if multi:
+            # The detached integrated result is no longer needed during projection.
+            pair = None
+            phase(multi.check_control, health, original)
         _check("postflight", original, [_identity(p, files[p.name]) for p in paths])
         if set(root.iterdir()) != set(paths):
             raise Mismatch("unexpected scratch")

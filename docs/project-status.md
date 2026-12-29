@@ -318,8 +318,9 @@ qualifications, including 46 focused synthetic passes and the
 **December 29 · [Historical pilot](analysis-historical-3d.md#historical-pilot-acceptance)
 ACCEPTED WITH QUALIFICATIONS.** The pilot reconciled exactly and demonstrated
 the value of separating repeated sightings from candidate occurrences.
-Next is multi-archive verification using the exact accepted Increment 2.2
-selection and full parameters. Further historical work requires
+The [multi-archive candidate](analysis-historical-3d.md#multi-archive-synthetic-candidate)
+and synthetic qualification are **ACCEPTED WITH QUALIFICATIONS**. The exact accepted
+Increment 2.2 selection and full parameters remain required. Only attended supervision is approved. Historical computation requires
 [separate authorization](analysis-historical-3d.md#execution-authorizations).
 H3 destructive execution and all other operational holds remain in force.
 

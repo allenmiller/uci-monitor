@@ -471,7 +471,7 @@ terminate the identified VM through UTM on lost supervision, guest-control
 failure or deadline. Treat uncertain termination or cleanup as incomplete.
 Operator delay, sleep or a stalled host can defeat the deadline. A forced
 stop risks lost evidence and guest filesystem damage. No manual stop or
-sleep test was performed. The exception excludes multi-archive verification.
+sleep test was performed. The original exception covered only the pilot.
 
 The following comparison records the original alternatives.
 
@@ -579,10 +579,75 @@ The pilot-only 387 MHz reference limits RF comparability.
 **Next activity · multi-archive historical verification.** Require the exact
 [accepted 2.2 selection](analysis-integration.md#historical-acceptance-gate),
 original boundaries and representations, full parameters and prior controls.
-The single-prefix adapter, bounded reference, fixed RF setting and scratch
-limits prevent direct reuse unchanged. Prefer the existing offline guest
-and systemd controls. The attended exception does not extend to this workload.
 Further access and execution require [separate approvals](#execution-authorizations).
+The operator subsequently extended attended supervision only as specified below.
+
+### Multi-archive synthetic candidate
+
+**ACCEPTED WITH QUALIFICATIONS.** The operator accepted the implementation
+and synthetic qualification after independent review found no blocking
+correctness defects. The reference remains independent, the pilot retains
+its bounds and the comparator checks the complete prior numerical projection.
+The [permanent differential test](../tests_analysis/test_graph_differential_3d.py)
+reproduced the review against the earlier set algorithms. All 834 ordered
+graphs and 366 cycle rejections agreed, with zero discrepancies across
+1,200 cases. Only this new standalone test ran at closeout. No shared
+fixtures, existing tests or executable inputs changed after qualification.
+
+**Attended exception.** For the exact accepted 2.2 selection only, require
+continuous operator availability, existing systemd containment and an
+independent elapsed timer started before launch. Manually terminate the
+identified guest in UTM on lost supervision, control failure or the
+45-minute deadline. Confirm exit. Treat uncertain cleanup as incomplete.
+The earlier delay, sleep, host stall and forced-stop risks remain. All
+resource limits stand. No unattended run or historical computation is
+authorized. Require verified input and control fit, independent plan and
+receipt custody, current headroom and separate execution authorization.
+
+The [adapter](../tests_analysis/multi_3d.py)
+accepts a private read-only regular file on stdin. The packet concatenates
+the first UTC day's gzip and plain twin, the next day's exact plain
+selection including any approved tail, then the frozen version 1 JSON
+control. The independently pinned canonical plan binds each length and
+SHA-256, logical counts and boundaries, packet metadata, analytical source
+inventory, prior run and revision, ordered prior file identities and
+settings. The measurement field `input_sha256` hashes this plan. The
+[generator](../tests_analysis/measure_multi_3d.py) shows the layout using
+synthetic bytes. Never derive historical expectations from a candidate run.
+
+Preflight checks the packet, records and control binding. Execution compares
+the independent reference, ordinary and integrated health, then the entire
+prior projection using the original range, source-local mode, named zone,
+capacity, gaps, reference frequencies and slot evidence. The comparison
+checks new copy identities before allowing the documented metadata differences.
+On a Git-free export the comparison uses the pinned clean baseline and all
+21 analytical file hashes. Verify the installed source manifest independently.
+The pilot retains its original admission and comparison settings.
+
+The candidate admits 8,192 records, 262,144 lines and 20 million witness
+work units. It deliberately caps **both total physical archive input and
+logical input at 128 MiB** below the 2 GiB planning ceiling. The control
+has a separate 256 MiB cap. Keep the original per-record, tail and log
+limits. Reject any excess. Never trim the selection. The worker allows
+128 MiB per file, 384 MiB sampled scratch including a 128 MiB spool
+reservation, 64 MiB free floor, 2,560 MiB sampled RSS and 44 minutes.
+The enclosing unit has 512 MiB scratch, 3 GiB charged memory, zero swap,
+32 tasks and 45 minutes. Charged memory differs from combined RSS.
+
+The reference retains exact transitive closure using integer bit masks.
+Two dense predecessor set tables at the record ceiling would consume
+about 4.47 GB in set storage alone. [Focused tests](../tests_analysis/test_multi_3d.py)
+compare rank ranges with exhaustive small orders and exercise admission,
+control corruption, receipts and the record ceiling.
+
+On the candidate over `5879b3ada6749398933e71ff3e7052e5e298cce8`, all 419
+analytical tests passed (411 retained plus eight new). The offline guest
+passed 54 focused tests and a generated 6,144-record comparison against a
+synthetic prior control. No production code changed. Application and native
+runner suites were omitted because their code, dependencies, interfaces
+and fixtures were unaffected. Actual control fit, historical resource
+headroom, broader diagnostics and loss-of-supervision coverage remain
+unverified. No historical inputs were accessed for this qualification.
 
 ### Q-3D-04 · Reference qualification
 
@@ -738,7 +803,7 @@ independent supplementary review of the corrected 12-file candidate
 |---|---|
 | [F-3D-01](#supplementary-review) | **Resolved.** Closed output cannot shorten termination grace. The supervisor retains the leader PID through the last group signal and requires confirmed cleanup. |
 | [Q-3D-05](#supplementary-review) | **Resolved.** Atomic replacement ends writer operations. Use requires the separately retained digest from a successful return and an independent reader check. |
-| [Q-3D-06](#q-3d-06--whole-job-containment-on-solstice) | Accepted with qualifications for the attended 128-record pilot only. Further execution stays on HOLD. |
+| [Q-3D-06](#q-3d-06--whole-job-containment-on-solstice) | Qualified for the pilot and the [specific attended 2.2 selection](#multi-archive-synthetic-candidate). Execution remains on HOLD. |
 
 The [independent standalone checks](#supplementary-review) and
 [Codex regression results](#regression-scope) are separate evidence.

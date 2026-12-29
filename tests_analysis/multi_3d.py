@@ -1,0 +1,289 @@
+"""One pinned two-day rollover packet. No discovery, extraction or report generation."""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+import fcntl
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import sys
+
+from tests_analysis import synthetic_job_3d as job
+from tests_analysis.pilot_3d import _identity, _publish, _require, check_evidence
+from tests_analysis.reference_replay_3d import (
+    MULTI_BYTES, MULTI_LINES, MULTI_RECORDS, _record, _streams, _unique,
+)
+
+
+SCHEMA = "multi-3d-1"
+# From git show of each analysis/*.py at the clean public baseline.
+EXPORT_REVISION = "5879b3ada6749398933e71ff3e7052e5e298cce8"
+EXPORT_SHA256 = "6af704878e5f9e6c14cf836fd6d69fb500473ef78c66ac5573e36c125948de35"
+FREQUENCIES = list(range(387, 496, 6))
+SETTINGS = dict(zone="America/Los_Angeles", capacity=20, reference=FREQUENCIES,
+                max_gap=60, source_local=True, verified_slots={})
+CONTROL_BYTES = 256 * job.MIB
+META = ("device", "inode", "mtime_ns", "ctime_ns")
+
+
+@dataclass(frozen=True)
+class MultiLimits:
+    wall_ms: int = 2_640_000
+    rss: int = 2560 * job.MIB
+    scratch: int = 384 * job.MIB
+    floor: int = 64 * job.MIB
+    spool_reserve: int = MULTI_BYTES
+
+    def admit(self, parent):
+        _require(self == LIMITS and shutil.disk_usage(parent).free >= self.scratch + self.floor)
+
+
+LIMITS = MultiLimits()
+
+
+def _hex(value, length=64):
+    _require(type(value) is str and re.fullmatch("[0-9a-f]{%d}" % length, value))
+
+
+def _plan(path):
+    _require(path.is_absolute() and path.resolve(strict=True) == path)
+    raw = job._private_bytes(path)
+    p = json.loads(raw)
+    _require(job._encoded(p) == raw and set(p) == {
+        "packet", "files", "logical", "control", "settings", "revision", "analysis_sha256"})
+    _hex(p["revision"], 40)
+    _require(p["analysis_sha256"] == EXPORT_SHA256)
+    _require(job._encoded(p["settings"]) == job._encoded(SETTINGS))
+    packet = p["packet"]
+    _require(set(packet) == {*META, "bytes"})
+    _require(all(type(x) is int and x >= 0 for x in packet.values()))
+    files, logical, ctl = p["files"], p["logical"], p["control"]
+    _require(type(files) is list and len(files) == 3 and type(logical) is list and len(logical) == 2)
+    _require(set(ctl) == {"bytes", "sha256", "run_id", "revision", "physical"})
+    _hex(ctl["run_id"], 32)
+    _hex(ctl["revision"], 40)
+    _require(len(ctl["physical"]) == 3 and all(
+        type(row) is list and len(row) == 4 and all(type(x) is int and x >= 0 for x in row)
+        for row in ctl["physical"]))
+    for item in [*files, *logical, ctl]:
+        _hex(item["sha256"])
+        _require(type(item["bytes"]) is int and item["bytes"] > 0)
+    _require(all(set(f) == {"name", "bytes", "sha256"} for f in files))
+    for item in logical:
+        _require(set(item) == {"day", "bytes", "sha256", "records", "tail"})
+        _require(date.fromisoformat(item["day"]).isoformat() == item["day"])
+        _require(type(item["records"]) is int and item["records"] > 0)
+        _require(type(item["tail"]) is int and 0 <= item["tail"] <= 4*job.MIB)
+    first, second = logical
+    _require(date.fromisoformat(first["day"]) + timedelta(days=1) == date.fromisoformat(second["day"]))
+    a, b = ["inform-" + x["day"] + ".jsonl" for x in logical]
+    _require([x["name"] for x in files] == [a + ".gz", a, b] and first["tail"] == 0)
+    for f, item in zip(files[1:], logical):
+        _require((f["bytes"], f["sha256"]) == (item["bytes"], item["sha256"]))
+    physical = sum(f["bytes"] for f in files)
+    _require(physical <= MULTI_BYTES and ctl["bytes"] <= CONTROL_BYTES)
+    _require(packet["bytes"] == physical + ctl["bytes"])
+    _require(sum(x["records"] for x in logical) <= MULTI_RECORDS)
+    return p
+
+
+def _inspect(p):
+    t = os.fstat(0)
+    _require(stat.S_ISREG(t.st_mode) and t.st_nlink == 1 and stat.S_IMODE(t.st_mode) == 0o400)
+    _require(t.st_uid in (0, os.geteuid()) and _identity(t) == p["packet"])
+    _require(fcntl.fcntl(0, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY)
+
+
+def _section(item, offset, *, load):
+    digest = sha256()
+    buf = bytearray()
+    left = item["bytes"]
+    while left:
+        block = os.pread(0, min(left, job.MIB), offset)
+        _require(block)
+        digest.update(block)
+        if load:
+            buf.extend(block)
+        left -= len(block)
+        offset += len(block)
+    _require(digest.hexdigest() == item["sha256"])
+    return bytes(buf)
+
+
+def _inputs(p, *, load):
+    _inspect(p)
+    offset = 0
+    files = {}
+    for item in p["files"]:
+        files[item["name"]] = _section(item, offset, load=load)
+        offset += item["bytes"]
+    _section(p["control"], offset, load=False)
+    _inspect(p)
+    return files
+
+
+def _reject(_):
+    raise job.Incomplete("invalid control")
+
+
+def _control(p):
+    ctl = p["control"]
+    raw = _section(ctl, p["packet"]["bytes"] - ctl["bytes"], load=True)
+    prior = json.loads(raw, object_pairs_hook=_unique, parse_constant=_reject)
+    provenance = prior["provenance"]
+    binding = (ctl["run_id"], ctl["revision"], tuple(map(tuple, ctl["physical"])))
+    _require(prior["schema"] == "uci-monitor.batch-health" and type(prior["schema_version"]) is int
+             and prior["schema_version"] == 1 and provenance["analysis_worktree_dirty"] is False)
+    params = dict(event_timezone=SETTINGS["zone"], max_gap_seconds="60", log_capacity=20,
+                  transition_gap_seconds=60, verified_slots={}, slot_evidence={},
+                  reference=list(map(str, FREQUENCIES)))
+    _require(job._encoded(prior["parameters"]) == job._encoded(params))
+    _require(provenance["range_supplied"] is True)
+    _require(provenance["inventory_range"] == [x["day"] for x in p["logical"]])
+    _require(prior["requested_scope"] == prior["completed_scope"] ==
+             dict(observations=True, global_intervals=True, source_local=True, source_indexes=[0, 1]))
+    for archive, item in zip(provenance["archives"], p["logical"], strict=True):
+        _require(archive["role"] == "base" and archive["ignored_tail_bytes"] == item["tail"])
+        _require(all(archive[k] == item[k] for k in ("day", "bytes", "sha256", "records")))
+    rows = [f for a in provenance["archives"] for f in a["physical_inputs"]]
+    actual = (prior["run_id"], provenance["git_revision"], [[r[k] for k in META] for r in rows])
+    _require(job._encoded(actual) == job._encoded(binding))
+    _require([{k: r[k] for k in ("name", "bytes", "sha256")} for r in rows] == p["files"])
+    return prior, binding
+
+
+def _preflight(p):
+    files = _inputs(p, load=True)
+    total = 0
+    for (day, role, data, copies), item in zip(_streams(files, MULTI_BYTES), p["logical"], strict=True):
+        _require(str(day) == item["day"] and role == "base" and len(data) == item["bytes"])
+        _require(sha256(data).hexdigest() == item["sha256"])
+        offset = 0
+        for _ in range(item["records"]):
+            end = data.find(b"\n", offset, offset + 4*job.MIB)
+            _require(end >= 0)
+            log = _record(data[offset:end], day).document.get("ev_log_docsis")
+            if isinstance(log, str):
+                _require(len(log.encode()) <= 128*1024)
+                count = sum(bool(x.strip()) for x in log.splitlines())
+                total += count
+                _require(count <= 128 and total <= MULTI_LINES)
+            offset = end + 1
+        _require(len(data) - offset == item["tail"] and b"\n" not in data[offset:])
+    _control(p)
+    _inspect(p)
+
+
+def _execution(p):
+    e = job._execution()
+    _require(sha256(job._encoded(e["analysis"])).hexdigest() == p["analysis_sha256"])
+    for name in ("pilot_3d", "multi_3d"):
+        e["tools"][name] = sha256(Path(__file__).with_name(name + ".py").read_bytes()).hexdigest()
+    e.update(plan_sha256=sha256(job._encoded(p)).hexdigest(), settings=SETTINGS, revision=p["revision"])
+    return e
+
+
+class Comparison:
+    def __init__(self, p):
+        self.plan = p
+        self.options = dict(SETTINGS, expected_range=tuple(date.fromisoformat(x["day"]) for x in p["logical"]))
+
+    def check_inventory(self, ref):
+        for a, expected in zip(ref["inventory"], self.plan["logical"], strict=True):
+            _require((a["day"], a["bytes"], a["sha256"], a["records"], a["ignored_tail_bytes"]) ==
+                     tuple(expected[k] for k in ("day", "bytes", "sha256", "records", "tail")))
+
+    def check_control(self, health, original):
+        from tests_analysis.verify_3d import compare_control
+
+        prov = health["provenance"]
+        rows = [f for a in prov["archives"] for f in a["physical_inputs"]]
+        copies = dict(zip(reversed([f["name"] for f in self.plan["files"]]), original, strict=True))
+        for row in rows:
+            _require(tuple(row[k] for k in (*META, "sha256")) == copies[row["name"]])
+        # A read-only guest export has no .git. Authenticate the entire
+        # analysis inventory against the independently pinned clean checkout.
+        _execution(self.plan)
+        if prov["git_revision"] is None and prov["analysis_worktree_dirty"] is None:
+            _require(self.plan["revision"] == EXPORT_REVISION)
+            prov = dict(prov, git_revision=EXPORT_REVISION, analysis_worktree_dirty=False)
+        _require(prov["git_revision"] == self.plan["revision"] and prov["analysis_worktree_dirty"] is False)
+        prior, binding = _control(self.plan)
+        compare_control(dict(health, provenance=prov), prior, binding, {})
+
+
+def _measure(p):
+    from tests_analysis.verify_3d import _compare_bytes
+
+    ref, _, _, metrics = _compare_bytes(_inputs(p, load=True), zone=SETTINGS["zone"],
+                                       capacity=20, multi=Comparison(p))
+    return job._encoded(p), ref, metrics
+
+
+def _validate(metrics, p):
+    job._validate_shape(metrics, sha256(job._encoded(p)).hexdigest(), phases=5)
+    points, sightings, families, candidates, work = metrics["population"]
+    records = sum(x["records"] for x in p["logical"])
+    _require(1 <= points <= records and families <= sightings <= MULTI_LINES)
+    _require(candidates <= sightings and work <= 20_000_000)
+    _require(metrics["spool"] == sum(x["bytes"] for x in p["logical"]))
+    _require(metrics["calls"][0] == records and metrics["calls"][3] == points)
+
+
+def _run(path, p):
+    def identity():
+        _require(_plan(path) == p)
+        _inputs(p, load=False)
+        return _execution(p)
+
+    def validate(metrics):
+        _validate(metrics, p)
+
+    def supervise(root, limits):
+        copy = root / "plan"
+        job._write(copy, job._encoded(p))
+        return job._supervised(root, limits, pilot_plan=copy, validate=validate, multi=True)
+
+    return _publish(LIMITS, SCHEMA, identity, supervise, validate, limit_type=MultiLimits)
+
+
+def main(args):
+    os.umask(0o077)
+    try:
+        mode, filename, *extra = args
+        path = Path(filename)
+        p = _plan(path)
+        if mode == "_worker" and not extra:
+            _require(stat.S_ISFIFO(os.fstat(1).st_mode))
+            job._worker(lambda: _measure(p), file_limit=MULTI_BYTES)
+            return 0
+        pin, *rest = extra
+        _require(_execution(p)["plan_sha256"] == pin)
+        if mode == "check":
+            packet, receipt = map(Path, rest)
+            value = job._private_bytes(receipt)
+            _require(re.fullmatch(rb"[0-9a-f]{64}\n", value))
+            check_evidence(job._private_bytes(packet), value[:-1].decode(), p, schema=SCHEMA, validate=_validate)
+        elif mode == "preflight" and not rest:
+            LIMITS.admit(path.parent)
+            _preflight(p)
+        elif mode == "run" and not rest:
+            _require(not os.isatty(1) and not os.isatty(2))
+            packet, digest = _run(path, p)
+            _require(sys.stdout.buffer.write(packet) == len(packet))
+            sys.stdout.buffer.flush()
+            print(digest, file=sys.stderr, flush=True)
+        else:
+            return 2
+    except Exception:
+        print("Multi-archive incomplete", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

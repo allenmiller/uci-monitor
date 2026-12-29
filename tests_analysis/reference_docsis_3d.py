@@ -137,7 +137,7 @@ def _scan(nodes, zone, capacity):
     return coverage, rows, sorted(entries, key=lambda entry: entry[:3])
 
 
-def _group(entries, stamps):
+def _group(entries, stamps, *, multi=False):
     counts = dict.fromkeys("DPUQRF", 0)
     exclusions, families = [], []
     weights = Counter()
@@ -171,7 +171,7 @@ def _group(entries, stamps):
         if flag in ("R", "F"):
             _, members, maximum = supports[0]
             work += maximum * len(members)
-            require(work <= 1_000_000)
+            require(work <= (20_000_000 if multi else 1_000_000))
             unique = len(members) == 1
             minimum = unique or maximum == 1
             weights[classification["event_type"]] += maximum
@@ -227,12 +227,12 @@ def _rolling(nodes, pairs, coverage, capacity):
     return rows
 
 
-def _reference(files, zone, capacity):
+def _reference(files, zone, capacity, multi=False):
     require(type(capacity) is int and capacity > 0)
-    nodes, chains, before, inventory, counts, batch_id = replay(files)
+    nodes, chains, before, inventory, counts, batch_id = replay(files, multi=multi)
     coverage, rows, entries = _scan(nodes, ZoneInfo(zone), capacity)
     stamps = tuple(n.stamp for n in nodes)
-    groups = _group(entries, stamps)
+    groups = _group(entries, stamps, multi=multi)
     require(sum(groups["sightings"].values()) == len(rows))
     require(groups["candidates"] == groups["resolved_candidates"] + groups["ambiguous_candidates"])
     domains, overlap = intervals(nodes, chains, before)
@@ -246,10 +246,10 @@ def _reference(files, zone, capacity):
                 groups=groups, domains=domains, rolling=rolling, overlap=overlap, zone=zone, capacity=capacity)
 
 
-def reference(files, *, zone="UTC", capacity=20):
+def reference(files, *, zone="UTC", capacity=20, multi=False):
     """Compute detached expectations before any production calls. Never echo parser errors."""
     try:
-        return _reference(files, zone, capacity)
+        return _reference(files, zone, capacity, multi)
     except (ValueError, TypeError, AttributeError, KeyError, OverflowError, ArithmeticError,
             OSError, EOFError, RecursionError, zlib.error):
         pass

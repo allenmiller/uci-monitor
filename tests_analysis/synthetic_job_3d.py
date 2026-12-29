@@ -1,4 +1,4 @@
-"""Synthetic entry point and internal helpers shared with the bounded 3D pilot.
+"""Synthetic entry point and internal helpers shared with bounded 3D jobs.
 
 The worker generates its own input. No incoming archive paths, raw input stream,
 arbitrary commands or historical execution switch.
@@ -31,6 +31,7 @@ class Incomplete(RuntimeError):
 
 @dataclass(frozen=True)
 class Limits:
+    spool_reserve = 8 * MIB
     wall_ms: int = 30_000
     rss: int = 512 * MIB
     scratch: int = 32 * MIB
@@ -98,7 +99,7 @@ def _measure_fixture():
     return raw, ref, metrics
 
 
-def _worker(measure=_measure_fixture):
+def _worker(measure=_measure_fixture, *, file_limit=8*MIB):
     # A dedicated protocol descriptor prevents incidental imports or errors from becoming evidence.
     fd = os.dup(1)
     os.dup2(2, 1)
@@ -112,7 +113,7 @@ def _worker(measure=_measure_fixture):
             done.wait(SAMPLE)
 
     os.umask(0o077)
-    resource.setrlimit(resource.RLIMIT_FSIZE, (8*MIB, 8*MIB))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (file_limit, file_limit))
     thread = Thread(target=heartbeat, daemon=True)
     thread.start()
     try:
@@ -128,9 +129,9 @@ def _worker(measure=_measure_fixture):
     os.close(fd)
 
 
-def _validate_shape(metrics, expected):
+def _validate_shape(metrics, expected, *, phases=4):
     """Exact bounded output vocabulary. Reject diagnostic text or unknown fields."""
-    shapes = {"population": 5, "calls": 5, "timings": 8, "allocated": 2}
+    shapes = {"population": 5, "calls": 5, "timings": 2*phases, "allocated": 2}
     if type(metrics) is not dict or set(metrics) != set(shapes) | {"rechecks", "spool", "input_sha256"}:
         raise Incomplete("worker fields")
     values = [metrics["rechecks"], metrics["spool"]]
@@ -172,7 +173,7 @@ def _monitor(process, root, limits, start, validate=_validate):
                 visible += path.lstat().st_blocks * 512
             except FileNotFoundError:
                 continue  # Scratch may have been released between enumeration and sampling.
-        scratch = max(scratch, visible + 8*MIB)
+        scratch = max(scratch, visible + limits.spool_reserve)
         if scratch > limits.scratch:
             raise Incomplete("scratch threshold")
         block = process.stdout.read(8192)
@@ -201,11 +202,12 @@ def _monitor(process, root, limits, start, validate=_validate):
         time.sleep(SAMPLE)
 
 
-def _supervised(root, limits, *, pilot_plan=None, validate=_validate):
+def _supervised(root, limits, *, pilot_plan=None, validate=_validate, multi=False):
     env = dict(os.environ, TMPDIR=str(root), MPLCONFIGDIR=str(root/"mpl"), MPLBACKEND="Agg")
     start = time.monotonic()
     module = (["tests_analysis.synthetic_job_3d"] if pilot_plan is None else
-              ["tests_analysis.pilot_3d", "_worker", str(pilot_plan)])
+              ["tests_analysis.multi_3d" if multi else "tests_analysis.pilot_3d",
+               "_worker", str(pilot_plan)])
     proc = subprocess.Popen([sys.executable, "-B", "-W", "error::UserWarning", "-m",
                              *module], env=env, stdin=subprocess.DEVNULL if pilot_plan is None else 0,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -270,9 +272,9 @@ def run_synthetic(destination, limits=Limits()):
     return _run(destination, limits, SCHEMA, _execution, _supervised, _validate)
 
 
-def _run(destination, limits, schema, identity, supervise, validate):
+def _run(destination, limits, schema, identity, supervise, validate, *, limit_type=Limits):
     directory = Path(destination).absolute()
-    if type(limits) is not Limits:
+    if type(limits) is not limit_type:
         raise Incomplete("invalid configuration")
     limits.admit(directory.parent)
     execution = identity()
