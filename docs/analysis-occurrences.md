@@ -9,7 +9,8 @@ Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
 [3D design](analysis-historical-3d.md) is approved with four clarifications.
 [Synthetic verification preparation](analysis-historical-3d.md#synthetic-preparation-acceptance)
 is accepted with qualifications. Increment 3D remains open.
-Q-3D-06 blocks historical execution.
+Q-3D-06 is accepted with qualifications for the attended pilot only.
+Historical execution remains on HOLD.
 The [batch report](analysis.md#multi-archive-health-report) continues to count
 sightings including repeats.
 

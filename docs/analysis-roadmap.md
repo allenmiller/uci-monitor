@@ -9,7 +9,8 @@ The frozen-window connection-health report and the separate
 The operator approved the [3D design](analysis-historical-3d.md) subject to
 Q-3D-01 through Q-3D-04 and accepted [synthetic verification preparation](analysis-historical-3d.md#synthetic-preparation-acceptance)
 with qualifications. F-3D-01 and Q-3D-05 are resolved. Increment 3D
-remains open. Q-3D-06 blocks historical execution.
+remains open. Q-3D-06 is accepted with qualifications for the attended
+pilot only. Historical access and execution require separate authorization.
 The batch report counts sightings, including repeats. Daily and longitudinal
 event totals remain gated on validation and reporting decisions.
 These increments use offline data and are independent of Lagrange

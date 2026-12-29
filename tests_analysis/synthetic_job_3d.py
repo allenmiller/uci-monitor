@@ -1,4 +1,4 @@
-"""Private synthetic-only exercise of admission, monitored computation and evidence release.
+"""Synthetic entry point and internal helpers shared with the bounded 3D pilot.
 
 The worker generates its own input. No incoming archive paths, raw input stream,
 arbitrary commands or historical execution switch.
@@ -91,7 +91,14 @@ def _fixture():
 FIXTURE_DIGEST = sha256(_fixture()).hexdigest()
 
 
-def _worker():
+def _measure_fixture():
+    from tests_analysis.verify_3d import compare_synthetic
+    raw = _fixture()
+    ref, _, _, metrics = compare_synthetic({"inform-2025-01-01.jsonl": raw}, capacity=2)
+    return raw, ref, metrics
+
+
+def _worker(measure=_measure_fixture):
     # A dedicated protocol descriptor prevents incidental imports or errors from becoming evidence.
     fd = os.dup(1)
     os.dup2(2, 1)
@@ -109,9 +116,7 @@ def _worker():
     thread = Thread(target=heartbeat, daemon=True)
     thread.start()
     try:
-        from tests_analysis.verify_3d import compare_synthetic
-        raw = _fixture()
-        ref, _, _, metrics = compare_synthetic({"inform-2025-01-01.jsonl": raw}, capacity=2)
+        raw, ref, metrics = measure()
         groups = ref["groups"]
         population = [len(ref["points"]), len(ref["sightings"]), len(groups["families"]),
                       groups["candidates"], groups["witness_work"]]
@@ -123,7 +128,7 @@ def _worker():
     os.close(fd)
 
 
-def _validate(metrics):
+def _validate_shape(metrics, expected):
     """Exact bounded output vocabulary. Reject diagnostic text or unknown fields."""
     shapes = {"population": 5, "calls": 5, "timings": 8, "allocated": 2}
     if type(metrics) is not dict or set(metrics) != set(shapes) | {"rechecks", "spool", "input_sha256"}:
@@ -136,14 +141,18 @@ def _validate(metrics):
     if any(type(v) is not int or not 0 <= v < 2**63 for v in values):
         raise Incomplete("worker value")
     digest = metrics["input_sha256"]
-    if type(digest) is not str or digest != FIXTURE_DIGEST:
+    if type(digest) is not str or digest != expected:
         raise Incomplete("worker digest")
+
+
+def _validate(metrics):
+    _validate_shape(metrics, FIXTURE_DIGEST)
     if (metrics["population"] != [3, 4, 1, 2, 6] or metrics["calls"] != [3, 13, 10, 3, 4]
             or metrics["rechecks"] != 4 or metrics["spool"] != 597):
         raise Incomplete("worker population")
 
 
-def _monitor(process, root, limits, start):
+def _monitor(process, root, limits, start, validate=_validate):
     last = start
     pending = b""
     metrics = None
@@ -170,7 +179,7 @@ def _monitor(process, root, limits, start):
         if block == b"":
             if process.wait(timeout=1) or not peak or metrics is None or pending:
                 raise Incomplete("worker failed")
-            _validate(metrics)
+            validate(metrics)
             metrics.update(worker_rss=peak, reserved_and_visible=scratch)
             return metrics
         if block:
@@ -192,15 +201,17 @@ def _monitor(process, root, limits, start):
         time.sleep(SAMPLE)
 
 
-def _supervised(root, limits):
+def _supervised(root, limits, *, pilot_plan=None, validate=_validate):
     env = dict(os.environ, TMPDIR=str(root), MPLCONFIGDIR=str(root/"mpl"), MPLBACKEND="Agg")
     start = time.monotonic()
+    module = (["tests_analysis.synthetic_job_3d"] if pilot_plan is None else
+              ["tests_analysis.pilot_3d", "_worker", str(pilot_plan)])
     proc = subprocess.Popen([sys.executable, "-B", "-W", "error::UserWarning", "-m",
-                             "tests_analysis.synthetic_job_3d"], env=env, stdin=subprocess.DEVNULL,
+                             *module], env=env, stdin=subprocess.DEVNULL if pilot_plan is None else 0,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         os.set_blocking(proc.stdout.fileno(), False)
-        result = _monitor(proc, root, limits, start)
+        result = _monitor(proc, root, limits, start, validate)
     finally:
         try:
             if proc.returncode is None:
@@ -225,7 +236,7 @@ def _execution():
                 tools={name: sha256((folder / (name + ".py")).read_bytes()).hexdigest() for name in names})
 
 
-def _verify_files(directory, digest, *, pending):
+def _verify_files(directory, digest, *, pending, schema=SCHEMA):
     status = directory / ("pending" if pending else "status.json")
     info = directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.geteuid():
@@ -234,13 +245,13 @@ def _verify_files(directory, digest, *, pending):
     if sha256(raw).hexdigest() != digest:
         raise Incomplete("manifest digest")
     manifest = json.loads(raw)
-    if manifest.get("complete") is not True or manifest.get("schema") != SCHEMA:
+    if manifest.get("complete") is not True or manifest.get("schema") != schema:
         raise Incomplete("incomplete evidence")
     path = directory / "measurements.json"
     inventory = {path, status}
     if pending:
         initial = directory / "status.json"
-        _readback(initial, _encoded(dict(schema=SCHEMA, complete=False)))
+        _readback(initial, _encoded(dict(schema=schema, complete=False)))
         inventory.add(initial)
     if set(directory.iterdir()) != inventory:
         raise Incomplete("unexpected evidence")
@@ -256,29 +267,33 @@ def check_evidence(directory, digest):
 
 def run_synthetic(destination, limits=Limits()):
     """One attempt, fresh private directory. Consumers require the returned manifest digest."""
+    return _run(destination, limits, SCHEMA, _execution, _supervised, _validate)
+
+
+def _run(destination, limits, schema, identity, supervise, validate):
     directory = Path(destination).absolute()
     if type(limits) is not Limits:
         raise Incomplete("invalid configuration")
     limits.admit(directory.parent)
-    execution = _execution()
+    execution = identity()
     directory.mkdir(mode=0o700)
     status = directory / "status.json"
-    _write(status, _encoded(dict(schema=SCHEMA, complete=False)))
+    _write(status, _encoded(dict(schema=schema, complete=False)))
     with TemporaryDirectory(dir=directory) as scratch:
-        metrics = _supervised(Path(scratch), limits)
-    if set(directory.iterdir()) != {status} or execution != _execution():
+        metrics = supervise(Path(scratch), limits)
+    if set(directory.iterdir()) != {status} or execution != identity():
         raise Incomplete("unexpected scratch or changed execution")
     required = {"worker_rss", "reserved_and_visible", "elapsed_ms"}
     if any(type(metrics.get(k)) is not int or metrics[k] < 0 for k in required):
         raise Incomplete("invalid observation")
-    _validate({k: v for k, v in metrics.items() if k not in required})
+    validate({k: v for k, v in metrics.items() if k not in required})
     evidence = _encoded(metrics)
     _write(directory/"measurements.json", evidence)
-    manifest = _encoded(dict(schema=SCHEMA, complete=True, execution=execution, limits=vars(limits), bytes=len(evidence),
+    manifest = _encoded(dict(schema=schema, complete=True, execution=execution, limits=vars(limits), bytes=len(evidence),
                              sha256=sha256(evidence).hexdigest()))
     _write(directory/"pending", manifest)
     digest = sha256(manifest).hexdigest()
-    _verify_files(directory, digest, pending=True)
+    _verify_files(directory, digest, pending=True, schema=schema)
     # Terminal publication. Only an observed return hands the digest to a
     # consumer, who must independently check the published files before use.
     os.replace(directory/"pending", status)

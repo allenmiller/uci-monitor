@@ -456,8 +456,24 @@ probe cannot waive this gate.
 
 ### Q-3D-06 · Whole-job containment on Solstice
 
-**Keep historical execution on HOLD.** Neither option below has been
-qualified for the historical workload. No environment was provisioned.
+**December 29 · Synthetic containment accepted with qualifications.**
+The operator approved reuse of the offline maintenance guest for one
+strictly attended 128-record pilot. Codex verified cgroup memory and
+task enforcement, aggregate scratch exhaustion, deadline escalation and
+cleanup after main-process loss. The existing synthetic 128-record,
+supervised evidence and process-isolation checks passed. No historical
+input was accessed. Historical execution remains on HOLD pending separate
+input and execution authorizations.
+
+For this pilot only, defer the automated host watchdog. Start an independent
+ten-minute operator timer before launch, observe continuously and manually
+terminate the identified VM through UTM on lost supervision, guest-control
+failure or deadline. Treat uncertain termination or cleanup as incomplete.
+Operator delay, sleep or a stalled host can defeat the deadline. A forced
+stop risks lost evidence and guest filesystem damage. No manual stop or
+sleep test was performed. The exception excludes multi-archive verification.
+
+The following comparison records the original alternatives.
 
 | Approach | Limits and descendant coverage | Supervisor loss |
 |---|---|---|
@@ -521,9 +537,35 @@ are each capped at 8 MiB. It checks 128 prepared records, 4 MiB per
 record or tail, 128 KiB and 128 entries per log, 8,192 entries before
 keyed collapse and one million units of witness work. The reader,
 supervised fixed fixture and generated control do not admit historical
-paths. The larger planning ceilings, graph scaling, real control binding,
-protected storage and any frozen-input adapter require further review.
-No historical inventory, preflight, pilot or multi-archive run occurred.
+paths. Larger ceilings, graph scaling and real control binding remain open.
+
+### Single-prefix pilot
+
+**The operator accepted preparation with qualifications for the attended
+128-record pilot only.** Acceptance covers the 46 focused synthetic passes
+and the [qualified containment controls](#q-3d-06--whole-job-containment-on-solstice).
+The independent operator deadline and manual VM fallback remain required.
+
+The [pilot adapter](../tests_analysis/pilot_3d.py) accepts one independently
+frozen plain prefix of exactly 128 LF-terminated records and at most 8 MiB.
+Parent verification and the first-record boundary belong to authorized
+freeze preparation. The adapter checks the approved plan, copy identity,
+digest, length and framing before and after the job. Structural preflight
+is a separate invocation. The worker reuses the independent reference,
+ordinary and integrated calls, exact comparison and monitored evidence
+publication. Retain the returned receipt separately and check the exported
+manifest and measurements after unit exit. Failed or uncertain steps give
+no result. No historical inventory, preflight or execution occurred.
+
+On December 29 the offline guest passed 46 focused tests covering the
+[adapter](../tests_analysis/test_pilot_3d.py) and both changed helpers.
+Separate generated-input units passed preflight, execution and external
+readback. The 64 MiB planning ceiling does not apply.
+
+Next, obtain [separate authorizations](#execution-authorizations) for
+historical input inventory and then freezing and preflight. Review the
+frozen selection and parameters before requesting execution approval.
+**Historical execution remains on HOLD.**
 
 ### Q-3D-04 · Reference qualification
 
@@ -679,13 +721,14 @@ independent supplementary review of the corrected 12-file candidate
 |---|---|
 | [F-3D-01](#supplementary-review) | **Resolved.** Closed output cannot shorten termination grace. The supervisor retains the leader PID through the last group signal and requires confirmed cleanup. |
 | [Q-3D-05](#supplementary-review) | **Resolved.** Atomic replacement ends writer operations. Use requires the separately retained digest from a successful return and an independent reader check. |
-| [Q-3D-06](#q-3d-06--whole-job-containment-on-solstice) | **Open and blocking.** Whole-job containment, including descendant coverage and supervisor loss, remains unproven. Historical execution stays on HOLD. |
+| [Q-3D-06](#q-3d-06--whole-job-containment-on-solstice) | Accepted with qualifications for the attended 128-record pilot only. Historical execution stays on HOLD. |
 
 The [independent standalone checks](#supplementary-review) and
 [Codex regression results](#regression-scope) are separate evidence.
-This [documentation-only closeout](../AGENTS.md#selecting-coverage)
+The original [documentation-only closeout](../AGENTS.md#selecting-coverage)
 retains the 23 focused and 403 analytical passes with the eight reviewed
-files below unchanged. No tests, benchmarks or supervision probes were repeated.
+files below unchanged at that checkpoint. The later single-prefix work
+refactored only `synthetic_job_3d.py` and `verify_3d.py` from this inventory.
 
 | Reviewed file under `tests_analysis/` | SHA-256 |
 |---|---|

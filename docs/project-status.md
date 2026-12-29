@@ -310,12 +310,15 @@ Independent supplementary review is complete. [F-3D-01 and Q-3D-05](analysis-his
 are resolved. The documentation closeout retains Codex's 23 focused and
 403 isolated analytical passes with all eight reviewed Python files unchanged.
 
-**Increment 3D remains open.** [Q-3D-06](analysis-historical-3d.md#q-3d-06--whole-job-containment-on-solstice)
-remains open because whole-job containment is unproven. Historical
-execution and H3 destructive execution remain on HOLD.
-No private inventory, controls or historical data were examined. Separate
-[execution approvals](analysis-historical-3d.md#execution-authorizations)
-remain outstanding. Prior qualifications and operational holds remain in force.
+**Increment 3D remains open.** The operator accepted [attended 128-record
+pilot preparation](analysis-historical-3d.md#single-prefix-pilot) with
+qualifications, including 46 focused synthetic passes and the
+[Q-3D-06 containment controls](analysis-historical-3d.md#q-3d-06--whole-job-containment-on-solstice).
+Historical input inventory comes next, followed by freezing and preflight.
+Each stage requires [separate approval](analysis-historical-3d.md#execution-authorizations).
+No historical inventory, controls or telemetry were examined. Historical
+execution and H3 destructive execution remain on HOLD. Prior qualifications
+and operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance
 
