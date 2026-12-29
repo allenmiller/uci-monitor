@@ -314,11 +314,14 @@ are resolved. The documentation closeout retains Codex's 23 focused and
 pilot preparation](analysis-historical-3d.md#single-prefix-pilot) with
 qualifications, including 46 focused synthetic passes and the
 [Q-3D-06 containment controls](analysis-historical-3d.md#q-3d-06--whole-job-containment-on-solstice).
-Historical input inventory comes next, followed by freezing and preflight.
-Each stage requires [separate approval](analysis-historical-3d.md#execution-authorizations).
-No historical inventory, controls or telemetry were examined. Historical
-execution and H3 destructive execution remain on HOLD. Prior qualifications
-and operational holds remain in force.
+
+**December 29 · [Historical pilot](analysis-historical-3d.md#historical-pilot-acceptance)
+ACCEPTED WITH QUALIFICATIONS.** The pilot reconciled exactly and demonstrated
+the value of separating repeated sightings from candidate occurrences.
+Next is multi-archive verification using the exact accepted Increment 2.2
+selection and full parameters. Further historical work requires
+[separate authorization](analysis-historical-3d.md#execution-authorizations).
+H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance
 

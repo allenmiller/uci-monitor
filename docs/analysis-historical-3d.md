@@ -1,7 +1,8 @@
 # Increment 3D · Historical verification design
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
-Increment 3D remains open. Historical execution remains on HOLD.
+The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
+Increment 3D remains open. Further historical execution is on HOLD.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -16,7 +17,7 @@ found no blocking design defects. The reviewed four-file candidate had
 432 insertions and six deletions. This document then had 400 lines and
 SHA-256 `f3439adb5a8d8aae092776b23bc4ca3ca6f03c39cad4bf2eb874c738a70a7599`.
 The operator approved the design subject to Q-3D-01 through Q-3D-04.
-No historical data or private evidence has been accessed for 3D.
+The original design review preceded historical access.
 
 | Decision | Approved direction |
 |---|---|
@@ -409,7 +410,7 @@ process cannot isolate marginal engine memory.
 
 ### Q-3D-01 · Resource enforcement
 
-**Historical execution remains on HOLD.** Solstice qualification covers
+**Further execution remains on HOLD.** Solstice qualification covers
 only controlled synthetic processes. The [probe](../tests_analysis/supervision_3d.py)
 used a fresh session, a leader, child and grandchild. A separate synthetic
 session stayed alive through all five forced stops and then exited
@@ -461,9 +462,8 @@ The operator approved reuse of the offline maintenance guest for one
 strictly attended 128-record pilot. Codex verified cgroup memory and
 task enforcement, aggregate scratch exhaustion, deadline escalation and
 cleanup after main-process loss. The existing synthetic 128-record,
-supervised evidence and process-isolation checks passed. No historical
-input was accessed. Historical execution remains on HOLD pending separate
-input and execution authorizations.
+supervised evidence and process-isolation checks passed. That qualification
+used generated inputs only. The later pilot received separate authorization.
 
 For this pilot only, defer the automated host watchdog. Start an independent
 ten-minute operator timer before launch, observe continuously and manually
@@ -555,17 +555,34 @@ is a separate invocation. The worker reuses the independent reference,
 ordinary and integrated calls, exact comparison and monitored evidence
 publication. Retain the returned receipt separately and check the exported
 manifest and measurements after unit exit. Failed or uncertain steps give
-no result. No historical inventory, preflight or execution occurred.
+no result. Preparation used generated inputs only.
 
 On December 29 the offline guest passed 46 focused tests covering the
 [adapter](../tests_analysis/test_pilot_3d.py) and both changed helpers.
 Separate generated-input units passed preflight, execution and external
 readback. The 64 MiB planning ceiling does not apply.
 
-Next, obtain [separate authorizations](#execution-authorizations) for
-historical input inventory and then freezing and preflight. Review the
-frozen selection and parameters before requesting execution approval.
-**Historical execution remains on HOLD.**
+### Historical pilot acceptance
+
+**December 29, 2026 · ACCEPTED WITH QUALIFICATIONS.** After authorized
+inventory, freezing and preflight, the operator accepted one attended
+128-record run at `40016c8699dd92dc8e3c3d4a91890dd10f8fd346`. The independent
+reference checks reconciled exactly. Ordinary and integrated health matched.
+The evidence passed independent readback and termination and scratch
+cleanup were verified. Detailed results and resource measurements remain private.
+
+The pilot demonstrated the value of distinguishing repeated sightings from
+candidate occurrences. It cannot establish individual event attribution,
+log completeness, historical representativeness or multi-archive scalability.
+The pilot-only 387 MHz reference limits RF comparability.
+
+**Next activity · multi-archive historical verification.** Require the exact
+[accepted 2.2 selection](analysis-integration.md#historical-acceptance-gate),
+original boundaries and representations, full parameters and prior controls.
+The single-prefix adapter, bounded reference, fixed RF setting and scratch
+limits prevent direct reuse unchanged. Prefer the existing offline guest
+and systemd controls. The attended exception does not extend to this workload.
+Further access and execution require [separate approvals](#execution-authorizations).
 
 ### Q-3D-04 · Reference qualification
 
@@ -721,7 +738,7 @@ independent supplementary review of the corrected 12-file candidate
 |---|---|
 | [F-3D-01](#supplementary-review) | **Resolved.** Closed output cannot shorten termination grace. The supervisor retains the leader PID through the last group signal and requires confirmed cleanup. |
 | [Q-3D-05](#supplementary-review) | **Resolved.** Atomic replacement ends writer operations. Use requires the separately retained digest from a successful return and an independent reader check. |
-| [Q-3D-06](#q-3d-06--whole-job-containment-on-solstice) | Accepted with qualifications for the attended 128-record pilot only. Historical execution stays on HOLD. |
+| [Q-3D-06](#q-3d-06--whole-job-containment-on-solstice) | Accepted with qualifications for the attended 128-record pilot only. Further execution stays on HOLD. |
 
 The [independent standalone checks](#supplementary-review) and
 [Codex regression results](#regression-scope) are separate evidence.
@@ -741,9 +758,9 @@ refactored only `synthetic_job_3d.py` and `verify_3d.py` from this inventory.
 | `test_verification_3d.py` | `baae103925b968109b2c986cf5d7862b81740ccb48ef45c3014694adf5b65d56` |
 | `verify_3d.py` | `c502a8104f991b3770632c23020de5cae9ef89e2551dcf5b1d8d5803a51b0d6e` |
 
-**Increment 3D remains open.** The [historical permissions](#execution-authorizations)
-remain outstanding. Historical coverage, numerical agreement and diagnostic
-usefulness await separate evidence. H3 destructive execution remains on HOLD.
+**Increment 3D remains open.** [Pilot acceptance](#historical-pilot-acceptance)
+covers only the approved prefix. Multi-archive verification and H3 destructive
+execution remain on HOLD.
 
 ## Decision gates
 

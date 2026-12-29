@@ -9,8 +9,8 @@ Q-3B-01 through Q-3B-04 for the bounded synthetic engine only.
 [3D design](analysis-historical-3d.md) is approved with four clarifications.
 [Synthetic verification preparation](analysis-historical-3d.md#synthetic-preparation-acceptance)
 is accepted with qualifications. Increment 3D remains open.
-Q-3D-06 is accepted with qualifications for the attended pilot only.
-Historical execution remains on HOLD.
+The [attended historical pilot](analysis-historical-3d.md#historical-pilot-acceptance)
+is accepted with qualifications. Q-3D-06 applies only to that pilot.
 The [batch report](analysis.md#multi-archive-health-report) continues to count
 sightings including repeats.
 
@@ -934,7 +934,7 @@ remain outside this acceptance.
 | 3A | [Accepted with qualifications](#3a-acceptance). Per-observation library and [synthetic fixtures](../tests_analysis/test_docsis_occurrences.py). |
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
 | 3C | **Closed with qualifications.** The [approved design](#increment-3c-design) covers [3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration) and [3C.3](#increment-3c3-integrated-verification), each accepted with qualifications. |
-| 3D | **Open.** [Synthetic preparation accepted with qualifications](analysis-historical-3d.md#synthetic-preparation-acceptance). Historical execution remains on HOLD pending whole-job containment and separate [execution approvals](analysis-historical-3d.md#execution-authorizations). |
+| 3D | **Open.** Next is the exact accepted 2.2 multi-archive selection. Execution remains on HOLD pending workload-specific containment and separate [execution approvals](analysis-historical-3d.md#execution-authorizations). |
 | 3E | Review schema, time buckets, carry-in and optional diagnostics. Preserve sightings, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
 | 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 
