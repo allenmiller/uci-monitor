@@ -6,6 +6,36 @@ Implementation descriptions come from source and test inspection. Verification
 counts come from the cited prior records. December 25 hardware, service and
 recovery observations were supplied by the operator.
 
+### December 29 commissioning checkpoint
+
+**24-hour provisional collection in progress.** The operator reported a
+successful start on December 29, 2026 at 09:59:33 PST and confirmed initial
+records. Expected completion is December 30 at 09:59 PST. The transient
+service uses synchronized writes with reconnection and restart disabled.
+Solstice collection is stopped and its SSH session disconnected.
+
+[Completed Lagrange trials](lagrange-readiness.md) reported by the operator,
+excluding the current run.
+
+| Trial | Result | Elapsed seconds | Records | Bytes |
+|---|---|---:|---:|---:|
+| M1 · attended | PASS | 212.4 | 10 | 191,679 |
+| M2 · supervised | PASS | 7,205 | 324 | 6,212,243 |
+| M2B · transient service | PASS | 43,205 | 1,950 | 37,538,888 |
+| **Completed trials** | | | **2,284** | **43,942,810** |
+
+Independent reconciliation confirmed exactly 2,284 archive lines and
+43,942,810 bytes. All three trials reported zero failures, unexpected
+timeouts, capture gaps or timestamp regressions. The collector and gateway
+capture processes terminated cleanly. M1 verified current-device authentication,
+UTC-date naming and mode `0600`. M2B ran for 12 hours independently of
+Solstice. Exit 124 was the expected duration limit. The 24-hour unit now
+recognizes that status as successful.
+
+Permanent deployment, reconnect qualification, native A1, H3, storage
+durability and UPS shutdown remain open. H3 destructive work and historical
+execution remain on HOLD.
+
 ### December 26 analytics acceptance
 
 The [frozen-window connection-health report](analysis.md#frozen-window-connection-health-summaries)
@@ -287,6 +317,25 @@ No private inventory, controls or historical data were examined. Separate
 [execution approvals](analysis-historical-3d.md#execution-authorizations)
 remain outstanding. Prior qualifications and operational holds remain in force.
 
+### LC-04 foreground runtime acceptance
+
+**LC-04A and LC-04B accepted with qualifications, December 28, 2026
+Pacific.** The operator accepted the restricted Lagrange runtime and
+synthetic foreground exercise for attended M1 preparation on
+`8128ca47c2a6f2ecab0147a0425faa9a66ae6901`. Codex executed the checks.
+ChatGPT reviewed the reported results and commissioning summary. That
+review did not independently rerun the checks or audit the private bundle.
+The retained results are 1,158 application and 168 synthetic runner passes
+on Lagrange and 403 isolated analytical passes on Solstice, with zero
+failures, errors or skips. The additional 18 decoder checks repeat coverage.
+
+Synthetic authentication, offline tshark extraction, synchronized writes,
+UTC rollover, exclusion of a second writer, credential rollback, restart
+and cleanup passed in the tested context. The later trial results are recorded
+[above](#december-29-commissioning-checkpoint). Native A1, full 13.4,
+actual service contexts and production acceptance remain open. H3 and
+historical execution stay on HOLD.
+
 ### Implementation and operational evidence
 
 - **Collection and archival.** The live collector streams gateway tcpdump
@@ -480,6 +529,8 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 - [x] Capture Inform traffic using native gateway tcpdump.
 - [x] Extract complete HTTP Inform payloads using tshark.
 - [x] Locate and retrieve UCI authentication key.
+- [x] Operator reproduced [acquisition for the current environment](#6-authentication-key)
+  and reported a protected in-memory match against the working credential.
 - [x] Implement AES-GCM decryption and zlib decompression.
 - [x] Decode Inform payloads into JSON.
 - [x] Investigate DOCSIS event log behavior.
@@ -548,13 +599,10 @@ Passwordless SSH access from Solstice to the gateway has been established and te
 
 - [ ] Complete the session follow-up checks in section 14 under separate authorization.
 
-- [ ] Verify the Inform acquisition runbook independently for the current
-  controller version and adopted device. Record the scope and limitations.
-- [ ] Approve independent credential custody and demonstrate isolated
-  recovery without relying on either installed copy.
-- [ ] Verify [target provisioning and rollback](deployment-validation.md#135--separately-authorized-transport-and-provisioning)
-  after synthetic commissioning, including restricted access and current
-  authenticated decoding under separate authorization.
+- [ ] For production, verify independent credential recovery under
+  [Phase 13.5](deployment-validation.md#135--separately-authorized-transport-and-provisioning).
+- [ ] Complete production [target provisioning and rollback](deployment-validation.md#135--separately-authorized-transport-and-provisioning).
+  M1 verified restricted access and authenticated decoding for the attended trial only.
 
 - [ ] Implement SQLite event database.
 - [ ] Implement persistent event deduplication.
@@ -718,9 +766,16 @@ The two cluster ports above do not establish which session was used.
 The [packet capture](#7-validated-packet-capture) documents capture and
 offline decode commands, 14 complete messages, an expected 14 successes
 and zero failures, and a successful comparison against prior decoded files.
-It cannot establish the current adoption key or recoverability of either
-host. See [validation and recovery](inform-key.md) and the
-[pending credential work](#pending). No key was revalidated for this update.
+That historical capture establishes neither current validity nor host recovery.
+
+**Current acquisition verified by the operator.** The operator separately
+repeated read-only acquisition for the currently adopted UCI and reported
+MATCH against the trusted Solstice credential in memory. Connection and
+selection details remain in the private runbook. The result applies to this
+controller environment and adoption. Recheck after upgrades, migration,
+replacement, reset or re-adoption. The operator verified protected installation and
+[authenticated decoding](inform-key.md#what-a-successful-decode-proves)
+during M1. Independent-host recovery remains a production requirement.
 
 ## 7. Validated packet capture
 
@@ -1364,9 +1419,9 @@ and single-date compression with original retention are the initial policy.
 | 13.2.2e.4 | Actual collector and compressor context acceptance | Not run, pending launcher, unit and assurance review |
 | Later 13.2 increments | Clock evidence, health checks, launcher and sustained retry | Pending |
 | 13.2.7 | [Debian packaging and release engineering](debian-packaging.md) | Direction approved in principle. Architecture, dependency compatibility and lifecycle decisions pending. Lifecycle acceptance in 13.4 and installation in 13.5 remain gated |
-| 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial, [nondestructive hardware preparation](lagrange-hardware.md) complete |
-| 13.4 | Synthetic Linux service and filesystem commissioning | Pending |
-| 13.5 | Provisioning and real transport validation | Separate authorization |
+| 13.3 | [Lagrange inventory](deployment.md#initial-lagrange-inventory) and native dependency validation | Partial. [LC-04A](#lc-04-foreground-runtime-acceptance) accepted with qualifications for M1. Native A1 remains open |
+| 13.4 | Synthetic Linux service and filesystem commissioning | [LC-04B](#lc-04-foreground-runtime-acceptance) accepted with qualifications for M1 foreground work only. Full service commissioning pending |
+| 13.5 | Provisioning and real transport validation | M1, M2 and M2B PASS. Provisional 24-hour run underway. Production gates remain open |
 | 13.6 | Single-writer cutover to a new archive and rollback readiness | Pending |
 | 13.7 | Rollover, manual compression and reliability observations | Pending |
 | 13.8 | Review bounded compression scheduling and independent auditing | Deferred |
@@ -1375,8 +1430,9 @@ The December 17, 2026 read-only inventory was brought forward to inform
 Phase 13.2.2 storage and Phase 13.2.3 clock design. The Pi 4 currently
 uses SD/MMC root storage and no hardware RTC was detected. Ethernet was
 selected for the gateway. Ordinary operator SSH succeeded. No tshark was
-found in PATH. Installation, native dependency checks, service-account
-transport and operational acceptance remain pending.
+found in PATH at that inspection. LC-02 subsequently found tshark and
+LC-04 verified the isolated native runtime. M1 verified transport under the restricted
+account. Production service acceptance remains pending.
 
 The BX500 remained unmounted through the December 25 diagnostics and boot
 recovery. The operator verified and booted a 16 GB recovery card, then

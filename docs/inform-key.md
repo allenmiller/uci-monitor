@@ -5,11 +5,18 @@ The device-specific Inform key authenticates and decrypts the message
 inside each frame. Working SSH says nothing about the Inform key.
 Changing the SSH identity cannot correct an Inform authentication error.
 
-The [investigation record](project-status.md#6-authentication-key) describes
-one controller environment. Acquisition, independent recovery and target
-provisioning still require verification. This guide grants no authority
-to access a controller, inspect a credential, decode a capture or change
-a running collector.
+The operator [reproduced acquisition](project-status.md#6-authentication-key)
+for the current controller environment and adoption. A protected in-memory
+comparison matched the trusted Solstice credential. This guide grants no
+authority to access a controller, inspect a credential, decode a capture
+or change a running collector.
+
+**Attended M1 requires reproducible acquisition and protected installation.**
+Verify the installed copy, effective access and authenticated device identity.
+The operator confirmed current-device authentication during M1 under Route B.
+Historical key preservation is optional. M1 has no independent backup
+restoration prerequisite. The [production checks](deployment-validation.md#135--separately-authorized-transport-and-provisioning)
+remain separate.
 
 ## File and access requirements
 
@@ -74,12 +81,12 @@ and [session behavior](project-status.md#phase-10-capture-supervision).
 
 ## Replacement and recovery
 
-After loss, replacement, reset, re-adoption or controller migration, confirm
-the active controller, compatible version and unique current adoption before
-relying on a recovered key. Stop on ambiguity. Use an approved independent
-copy or an authorized controller administrator's verified recovery procedure.
-A prior database layout and a bootable system backup provide no assurance
-that current credentials can be recovered.
+After a controller upgrade, restore or migration, recheck the acquisition
+method against the active controller and version. After modem replacement,
+reset or re-adoption, confirm the management identity and unique adoption,
+reacquire the applicable key and require post-change authentication.
+Never assume a key stayed the same or changed. After file loss use the
+verified acquisition procedure for that adoption. Stop on ambiguity.
 
 Validate a protected candidate separately. Coordinate both applications,
 maintain a single writer across hosts, and follow the

@@ -170,9 +170,9 @@ chmod 600 secrets/uci_authkey
 Never commit the authentication key to version control.
 
 See [Inform key validation, troubleshooting and recovery](docs/inform-key.md).
-The [original investigation](docs/project-status.md#6-authentication-key)
-records successful retrieval. Reproducing acquisition for the current
-adoption and independently restoring a usable key remain open.
+The operator [reproduced acquisition](docs/project-status.md#6-authentication-key)
+for the current controller and adoption. Attended M1 requires protected
+installation and authenticated validation. Historical key preservation is optional.
 
 ## Usage
 

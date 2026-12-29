@@ -1,12 +1,29 @@
 # Lagrange collection readiness
 
-December 26, 2026 · Offline review updated with December 27 recovery, SSD and power evidence
+December 29, 2026 · Operator checkpoint
 
-The shortest path worth reviewing is a **single attended Phase 13.5 transport
-test**, with a dedicated test archive and a verified single-capture handoff.
-Start with an authorized read-only target preflight. Provision and commission
-the test runtime synthetically before introducing real credentials. The
-complete sequence below is a proposal. The [deployment specification](deployment.md)
+**[M1 PASS](project-status.md#december-29-commissioning-checkpoint)** —
+attended collection verified current-device authentication and clean shutdown.
+Console autologin is disabled. Authenticated local login and administrative
+recovery passed after reboot. Lagrange returned to its normal UPS-powered
+location. Permissions, capacity, clock synchronization, throttling and UPS
+checks passed for the trial.
+
+**M2 and M2B PASS.** Two hours of supervised collection and 12 hours
+under a transient systemd service completed cleanly. M2B ran independently
+of Solstice and ended at its planned timeout (124). The [trial totals](project-status.md#december-29-commissioning-checkpoint)
+reconciled to 2,284 lines and 43,942,810 bytes across all three trials.
+
+**24-hour provisional run in progress.** Initial records were observed
+after the December 29 start at 09:59:33 PST. Expected completion is
+December 30 at 09:59 PST. The transient unit accepts exit 124, synchronizes
+archive writes and disables reconnect and automatic restart. Solstice is
+stopped and SSH disconnected. Preserve exclusive capture until confirmed
+termination. No permanent service or recovery qualification follows.
+
+The operator accepted LC-02 and [LC-04A and LC-04B](project-status.md#lc-04-foreground-runtime-acceptance)
+with qualifications. LC-03 approves root-backed storage for bounded,
+attended M1 only. The checklist below retains the original trial limits. The [deployment specification](deployment.md)
 and [acceptance checklist](deployment-validation.md) govern execution.
 Both systemd drafts stay blocked. This checklist does not grant access or
 authorize installation, a test, a configuration change or cutover.
@@ -18,19 +35,22 @@ recovery without the SSD passed with qualifications on December 27.
 The [H1/H2 observations](lagrange-hardware.md#december-27-inventory-and-ssd-closeout)
 are complete with qualifications. The SSD is still unpartitioned and
 unmounted. The RTC remains uninstalled. Pre-sync clock discrepancies
-were observed. Current host,
-archive and capture state were not inspected in this review.
+were observed. Reconfirm current host, archive and capture state under
+separate authority before handoff.
 [Hardware and recovery evidence](lagrange-hardware.md)
 
 ## Operating boundaries
 
 | Mode | Entry and limits |
 |---|---|
-| **Initial attended collection** | Proposed foreground Phase 13.5 test on the approved release and dedicated test storage. One operator actively observes a count- and time-bounded run and can stop it. Verify current UTC, actual transport, secure key use, archive writes and end-to-end cleanup. No boot activation, automatic process restarts, fault injection or compression. A successful test is evidence for transport only. |
-| **Extended supervised collection** | Proposed later foreground observation window after a clean initial stop and evidence review. Keep single-capture ownership and test storage throughout. Reauthorize duration, supervised coverage, retry limits, stop thresholds, capacity and rollback. Observe steady collection, graceful restart and preserved bytes. Add a separately approved transport interruption only when needed for recovery evidence. An actual production service start under supervision is Phase 13.6 and still requires its production entry gates. |
+| **Initial attended collection** | M1 passed the foreground Phase 13.5 test on the approved release and dedicated test storage. One operator actively observes a count- and time-bounded run and can stop it. Verify current UTC, actual transport, secure key use, archive writes and end-to-end cleanup. No boot activation, automatic process restarts, fault injection or compression. A successful test is evidence for transport only. |
+| **Extended supervised collection** | M2 passed with the same configuration and root-backed archive. Transport interruption and reconnect remain unqualified. |
+| **Bounded provisional collection** | M2B passed. The 24-hour extension awaits closeout. Both use transient units independent of the blocked production templates. No boot activation or automatic restart. |
 | **Permanent unattended collection and manual compression** | Requires approved release and verified production readiness at startup and on recovery, actual contexts for both roles, and an accepted supervised cutover before boot activation. After collection is accepted, the compressor remains a separately authorized one-date manual operation. No timer or automatic deletion is approved. |
 
 ## Priority 1 · Prerequisites for the first attended test
+
+The following M1 planning checklist is retained for reference. M1 is complete.
 
 Effort is a planning allowance for hands-on work unless marked elapsed.
 It excludes scheduling, downloads, package or access problems and approval
@@ -38,26 +58,23 @@ wait. Entry checks apply again before any extended or production start.
 
 | Requirement | Current evidence and gate | Dependency, operator involvement, effort and authorization |
 |---|---|---|
-| **A1. Read-only target preflight** | Historical inventory identifies Debian ARM64, Python and OpenSSH. No tshark was found in PATH. Native venv and pinned `cryptography` support are unverified. Ordinary SSH and wired recovery do not establish service or test-account settings. **All modes.** | Operator provides the approved management path and window. Inspect host, runtime, planned effective user and tool PATH, UTC synchronization, intended storage identity and headroom, UPS and recovery access. Inventory only. **30–60 min.** Authorize read-only Lagrange access, with any Solstice or gateway checks separately scoped. [Target inventory](deployment.md#initial-lagrange-inventory) |
-| **A2. Review the test boundary, release and archive** | The design supports explicitly identified root-backed storage. The production deployment plans dedicated SSD storage, which is uncommissioned. **All modes** need verified storage. The proposed attended-only archive is a fresh, explicitly approved private root-backed scratch directory or approved disposable storage. It is separate from the production path, Solstice history and recovery artifacts. | Operator and reviewer approve the release, test account, storage location, owner and mode, filesystem identity, byte/inode floor and write budget before any write. Keep fsync enabled. Verify one writer, locks and closeout. This proposal uses root-backed storage intentionally and needs scope approval before it can precede SSD acceptance. **30–60 min** for review and initial storage checks, excluding qualification. [Storage policy](deployment.md#startup-and-recovery-policy) |
-| **A3. Target runtime and synthetic commissioning** | Solstice and Kepler evidence is reusable, but target dependency imports, tshark profile/extraction, the writable path and cleanup in the planned test invocation remain open. **All modes.** Production also needs formal target and service-context acceptance. | Select a reviewed release and use a native ARM64 venv with pinned packages and the required binaries. Install only under provisioning approval. In the approved isolated test context, exercise actual CLI entry points with synthetic credentials and local stand-ins and no real transport fallback. Confirm create, append, fsync, locks, supervised stop and child cleanup. Operator approves packages, test files and scope. **1–3 h** if dependencies are available, plus any separately required Phase 13.4 work. [Manual provisioning](deployment.md#manual-installation-and-provisioning) · [Synthetic commissioning](deployment-validation.md#134--linux-commissioning-with-synthetic-inputs-only) |
+| **A1. Read-only target preflight** | LC-02 accepted with qualifications. Wired management, tshark and venv support observed. Refresh time, health and storage at admission. **All modes.** | Operator provides the approved management path and window. Inspect host, runtime, planned effective user and tool PATH, UTC synchronization, intended storage identity and headroom, UPS and recovery access. Inventory only. **30–60 min.** Authorize read-only Lagrange access, with any Solstice or gateway checks separately scoped. [Target inventory](deployment.md#initial-lagrange-inventory) |
+| **A2. Review the test boundary, release and archive** | The design supports explicitly identified root-backed storage. The production deployment plans dedicated SSD storage, which is uncommissioned. **All modes** need verified storage. LC-03 approves a fresh private root-backed directory for M1. Provisioned for the trial. It is separate from the production path, Solstice history and recovery artifacts. | Operator and reviewer approve the release, test account, storage location, owner and mode, filesystem identity, byte/inode floor and write budget before any write. Keep fsync enabled. Verify one writer, locks and closeout. Never use it as an automatic fallback. **30–60 min** for review and initial storage checks, excluding qualification. [Storage policy](deployment.md#startup-and-recovery-policy) |
+| **A3. Target runtime and synthetic commissioning** | LC-04 accepted the restricted foreground runtime, native offline extraction and disposable synthetic exercises with qualifications. Preserve the tested release and verify the real path separately. **All modes.** Production also needs formal target and service-context acceptance. | Select a reviewed release and use a native ARM64 venv with pinned packages and the required binaries. Install only under provisioning approval. In the approved isolated test context, exercise actual CLI entry points with synthetic credentials and local stand-ins and no real transport fallback. Confirm create, append, fsync, locks, supervised stop and child cleanup. Operator approves packages, test files and scope. **1–3 h** if dependencies are available, plus any separately required Phase 13.4 work. [Manual provisioning](deployment.md#manual-installation-and-provisioning) · [Synthetic commissioning](deployment-validation.md#134--linux-commissioning-with-synthetic-inputs-only) |
 | **A4. Verify trustworthy UTC and safe conditions** | NTP synchronized after cold boots, with substantial pre-sync discrepancies. RTC, drift and holdover are unqualified. UPS has preliminary transfer evidence and working local monitoring. **All modes** require trustworthy UTC and safe power. An attended window may use verified current synchronization with a reviewed skew bound and an operator stop rule. | Operator agrees on the time source, approved skew and stability thresholds, verifies them immediately before the first write, and observes time, storage and power during the run. Stop on loss of the evidence needed to bound UTC, a material clock step or degraded power. Keep timezone and observed UTC window in private evidence. **15–30 min** per initial window, plus attendance. Authorize read-only checks and the time-bound decision. [Clock and startup policy](deployment.md#startup-and-recovery-policy) |
-| **A5. Provision scoped real access** | Ordinary SSH worked historically. Dedicated identity, strict host verification, selected interface and privileges for the real capture command, and protected Inform-key access under the test account are unverified. **All modes.** No real credentials before synthetic commissioning. | Operator provisions the dedicated identity and authorized Inform key via private channels, independently verifies the host fingerprint, and confirms effective strict SSH settings, explicit identity and known-hosts, and no password or agent fallback. Use explicit TOML and protected absolute paths. No gateway installation or configuration change. **30–90 min** after A3, subject to access. Authorize credential provisioning, any gateway access and actual capture separately. [Credential steps](deployment.md#manual-installation-and-provisioning) |
-| **A6. Establish cross-host ownership and rollback** | The latest Solstice entries are historical. Local archive locks cannot establish exclusive capture on the gateway or across hosts. **All modes.** | During the authorized window, record the previous writer’s last accepted capture, stop it gracefully if active, inhibit its reactivation and verify no local or remote capture remains before Lagrange starts. Confirm an operator can independently check cleanup and restore Solstice if authorized. Decide the allowed telemetry gap with the operator. **15–30 min** plus the test and closeout. Require explicit approval to inspect, stop or restart Solstice, manipulate reactivation, verify gateway capture state and start Lagrange. [Single-writer cutover and rollback](deployment-validation.md#cutover-and-host-rollback) |
+| **A5. Provision scoped real access** | Dedicated identity, restricted gateway authorization, strict host verification and protected Inform access passed for M1. **All modes.** No real credentials before synthetic commissioning. | Operator provisions the dedicated identity and authorized Inform key via private channels, independently verifies the host fingerprint, and confirms effective strict SSH settings, explicit identity and known-hosts, and no password or agent fallback. Use explicit TOML and protected absolute paths. No gateway installation or configuration change. **30–90 min** after A3, subject to access. Authorize credential provisioning, any gateway access and actual capture separately. [Credential steps](deployment.md#manual-installation-and-provisioning) |
+| **A6. Establish cross-host ownership and rollback** | Solstice collection remains stopped. Local archive locks cannot establish exclusive capture on the gateway or across hosts. **All modes.** | During the authorized window, record the previous writer’s last accepted capture, stop it gracefully if active, inhibit its reactivation and verify no local or remote capture remains before Lagrange starts. Confirm an operator can independently check cleanup and restore Solstice if authorized. Decide the allowed telemetry gap with the operator. **15–30 min** plus the test and closeout. Require explicit approval to inspect, stop or restart Solstice, manipulate reactivation, verify gateway capture state and start Lagrange. [Single-writer cutover and rollback](deployment-validation.md#cutover-and-host-rollback) |
 
 ### Decisions before approving the abbreviated test path
 
-- **Test storage and context.** Approve use of an isolated scratch archive
-  and manual foreground invocation for Phase 13.5 only before relying on
-  this route. If the existing review requires a commissioned mount or final
+- **Test storage and context.** Apply the approved LC-03 boundary only to
+  the attended M1 archive. Obtain explicit foreground execution authority. If the existing review requires a commissioned mount or final
   service context for any live test, changing that sequencing requires an
   explicit decision. Preserve the SSD, service and startup gates for production.
-- **Synthetic commissioning before credentials.** The specification expressly
-  requires synthetic commissioning before real provisioning. If satisfying
-  that prerequisite with the isolated foreground checks in A3 would defer
-  any mandatory Phase 13.4 check, obtain an explicit review decision on that
-  scope and sequence. Otherwise complete the required checks first. A
-  foreground test does not exercise the actual sandbox or replace those checks.
+- **Synthetic commissioning before credentials.** The operator accepted
+  LC-04A and LC-04B as the synthetic prerequisite for bounded attended M1
+  only. Preserve the actual service sandbox and remaining Phase 13.4 checks.
+  Real credential access, provisioning and the handoff need separate approval.
 - **Clock and RTC.** Apply the approved clock criteria to the observed
   session. A working NTP indication alone does not authorize writing.
   Any proposal to leave RTC or WAN-free cold-boot qualification out of a
@@ -96,7 +113,7 @@ provisioning and handoff. [Transport gate](deployment-validation.md#135--separat
 
 | Outstanding check | Current evidence and gate | Dependencies, operator involvement, effort and authorization |
 |---|---|---|
-| **Steady writes and bounded recovery** | Solstice provides prior restart and overnight append evidence. Target sustained throughput, resource margin and actual transport recovery remain open. **Extended and permanent.** | Review the initial result, then provision a time- and space-bounded window with a named operator and coverage throughout. Recheck trust, capture exclusivity and the archive floor. Observe at least the first hour for UTC, valid IDs, fresh records, resource and thermal trends. Verify graceful restart, new IDs and stable prior bytes. **1–2 h elapsed** with active supervision for a first window. Authorize each window and any restart or transport interruption separately. [Supervised start checks](deployment-validation.md#136--supervised-production-start) |
+| **Steady writes and bounded recovery** | M2 and M2B demonstrated steady writes. Production resource margin and transport recovery remain open. **Extended and permanent.** | Review the initial result, then provision a time- and space-bounded window with a named operator and coverage throughout. Recheck trust, capture exclusivity and the archive floor. Observe at least the first hour for UTC, valid IDs, fresh records, resource and thermal trends. Verify graceful restart, new IDs and stable prior bytes. **1–2 h elapsed** with active supervision for a first window. Authorize each window and any restart or transport interruption separately. [Supervised start checks](deployment-validation.md#136--supervised-production-start) |
 | **Rollover and reliability observations** | UTC rollover and protected supplements have prior, differently scoped evidence. Target rollover with modern identity, stalled-write visibility, outages and longer reliability are pending. **Permanent acceptance** and optional separately scoped extended observations. | Record accepted sequence boundaries, previous file stability and archive growth across rollover. Preserve the existing 24 h, 72 h and seven-day checks at production validation. Assign an operator for each review and recovery response. **30–60 min** review per milestone plus observation time. Obtain individual approval for faults, reboot and transport loss. Use disposable synthetic fixtures for storage fault cases. [Reliability checklist](deployment-validation.md#137--live-observation-and-recovery) |
 
 ## Priority 3 · Production collector and manual compressor gates
@@ -104,7 +121,7 @@ provisioning and handoff. [Transport gate](deployment-validation.md#135--separat
 | Outstanding check | Current evidence and gate | Dependencies, operator involvement, effort and authorization |
 |---|---|---|
 | **Native guest evidence and e.2 review** | **152 PASS, 10 NOT_RUN, zero failures across 162.** F2.object rehearsal passed. The F2 collector attempt and G4 provisioning stopped before dispatch. F2.object, F2.mount, F2.restriction, G4.prefix and G3.disputed remain open in both roles. D4.unexplained and F5.withdrawal stay separately gated outside the count. **Production path** via applicable guest dispositions and e.2 review before destructive target work. | Review prior restoration, retained clones, case qualification and release pins. A native ticket needs independent observation and operator authentication, scoped approvals and verified cleanup. The five pairs are estimated at **76–136 min** after prerequisite qualifications. Admission, unqualified mechanisms and review may add materially to that estimate. [Remaining native work](native-remaining-execution-plan.md#cases-and-estimates) |
-| **Local recovery and SSD-absent boot** | [PASS with qualifications](lagrange-hardware.md#december-27-independent-recovery) for both pre-commissioning access paths. Original card restored. | Preserve verified backups and local recovery access. Verify authenticated console access after hardening. Test [H5 absence behavior](native-storage-acceptance.md#boot-without-the-ssd) after mount provisioning. |
+| **Local recovery and SSD-absent boot** | [PASS with qualifications](lagrange-hardware.md#december-27-independent-recovery) for both pre-commissioning access paths. Original card restored. | Preserve verified backups and local recovery access. Authenticated console access passed after hardening. Test [H5 absence behavior](native-storage-acceptance.md#boot-without-the-ssd) after mount provisioning. |
 | **SSD commissioning and physical acceptance (e.3)** | Operator H1/H2 closeout is qualified. [H3 remains on hold](native-storage-acceptance.md#december-27-h3-admission-review). Filesystem, persistent mount, fallback exclusion, end-to-end flush/durability and target repeats remain open. **Production collector and compressor on the dedicated SSD.** | After e.2 review and recovery, the operator explicitly authorizes each device and destructive scope. Revalidate H1/H2 and complete H3–H6 including exact identity, approved filesystem and UUID, bounded disposable checks, protected underlying path and present, late, absent and wrong-device controls. Retain discard disabled pending qualification. **3–5 h hands-on + 4–12 h elapsed** per the recorded e.3 allowance. Separate approval for withdrawal, power tests or discard. [Target acceptance](native-storage-acceptance.md#target-commissioning) |
 | **RTC and startup clock resilience** | NTP after startup was demonstrated. Trusted pre-sync UTC, RTC retention and drift, WAN-free recovery and response to major steps remain open. **Permanent.** Current UTC is a separate gate for every attended window. | Confirm RTC hardware and battery, install under explicit approval, verify OS registration, calibration and retention, measure drift and validate recovery with and without external NTP. Operator agrees on the time bound and local recovery method and attends power and cold-boot checks. **1–2 h hands-on** after hardware arrives, plus elapsed observation for the agreed drift and outage windows. [Hardware checks](deployment-validation.md#hardware-commissioning) |
 | **Production release, startup interlocks and actual contexts (e.4)** | Both templates have the blocking `ExecCondition`. The final launcher, verified readiness checks and independent production context assurance are incomplete. **Permanent collector and compressor, including Phase 13.6 service cutover.** | Review the installation route and pin the release. With e.3 complete, review and qualify a non-live assessment entry point, final units and rollback. Verify persistent inhibition, fail-closed clock/storage/health behavior, recovery and retry policy. Run each S variant for both actual invocations on approved scratch storage with independent context assurance and no live side effect. **3–5 h hands-on + 1–2 h elapsed** for the recorded e.4 qualification after design and implementation, which remain unestimated. Authorize launcher and unit work, sandbox review, each test and later activation separately. Preserve the blocked drafts until approved controls exist. [Actual contexts](native-storage-acceptance.md#actual-service-contexts) · [Startup interlocks](deployment.md#startup-and-recovery-policy) |
@@ -122,12 +139,16 @@ offline. The corresponding operational or implementation work remains
 independently authorized. Physical or live work that affects the same host,
 gateway or recovery resources needs coordinated windows.
 
-**Recommended next collection task** is the bounded, read-only A1 Lagrange preflight.
-The collection checklist's A1 is separate from [native A1.platform](lagrange-a1.md).
-Produce one private record of current runtime availability, time evidence,
-safe test-storage options and remaining approval dependencies. Stop there,
-with no credential provisioning, live capture, Solstice interruption,
-storage commissioning or service activation.
+**Current scope.** The operator reproduced acquisition and confirmed a
+match with the working credential. The optional backup was independently
+verified. Independent-host disaster recovery remains unverified. Preserve
+the full [Phase 13.5 requirements](deployment-validation.md#135--separately-authorized-transport-and-provisioning)
+for production. These results grant no further execution authority.
+Historical execution remains on HOLD.
+
+Native [A1.platform](lagrange-a1.md), permanent deployment, reconnect
+qualification, storage durability and UPS shutdown remain open. Synchronized
+writes do not establish power-loss durability.
 
 For SSD work, resolve the [e.2d and target admission decisions](native-storage-acceptance.md#december-27-h3-admission-review)
 before execution. H3 design approval leaves both writes on hold.

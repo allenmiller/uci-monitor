@@ -319,14 +319,15 @@ in force. Discard qualification is deferred.
 
 ### 13.5 — Separately authorized transport and provisioning
 
-- [ ] After synthetic commissioning, review [Inform key evidence](inform-key.md#what-a-successful-decode-proves).
-  Confirm that an authorized operator can repeat acquisition for the
-  selected controller version and current adoption without exposing the
-  key. Record unresolved compatibility or identity questions separately.
-- [ ] Approve independent custody and demonstrate isolated recovery without
-  either runtime copy. Confirm a recovered candidate against approved
-  current-device evidence. Keep superseded-key retention undecided pending
-  separate review.
+- [x] Operator reproduced read-only Inform key acquisition for the current
+  controller environment and adoption. Protected in-memory comparison
+  returned MATCH. Reconfirm applicability after controller or adoption changes.
+- [x] The operator verified [current-device authentication](inform-key.md#what-a-successful-decode-proves)
+  under Route B during attended M1. Production transport checks remain open.
+- [ ] For production, approve independent custody and demonstrate isolated
+  recovery without either runtime copy. Confirm the recovered candidate
+  against approved current-device evidence. This production check does not
+  gate attended M1. Historical key retention is optional.
 - [ ] If the Debian design is approved, follow its [installation gate](debian-packaging.md#decision-gates)
   instead of selecting a parallel /opt release. Verify continued inhibition.
 
