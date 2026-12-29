@@ -2,7 +2,7 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-Increment 3D remains open. Only the authorized attended 2.2 comparison may proceed.
+The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open and execution is on HOLD.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -655,9 +655,7 @@ unverified. No historical inputs were accessed for this qualification.
 **Control admission and structural preflight ACCEPTED WITH QUALIFICATIONS.**
 The exact 2.2 selection passed structural checks. The revised candidate
 passed 422 analytical and 56 focused guest tests with no failures,
-errors or skips. These are retained results. One attended comparison
-has separate authorization. No retries or unattended execution are approved.
-Increment 3D remains open pending results and operator review.
+errors or skips. These are retained results. The operator authorized one attended comparison.
 
 The operator raised only the prior JSON control ceiling from 256 to
 272 MiB. The original 2.2 report recorded an uncommitted reviewed
@@ -674,6 +672,19 @@ before aligning the detached comparison projection. The original control
 and current health results stay unchanged. Every other control and every
 new execution must be clean. No numerical tolerance or other resource
 change applies. Structural preflight cannot establish numerical agreement.
+
+### Multi-archive verification attempt
+
+**December 29, 2026 · INCOMPLETE.** The single authorized comparison of
+the exact Increment 2.2 selection ended without usable evidence or a valid
+receipt. Neither numerical agreement nor a discrepancy was demonstrated.
+Diagnostic usefulness remains unassessed for this selection. The pilot,
+implementation, synthetic qualification and structural preflight retain
+their accepted dispositions and qualifications.
+
+Next is a narrow diagnostic correction to report only predefined failure
+stage and reason codes. Exclude historical values, paths, exception text
+and tracebacks. Further execution requires separate authorization.
 
 ### Q-3D-04 · Reference qualification
 

@@ -322,7 +322,10 @@ The [multi-archive candidate](analysis-historical-3d.md#multi-archive-synthetic-
 and synthetic qualification are **ACCEPTED WITH QUALIFICATIONS**. The operator accepted
 [control admission and structural preflight](analysis-historical-3d.md#reviewed-control-admission)
 with qualifications and authorized one attended comparison of the exact
-Increment 2.2 selection with full parameters. Final review remains open.
+Increment 2.2 selection with full parameters. The [attempt](analysis-historical-3d.md#multi-archive-verification-attempt)
+is **INCOMPLETE**. No numerical discrepancy was established. Next is a
+narrow correction for sanitized failure-stage and reason codes. Further
+historical execution is on HOLD.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance
