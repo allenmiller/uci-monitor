@@ -2,7 +2,7 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-Increment 3D remains open. Further historical execution is on HOLD.
+Increment 3D remains open. Only the authorized attended 2.2 comparison may proceed.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -291,9 +291,10 @@ prior `run_id`, `provenance.git_revision` and each ordered
 `provenance.archives[].physical_inputs[]` device, inode, mtime_ns and
 ctime_ns in the approved control binding. Check those values against the
 binding and verify the new revision and copy metadata against preflight
-separately. Only those fields can differ between runs. Require clean
-analysis trees, exact content hashes, representations, parameters and
-order. Block on a missing control, unknown field, schema change or
+separately. The only additional permitted difference is the
+[reviewed prior control's worktree flag](#reviewed-control-admission).
+Require clean analysis trees for all new executions and exact content
+hashes, representations, parameters and order. Block on a missing control, unknown field, schema change or
 unexplained difference. Do not narrow the inventory after seeing results.
 
 ### Continuity expectations
@@ -627,7 +628,7 @@ The pilot retains its original admission and comparison settings.
 The candidate admits 8,192 records, 262,144 lines and 20 million witness
 work units. It deliberately caps **both total physical archive input and
 logical input at 128 MiB** below the 2 GiB planning ceiling. The control
-has a separate 256 MiB cap. Keep the original per-record, tail and log
+has a separate 272 MiB cap. Keep the original per-record, tail and log
 limits. Reject any excess. Never trim the selection. The worker allows
 128 MiB per file, 384 MiB sampled scratch including a 128 MiB spool
 reservation, 64 MiB free floor, 2,560 MiB sampled RSS and 44 minutes.
@@ -648,6 +649,31 @@ runner suites were omitted because their code, dependencies, interfaces
 and fixtures were unaffected. Actual control fit, historical resource
 headroom, broader diagnostics and loss-of-supervision coverage remain
 unverified. No historical inputs were accessed for this qualification.
+
+### Reviewed control admission
+
+**Control admission and structural preflight ACCEPTED WITH QUALIFICATIONS.**
+The exact 2.2 selection passed structural checks. The revised candidate
+passed 422 analytical and 56 focused guest tests with no failures,
+errors or skips. These are retained results. One attended comparison
+has separate authorization. No retries or unattended execution are approved.
+Increment 3D remains open pending results and operator review.
+
+The operator raised only the prior JSON control ceiling from 256 to
+272 MiB. The original 2.2 report recorded an uncommitted reviewed
+candidate. The preflight and postflight implementation inventories agree
+and all 30 Python files match accepted commit `2d7c096`. The reviewed
+patch and ten-file inventory match the acceptance record.
+
+Only the original digest-bound control may retain
+`analysis_worktree_dirty=true`. The private plan supplies a random
+32-byte nonce. The verifier checks the SHA-256 of the nonce concatenated
+with the raw control digest against a fixed public commitment and verifies
+the full original bytes separately. It checks the two flags independently
+before aligning the detached comparison projection. The original control
+and current health results stay unchanged. Every other control and every
+new execution must be clean. No numerical tolerance or other resource
+change applies. Structural preflight cannot establish numerical agreement.
 
 ### Q-3D-04 · Reference qualification
 

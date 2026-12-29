@@ -319,9 +319,10 @@ qualifications, including 46 focused synthetic passes and the
 ACCEPTED WITH QUALIFICATIONS.** The pilot reconciled exactly and demonstrated
 the value of separating repeated sightings from candidate occurrences.
 The [multi-archive candidate](analysis-historical-3d.md#multi-archive-synthetic-candidate)
-and synthetic qualification are **ACCEPTED WITH QUALIFICATIONS**. The exact accepted
-Increment 2.2 selection and full parameters remain required. Only attended supervision is approved. Historical computation requires
-[separate authorization](analysis-historical-3d.md#execution-authorizations).
+and synthetic qualification are **ACCEPTED WITH QUALIFICATIONS**. The operator accepted
+[control admission and structural preflight](analysis-historical-3d.md#reviewed-control-admission)
+with qualifications and authorized one attended comparison of the exact
+Increment 2.2 selection with full parameters. Final review remains open.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance

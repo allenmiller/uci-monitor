@@ -26,7 +26,10 @@ EXPORT_SHA256 = "6af704878e5f9e6c14cf836fd6d69fb500473ef78c66ac5573e36c125948de3
 FREQUENCIES = list(range(387, 496, 6))
 SETTINGS = dict(zone="America/Los_Angeles", capacity=20, reference=FREQUENCIES,
                 max_gap=60, source_local=True, verified_slots={})
-CONTROL_BYTES = 256 * job.MIB
+CONTROL_BYTES = 272 * job.MIB
+# SHA-256(private 32-byte nonce || verified original summary SHA-256).
+# Only the accepted 2.2 export can use this exception. Keep its identity private.
+REVIEWED_CONTROL = "688e1ab22ffa68f56599a7ff9d3acc5f6e7e044522b03db4699cc18e08313f60"
 META = ("device", "inode", "mtime_ns", "ctime_ns")
 
 
@@ -49,6 +52,12 @@ def _hex(value, length=64):
     _require(type(value) is str and re.fullmatch("[0-9a-f]{%d}" % length, value))
 
 
+def _check_review(ctl):
+    _hex(ctl["review_nonce"])
+    _hex(ctl["sha256"])
+    _require(sha256(bytes.fromhex(ctl["review_nonce"] + ctl["sha256"])).hexdigest() == REVIEWED_CONTROL)
+
+
 def _plan(path):
     _require(path.is_absolute() and path.resolve(strict=True) == path)
     raw = job._private_bytes(path)
@@ -63,7 +72,10 @@ def _plan(path):
     _require(all(type(x) is int and x >= 0 for x in packet.values()))
     files, logical, ctl = p["files"], p["logical"], p["control"]
     _require(type(files) is list and len(files) == 3 and type(logical) is list and len(logical) == 2)
-    _require(set(ctl) == {"bytes", "sha256", "run_id", "revision", "physical"})
+    keys = {"bytes", "sha256", "run_id", "revision", "physical"}
+    _require(set(ctl) in (keys, keys | {"review_nonce"}))
+    if "review_nonce" in ctl:
+        _check_review(ctl)
     _hex(ctl["run_id"], 32)
     _hex(ctl["revision"], 40)
     _require(len(ctl["physical"]) == 3 and all(
@@ -134,10 +146,14 @@ def _control(p):
     ctl = p["control"]
     raw = _section(ctl, p["packet"]["bytes"] - ctl["bytes"], load=True)
     prior = json.loads(raw, object_pairs_hook=_unique, parse_constant=_reject)
+    # Recheck at the consumption boundary even for in-memory callers.
+    if "review_nonce" in ctl:
+        _check_review(ctl)
+    _require(prior["provenance"]["analysis_worktree_dirty"] is ("review_nonce" in ctl))
     provenance = prior["provenance"]
     binding = (ctl["run_id"], ctl["revision"], tuple(map(tuple, ctl["physical"])))
     _require(prior["schema"] == "uci-monitor.batch-health" and type(prior["schema_version"]) is int
-             and prior["schema_version"] == 1 and provenance["analysis_worktree_dirty"] is False)
+             and prior["schema_version"] == 1)
     params = dict(event_timezone=SETTINGS["zone"], max_gap_seconds="60", log_capacity=20,
                   transition_gap_seconds=60, verified_slots={}, slot_evidence={},
                   reference=list(map(str, FREQUENCIES)))
@@ -184,6 +200,7 @@ def _execution(p):
     for name in ("pilot_3d", "multi_3d"):
         e["tools"][name] = sha256(Path(__file__).with_name(name + ".py").read_bytes()).hexdigest()
     e.update(plan_sha256=sha256(job._encoded(p)).hexdigest(), settings=SETTINGS, revision=p["revision"])
+    e["reviewed_dirty_control"] = "review_nonce" in p["control"]
     return e
 
 
@@ -212,8 +229,7 @@ class Comparison:
             _require(self.plan["revision"] == EXPORT_REVISION)
             prov = dict(prov, git_revision=EXPORT_REVISION, analysis_worktree_dirty=False)
         _require(prov["git_revision"] == self.plan["revision"] and prov["analysis_worktree_dirty"] is False)
-        prior, binding = _control(self.plan)
-        compare_control(dict(health, provenance=prov), prior, binding, {})
+        compare_control(dict(health, provenance=prov), None, None, {}, frozen_plan=self.plan)
 
 
 def _measure(p):

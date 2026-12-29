@@ -210,8 +210,17 @@ def control_projection(health, slot_evidence):
     return batch_summary.summary(health, "0"*32, scope, slot_evidence)
 
 
-def compare_control(health, prior, binding, slot_evidence):
+def compare_control(health, prior, binding, slot_evidence, *, frozen_plan=None):
     """Check a separately authenticated control. The binding must be fixed before comparison."""
+    reviewed = False
+    if frozen_plan is not None:
+        # Load the authenticated bytes here. Never accept a caller-supplied
+        # replacement summary alongside an approved historical binding.
+        from tests_analysis.multi_3d import _control
+        if prior is not None or binding is not None:
+            raise Mismatch("conflicting control")
+        prior, binding = _control(frozen_plan)
+        reviewed = "review_nonce" in frozen_plan["control"]
     current = control_projection(health, slot_evidence)
     try:
         previous = _typed(prior, dict)
@@ -219,8 +228,10 @@ def compare_control(health, prior, binding, slot_evidence):
         _check("control binding", binding, (previous["run_id"], provenance["git_revision"],
                tuple((p["device"], p["inode"], p["mtime_ns"], p["ctime_ns"])
                      for a in provenance["archives"] for p in a["physical_inputs"])))
-        _check("control clean", (False, False), (provenance["analysis_worktree_dirty"],
-                                                current["provenance"]["analysis_worktree_dirty"]))
+        _check("control clean", (reviewed, False),
+               (provenance["analysis_worktree_dirty"], current["provenance"]["analysis_worktree_dirty"]))
+        # Only the detached comparison projection takes the prior value.
+        current["provenance"]["analysis_worktree_dirty"] = reviewed
         # Replace only pre-bound run metadata. Every other field and array position must match.
         current["run_id"] = previous["run_id"]
         current["provenance"]["git_revision"] = provenance["git_revision"]

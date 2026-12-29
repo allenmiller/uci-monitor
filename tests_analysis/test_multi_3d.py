@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tests_analysis import multi_3d as multi
 from tests_analysis.measure_multi_3d import emit, fixture
@@ -70,6 +71,55 @@ class Multi(unittest.TestCase):
         self.pin()
         with self.assertRaises(multi.job.Incomplete):
             multi._plan(self.plan)
+
+    def test_control_ceiling_only(self):
+        self.assertEqual(multi.CONTROL_BYTES, 272 * 1024**2)
+        self.assertEqual(multi.MULTI_BYTES, 128 * 1024**2)
+        for n in (multi.CONTROL_BYTES, multi.CONTROL_BYTES+1):
+            self.p["control"]["bytes"] = n
+            self.p["packet"]["bytes"] = n + sum(f["bytes"] for f in self.p["files"])
+            self.pin()
+            if n == multi.CONTROL_BYTES:
+                multi._plan(self.plan)
+            else:
+                with self.assertRaises(multi.job.Incomplete):
+                    multi._plan(self.plan)
+
+    def test_reviewed_control_only(self):
+        from tests_analysis.verify_3d import compare_control, Mismatch
+
+        self.prior["provenance"]["analysis_worktree_dirty"] = True
+        self.stage()
+        self.assertNotEqual(self.invoke("preflight").returncode, 0)
+        ctl = self.p["control"]
+        ctl["review_nonce"] = "d"*64
+        self.pin()
+        with self.assertRaises(multi.job.Incomplete):
+            multi._plan(self.plan)
+        pin = sha256(bytes.fromhex(ctl["review_nonce"] + ctl["sha256"])).hexdigest()
+        current = deepcopy(self.prior)
+        current["provenance"]["analysis_worktree_dirty"] = False
+        with patch.object(multi, "REVIEWED_CONTROL", pin), self.packet.open("rb") as stream:
+            plan = multi._plan(self.plan)
+            pread = multi.os.pread
+            with patch.object(multi.os, "pread", lambda fd, size, offset: pread(stream.fileno(), size, offset)), \
+                    patch("tests_analysis.verify_3d.control_projection", side_effect=lambda h, _: deepcopy(h)):
+                compare_control(current, None, None, {}, frozen_plan=plan)
+                self.assertIs(current["provenance"]["analysis_worktree_dirty"], False)
+                current["provenance"]["analysis_worktree_dirty"] = True
+                with self.assertRaisesRegex(Mismatch, "control clean"):
+                    compare_control(current, None, None, {}, frozen_plan=plan)
+                current["provenance"]["analysis_worktree_dirty"] = False
+                current["global_intervals"]["eligible"] += 1
+                with self.assertRaisesRegex(Mismatch, "v1 control"):
+                    compare_control(current, None, None, {}, frozen_plan=plan)
+                plan["control"]["review_nonce"] = "e"*64
+                with self.assertRaises(multi.job.Incomplete):
+                    multi._control(plan)
+            ctl["sha256"] = "0"*64
+            self.pin()
+            with self.assertRaises(multi.job.Incomplete):
+                multi._plan(self.plan)
 
     def test_packet_and_pin(self):
         self.digest = "0"*64
