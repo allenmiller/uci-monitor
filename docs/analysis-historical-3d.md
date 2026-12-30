@@ -2,7 +2,7 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only the conditional attended attempt below is authorized.
+The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only the conditional diagnostic execution below is authorized.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -727,6 +727,65 @@ deployment and native checks remain outside scope for the same reasons.
 No guest or historical run. The output of
 `shasum -a 256 tests_analysis/{multi_3d,test_multi_3d,verify_3d}.py | shasum -a 256`
 was `64255f53c79e865d3a4b4aca85460c66d280fa7c333a8c77f5bc14a1be4ee54c`.
+
+### Aggregate projection diagnostics · accepted with qualifications
+
+The operator accepted the synthetic reproduction and 434 analytical
+passes below. One attended diagnostic execution is authorized after
+clean source, focused guest, containment and historical preflight checks.
+Keep the original selection, exact criteria and limits. No automatic retry.
+Record whether the inventory is complete. A missing or invalid inventory
+cannot establish zero discrepancies.
+
+The previous authorization has been used. The original control, exact
+comparison and publication rules remain unchanged. Only a rejected final
+v1 comparison triggers this full diagnostic walk. Earlier binding, parsing,
+resource or integrity failures still stop immediately.
+
+Keep one private failure record with the first masked path and aggregate
+counts. Compare common array positions even when lengths differ. Count
+one length discrepancy and each unmatched element once. Count a missing
+or extra subtree once, and stop at a type change. Separate unequal
+non-float values, nonfinite float pairs and finite float bit differences.
+The normal input checks still reject invalid JSON constants.
+
+For unequal finite pairs, aggregate by fixed numeric field name, grouping
+unrecognized paths under `other`. Report count and maxima of absolute
+difference, difference relative to the absolute prior value and binary64
+ULP distance. The first two maxima use six significant digits for display.
+Count zero priors separately and omit them from relative maxima (null
+when none are defined). Signed zeros fail exact equality but share one ULP
+rank and have a separate count. No indices, values or dynamic keys are
+included. The worker sends one bounded aggregate failure message within
+the existing 4 KiB buffer. Ordinary failure frames retain their 96-byte
+limit. Keep the full private stderr record, not just its first line prefix.
+No failure marker is a valid success receipt.
+
+**Synthetic numerical investigation.** The unchanged RF summary uses
+pandas grouped sample standard deviation for locked readings. To reproduce
+the probe, use 64 groups indexed by j from 0 to 63 with 127 samples each,
+in increasing i from 0 to 126. Set power to
+`((i*7919 + j*101 + i*j*71) % 997 - 498) / 10`, frequency to
+`Decimal(j+1)`, type to `DS-SCQAM` and SNR to 30.0. Compare
+`summarize_channels` with online sample variance using separate multiply
+and add versus `math.fma` in the second-moment update only.
+With pandas 3.1.2 and NumPy 2.5.5, Darwin arm64 Python 3.15.3 matched
+the fused model on all groups, Linux arm64 Python 3.13.5 the separate
+model on all groups. The 16 differences were one ULP each. Reversing
+the sample order changed 54 and 51 results respectively. This synthetic
+example establishes sensitivity, without attributing a historical cause
+or defining a tolerance.
+
+**Candidate verification.** On `f2076ac` plus the uncommitted diagnostics,
+10 focused synthetic checks passed in 16.945 s. The same macOS analytical
+discovery command above passed 434 in 151.841 s (430 existing plus four
+new, all 22 multi-archive tests, no failures, errors or skips). Application
+and deployment suites were omitted because only offline verification tools
+changed. Native runner code, runtime and fixtures are unaffected. The
+contained Linux probe used the existing RF code. These results cover only synthetic inputs.
+The fingerprint from
+`shasum -a 256 tests_analysis/{multi_3d,synthetic_job_3d,test_multi_3d}.py | shasum -a 256`
+was `52bfa19880bebfb262b53ee741e9e1b6d8313f74679257ee0d7a20acb3a1a5a0`.
 
 ### Q-3D-04 · Reference qualification
 

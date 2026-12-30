@@ -327,8 +327,11 @@ is **INCOMPLETE**. No numerical discrepancy was established. The operator accept
 the diagnostic correction with qualifications and authorized one attended
 retry after guest qualification, isolation checks and fresh preflight.
 That retry was incomplete. The operator accepted the projection diagnostics
-with qualifications and 430 analytical passes. One further attended attempt
-requires fresh qualification, containment and preflight checks.
+with qualifications and 430 analytical passes. The subsequent attempt
+was incomplete. The operator accepted aggregate diagnostics with
+qualifications, including the cross-platform synthetic reproduction and
+434 analytical passes. One attended diagnostic execution requires clean
+sources, focused guest qualification, containment and fresh preflight.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance

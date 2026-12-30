@@ -22,6 +22,7 @@ from tests_analysis.supervision_3d import SAMPLE, _confirm_exit, _stop
 
 
 MIB = 1024**2
+INVENTORY_BYTES = 4096 - 3  # Existing pipe buffer bound including F prefix and LF.
 SCHEMA = "synthetic-3d-1"
 
 
@@ -210,6 +211,8 @@ def _monitor(process, root, limits, start, validate=_validate, multi=False):
                     peak = max(peak, int(line[2:]))
                     if peak > limits.rss:
                         raise Incomplete("rss threshold")
+                elif multi and line.startswith(b"F A ") and len(line) <= INVENTORY_BYTES + 2:
+                    failure = line[2:]
                 elif multi and line.startswith(b"F ") and len(line) <= 96:
                     failure = line[2:]
                 elif line.startswith(b"D "):

@@ -4,6 +4,7 @@ from copy import deepcopy
 from hashlib import sha256
 import errno
 import itertools
+import json
 import math
 from pathlib import Path
 import subprocess
@@ -117,8 +118,8 @@ class Multi(unittest.TestCase):
                 before = deepcopy(current)
                 with self.assertRaisesRegex(Mismatch, "v1 control") as rejected:
                     compare_control(current, None, None, {}, frozen_plan=plan)
-                self.assertEqual(rejected.exception.projection_detail,
-                                 b"P value int int global_intervals.eligible")
+                frame = rejected.exception.projection_detail
+                self.assertEqual(json.loads(frame[2:])[0], "P value int int global_intervals.eligible")
                 self.assertEqual(current, before)
                 plan["control"]["review_nonce"] = "e"*64
                 with self.assertRaises(multi.job.Incomplete):
@@ -144,11 +145,21 @@ class Multi(unittest.TestCase):
         self.assertNotEqual(self.invoke("preflight").returncode, 0)
         self.p["control"]["physical"][0][0] -= 1
         self.prior["global_intervals"]["eligible"] += 1
+        self.prior["observations"]["rf"]["distributions"][0]["power_std"] = 13.125
+        self.prior["unlisted-private-key"] = "PRIVATE"
         self.stage()
         result = self.invoke("run")
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"",
+        self.assertEqual((result.returncode, result.stdout), (1, b""))
+        header, raw = result.stderr.split(b" inventory=")
+        self.assertEqual(header,
             b"Multi-archive incomplete stage=control category=control reason=projection_difference "
-            b"path=global_intervals.eligible prior=int current=int mismatch=value\n"))
+            b"path=global_intervals.eligible prior=int current=int mismatch=value")
+        self.assertNotIn(b"PRIVATE", raw)
+        self.assertNotIn(b"unlisted-private-key", raw)
+        inventory = json.loads(raw)
+        self.assertEqual(inventory["total"], 3)
+        self.assertEqual(inventory["counts"]["missing"], 1)
+        self.assertEqual(inventory["finite"]["power_std"]["count"], 1)
 
     def test_reject_wrong_parameters_and_unbound_control(self):
         self.prior["parameters"]["reference"].pop()
@@ -259,16 +270,17 @@ class Multi(unittest.TestCase):
 
 
 class ProjectionDiagnostics(unittest.TestCase):
-    def detail(self, prior, current):
+    def detail(self, prior, current, *, inventory=False):
         from tests_analysis.verify_3d import same
 
         self.assertFalse(same(prior, current))
         frame = multi._projection_detail(prior, current, same)
-        self.assertLessEqual(len(b"F " + frame), 96)
+        self.assertLessEqual(len(frame), multi.job.INVENTORY_BYTES)
         stage, code = multi._diagnostic("supervisor", multi.job.WorkerFailure(frame))
         self.assertEqual(stage, "control")
         self.assertTrue(code.startswith("control projection_difference "))
-        return code.removeprefix("control projection_difference ")
+        first, raw = code.removeprefix("control projection_difference ").split(" inventory=")
+        return json.loads(raw) if inventory else first
 
     def test_exact_float_bits_and_redacted_array_position(self):
         def rf(value):
@@ -304,6 +316,54 @@ class ProjectionDiagnostics(unittest.TestCase):
         self.assertEqual(self.detail(nested("PRIVATE"), nested("OTHER")),
                          "path=source_intervals.*.uncorrectable_per_second "
                          "prior=string current=string mismatch=value")
+
+    def test_aggregate_errors_and_full_walk(self):
+        tiny = math.ulp(0.0)
+        data = self.detail(
+            {"power_std": [1., -1., 0., -0.], "snr_std": [-tiny], "pairs": [1, True, 4],
+             "PRIVATE": "sensitive", "by_type": {"power_std": 0.}, "extra_key": None},
+            {"power_std": [1.+math.ulp(1.), -1.5, tiny, 0.], "snr_std": [tiny],
+             "pairs": [2, 1], "PRIVATE": "other", "by_type": {"power_std": tiny}, "new": 2},
+            inventory=True)
+        self.assertEqual(data["counts"], dict(float_bits=6, missing=2, extra=1, type=1,
+                                               length=1, value=2, nonfinite=0))
+        self.assertEqual(data["total"], 13)
+        self.assertEqual(data["finite"]["power_std"], dict(count=4, max_abs="5.00000e-1",
+                         max_rel="5.00000e-1", max_ulp=2**51, zero_prior=2, signed_zero=1))
+        self.assertEqual(data["finite"]["snr_std"]["max_ulp"], 2)
+        self.assertEqual(data["finite"]["snr_std"]["max_rel"], "2.00000e+0")
+        self.assertIsNone(data["finite"]["other"]["max_rel"])
+        self.assertNotIn("PRIVATE", repr(data))
+
+    def test_nonfinite_and_extreme_finite_differences(self):
+        big = sys.float_info.max
+        data = self.detail({"power_std": [big, math.ulp(0.), math.inf, math.nan]},
+                           {"power_std": [-big, big, -math.inf, 1.]}, inventory=True)
+        self.assertEqual(data["counts"]["nonfinite"], 2)
+        row = data["finite"]["power_std"]
+        self.assertEqual((row["count"], row["max_abs"], row["max_rel"]),
+                         (2, "3.59539e+308", "3.63857e+631"))
+        self.assertEqual(row["max_ulp"], 2 * 0x7fefffffffffffff)
+
+    def test_bounded_inventory_and_unknown_key_collapse(self):
+        old = dict.fromkeys(multi._METRICS, 1.)
+        old.update({f"SECRET-{i}": 1. for i in range(1000)})
+        new = dict.fromkeys(old, math.nextafter(1., 2.))
+        data = self.detail(old, new, inventory=True)
+        self.assertEqual(data["total"], len(old))
+        self.assertEqual(set(data["finite"]), multi._METRICS | {"other"})
+        self.assertEqual(data["finite"]["other"]["count"], 1000)
+        self.assertEqual(data["finite"]["power_std"]["max_ulp"], 1)
+        self.assertNotIn("SECRET", repr(data))
+
+    def test_malformed_inventory_rejected(self):
+        row = [1, 0, 0, "1.00000e+0", "1.00000e+0", 1]
+        for field, values in (("SECRET", row), ("pwr", row[:-1]+[True]),
+                              ("pwr", [2]+row[1:]), ("pwr", row[:3]+["SECRET"]+row[4:])):
+            frame = b"A " + multi.job._encoded(["P float_bits float float pwr",
+                      [0, 0, 0, 0, 0, 0, 1], {field: values}])
+            self.assertEqual(multi._diagnostic("supervisor", multi.job.WorkerFailure(frame)),
+                             ("supervisor", "supervision protocol"))
 
     def test_reject_forged_projection_frames(self):
         for frame in (b"P value int int observations.123", b"P value int int SECRET",

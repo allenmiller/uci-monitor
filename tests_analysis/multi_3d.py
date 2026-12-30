@@ -2,15 +2,18 @@
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 import errno
 import fcntl
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
 import stat
+import struct
 import sys
 
 from tests_analysis import synthetic_job_3d as job
@@ -96,7 +99,7 @@ power_min power_median power_max power_std power_range snr_min snr_median snr_ma
 snr_std valid_power_count valid_snr_count channel_rows duplicate_rows states slots
 docsis snapshots sightings statuses by_type parsing status event_type event_utc
 capture_utc oldest_event_utc newest_event_utc newest_age_seconds span_seconds
-within_capture_span cm_status_code docsis_channel_id profile_id severity
+since_previous_change_seconds separation_seconds within_capture_span cm_status_code docsis_channel_id profile_id severity
 global_intervals source_intervals pair_overlap eligible candidates suppressed
 eligible_seconds eligible_share transitions upstream changes runs state
 rolling_log codewords per_frequency complete totals coverage pairs channels
@@ -107,55 +110,108 @@ uncorrectable_to_received value reason source source_index
 """.split())
 _TYPES = {dict: "object", list: "array", bool: "bool", int: "int", float: "float",
           str: "string", type(None): "null"}
-_KINDS = {"type", "missing", "extra", "length", "float_bits", "value"}
+_COUNTS = ("missing", "extra", "length", "type", "value", "nonfinite", "float_bits")
+_KINDS = set(_COUNTS)
+# Numeric leaves of v1, including arrays of upstream powers. Unrecognized
+# paths share a single bucket. Never allocate a bucket from input text.
+_METRICS = frozenset("""
+power_min power_median power_max power_std power_range snr_min snr_median snr_max snr_std
+pwr snr upstream_vectors upstream_frequencies_mhz state span_seconds newest_age_seconds
+since_previous_change_seconds separation_seconds interval_seconds eligible
+""".split())
+
+
+def _rank(value):
+    # Monotone binary64 rank across zero. Both zeros occupy the same rank.
+    bits = struct.unpack(">Q", struct.pack(">d", value))[0]
+    return -(bits - (1 << 63)) if bits >> 63 else bits
+
+
+def _magnitude(value):
+    return format(value, ".5e") if value else "0"
 
 
 def _projection_detail(prior, current, same):
-    """Locate one JSON difference in prior order, without collecting differences."""
+    """One failure-only JSON walk. Keep the first safe path and bounded aggregates."""
     absent = object()
+    first = None
+    counts = dict.fromkeys(_COUNTS, 0)
+    rows = {}
 
-    def walk(a, b, path):
-        if a is absent or b is absent:
-            kind = "extra" if a is absent else "missing"
-        elif type(a) is not type(b):
-            kind = "type"
-        elif type(a) is dict:
-            for key, value in a.items():
-                detail = walk(value, b.get(key, absent), path + (key,))
-                if detail:
-                    return detail
-            for key in b:
-                if key not in a:
-                    return walk(absent, b[key], path + (key,))
-            return None
-        elif type(a) is list:
-            if len(a) == len(b):
-                for left, right in zip(a, b):
-                    detail = walk(left, right, path + ("[]",))
-                    if detail:
-                        return detail
-                return None
-            kind = "length"
-        elif same(a, b):
-            return None
-        else:
-            kind = "float_bits" if type(a) is float else "value"
+    def tag(value):
+        return "absent" if value is absent else _TYPES.get(type(value), "other")
 
-        def tag(value):
-            return "absent" if value is absent else _TYPES.get(type(value), "other")
-
+    def record(kind, a, b, path):
+        nonlocal first
+        counts[kind] += 1
+        if first is not None and kind != "float_bits":
+            return
         safe = []
         for key in path:
             if (key not in _FIELDS and key != "[]") or (safe and safe[-1] == "by_type"):
                 safe.append("*")
                 break
             safe.append(key)
-        # Keep both ends of long paths within the existing 96-byte frame.
-        if len(".".join(safe)) > 64:
-            safe = [safe[0], "*", safe[-1]]
-        return f"P {kind} {tag(a)} {tag(b)} {'.'.join(safe) or '*'}".encode("ascii")
+        if first is None:
+            display = safe if len(".".join(safe)) <= 64 else [safe[0], "*", safe[-1]]
+            first = f"P {kind} {tag(a)} {tag(b)} {'.'.join(display) or '*'}"
+        if kind != "float_bits":
+            return
+        leaf = next((k for k in reversed(safe) if k != "[]"), "*")
+        field = leaf if leaf in _METRICS else "other"
+        # Count, undefined relative errors, signed zeros, max absolute,
+        # max relative to the prior, max representable steps.
+        row = rows.setdefault(field, [0, 0, 0, Decimal(0), Decimal(0), 0])
+        row[0] += 1
+        # Subtract in decimal to avoid overflow for opposite binary64 extremes.
+        old = Decimal.from_float(a)
+        delta = abs(old - Decimal.from_float(b))
+        row[3] = max(row[3], delta)
+        if old:
+            row[4] = max(row[4], delta / abs(old))
+        else:
+            row[1] += 1
+            row[2] += int(b == 0)
+        row[5] = max(row[5], abs(_rank(a) - _rank(b)))
 
-    return walk(prior, current, ())
+    def walk(a, b, path):
+        if a is absent or b is absent:
+            record("extra" if a is absent else "missing", a, b, path)
+        elif type(a) is not type(b):
+            record("type", a, b, path)
+        elif type(a) is dict:
+            for key, value in a.items():
+                walk(value, b.get(key, absent), path + (key,))
+            for key in b:
+                if key not in a:
+                    record("extra", absent, b[key], path + (key,))
+        elif type(a) is list:
+            if len(a) != len(b):
+                record("length", a, b, path)
+            child = path + ("[]",)
+            for left, right in zip(a, b):
+                walk(left, right, child)
+            # Count each unpaired subtree once without descending into it.
+            for i in range(len(b), len(a)):
+                record("missing", a[i], absent, child)
+            for i in range(len(a), len(b)):
+                record("extra", absent, b[i], child)
+        elif not same(a, b):
+            if type(a) is float:
+                finite = math.isfinite(a) and math.isfinite(b)
+                record("float_bits" if finite else "nonfinite", a, b, path)
+            else:
+                record("value", a, b, path)
+
+    walk(prior, current, ())
+    if first is None:
+        return None
+    for row in rows.values():
+        row[3] = _magnitude(row[3])
+        row[4] = _magnitude(row[4]) if row[0] > row[1] else None
+    frame = b"A " + job._encoded([first, list(counts.values()), rows])
+    _require(len(frame) <= job.INVENTORY_BYTES)
+    return frame
 
 
 def _decode_projection(frame):
@@ -173,9 +229,45 @@ def _decode_projection(frame):
     return ("control", f"control projection_difference path={path} prior={prior} current={current} mismatch={kind}")
 
 
+def _inventory(frame):
+    """Validate and reconstruct a closed vocabulary before emitting any diagnostics."""
+    def count(n):
+        return type(n) is int and 0 <= n < 10**10
+
+    def magnitude(x):
+        return type(x) is str and re.fullmatch(r"0|[1-9]\.[0-9]{5}e[+-][0-9]{1,3}", x)
+
+    try:
+        _require(len(frame) <= job.INVENTORY_BYTES)
+        first, counts, rows = json.loads(frame[2:])
+        _require(job._encoded([first, counts, rows]) == frame[2:])
+        _require(type(first) is str and first.startswith("P "))
+        _, detail = _decode_projection(first.encode("ascii"))
+        _require(type(counts) is list and len(counts) == len(_COUNTS) and all(map(count, counts)))
+        totals = dict(zip(_COUNTS, counts))
+        _require(totals[first.split()[1]] > 0)
+        _require(type(rows) is dict and rows.keys() <= _METRICS | {"other"})
+        metrics = {}
+        for field, row in rows.items():
+            _require(type(row) is list)
+            n, undefined, zeros, absolute, relative, ulp = row
+            _require(all(map(count, (n, undefined, zeros))) and n > 0 and zeros <= undefined <= n)
+            _require(magnitude(absolute) and (relative is None if undefined == n else magnitude(relative)))
+            _require(type(ulp) is int and 0 <= ulp < 2**64)
+            metrics[field] = dict(count=n, zero_prior=undefined, signed_zero=zeros,
+                                  max_abs=absolute, max_rel=relative, max_ulp=ulp)
+        _require(sum(m["count"] for m in metrics.values()) == totals["float_bits"])
+        inventory = dict(total=sum(counts), counts=totals, finite=metrics)
+        return "control", detail + " inventory=" + job._encoded(inventory).decode("ascii")
+    except (ValueError, TypeError, KeyError, RecursionError, job.Incomplete):
+        return "supervisor", "supervision protocol"
+
+
 def _diagnostic(stage, exc, mismatch=()):
     if isinstance(exc, job.WorkerFailure):
         frame = exc.args[0]
+        if frame.startswith(b"A "):
+            return _inventory(frame)
         if frame.startswith(b"P "):
             return _decode_projection(frame) or ("supervisor", "supervision protocol")
         return _WORKER_CODES.get(frame, ("supervisor", "supervision protocol"))
