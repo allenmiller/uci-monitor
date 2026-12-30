@@ -2,13 +2,37 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only one conditional attended verification under the [RF control policy](#historical-rf-control-policy) is authorized.
+**Increment 3D is [CLOSED WITH QUALIFICATIONS](#operator-acceptance).**
+All execution authorizations have been used. Earlier incomplete attempts
+retain their dispositions.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
 reproduced on specified frozen inputs, whether ordinary health survives
 unchanged and what the additional evidence can explain. Keep all actual
 input identities, measurements, diagnostics and findings private.
+
+## Operator acceptance
+
+The operator accepted both attended selections. The [128-record pilot](#historical-pilot-acceptance)
+used only 387 MHz. The final verification used the frozen Increment 2.2
+rollover selection and all 19 reference frequencies. Both reconciled
+exactly against the independent reference within its defined scope.
+Ordinary and integrated health matched exactly. The separate historical
+comparison passed under the [RF control policy](#historical-rf-control-policy).
+The independent reference does not reconstruct RF or codeword arithmetic.
+
+The operator accepted the distinction between repeated sightings and
+candidate multiplicity, with verified capture thresholds and witnesses.
+These establish when evidence was observed. They cannot prove individual
+event identity, onset, log completeness, absence of loss or event rates.
+Neither selection establishes representativeness or scaling beyond the
+verified workload. Preserve private measurements, receipts, integrity
+checks and cleanup records. The attended supervision exception has expired.
+No unattended execution, further replay or operational change is authorized.
+
+Next is [Increment 3E](analysis-occurrences.md#implementation-and-decision-gates),
+the reporting and time attribution review. It has not started.
 
 ## Decisions for the operator
 
@@ -578,7 +602,7 @@ candidate occurrences. It cannot establish individual event attribution,
 log completeness, historical representativeness or multi-archive scalability.
 The pilot-only 387 MHz reference limits RF comparability.
 
-**Next activity · multi-archive historical verification.** Require the exact
+**Follow-up at pilot acceptance.** The operator required the exact
 [accepted 2.2 selection](analysis-integration.md#historical-acceptance-gate),
 original boundaries and representations, full parameters and prior controls.
 Further access and execution require [separate approvals](#execution-authorizations).
@@ -811,7 +835,7 @@ Private multi-archive evidence schema `multi-3d-2` requires separate
 needed the exception. A failure still withholds the success receipt.
 The operator authorized one attended verification under unchanged
 limits after clean source, focused guest, containment and fresh preflight
-checks. No automatic retry. Final acceptance requires operator review.
+checks. That verification passed and the operator accepted it with qualifications.
 
 On public baseline `73de895` plus the correction, five focused checks
 passed in 17.938 s. Final macOS arm64 Python 3.15.3 analytical discovery
@@ -998,9 +1022,8 @@ refactored only `synthetic_job_3d.py` and `verify_3d.py` from this inventory.
 | `test_verification_3d.py` | `baae103925b968109b2c986cf5d7862b81740ccb48ef45c3014694adf5b65d56` |
 | `verify_3d.py` | `c502a8104f991b3770632c23020de5cae9ef89e2551dcf5b1d8d5803a51b0d6e` |
 
-**Increment 3D remains open.** [Pilot acceptance](#historical-pilot-acceptance)
-covers only the approved prefix. Multi-archive verification and H3 destructive
-execution remain on HOLD.
+[Operator acceptance](#operator-acceptance) covers only the two approved
+selections. Further historical execution and H3 destructive execution remain on HOLD.
 
 ## Decision gates
 

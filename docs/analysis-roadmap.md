@@ -6,17 +6,16 @@ The frozen-window connection-health report and the separate
 [multi-archive report](analysis.md#multi-archive-health-report) are accepted.
 **Increment 3C is CLOSED WITH QUALIFICATIONS** following acceptance of
 [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification).
-The operator approved the [3D design](analysis-historical-3d.md) subject to
-Q-3D-01 through Q-3D-04 and accepted [synthetic verification preparation](analysis-historical-3d.md#synthetic-preparation-acceptance)
-with qualifications. F-3D-01 and Q-3D-05 are resolved. Increment 3D
-remains open. The [multi-archive implementation and synthetic qualification](analysis-historical-3d.md#multi-archive-synthetic-candidate) are accepted with qualifications. The [attended historical pilot](analysis-historical-3d.md#historical-pilot-acceptance)
-is accepted with qualifications. The [Increment 2.2 multi-archive comparison](analysis-historical-3d.md#multi-archive-verification-attempt)
-is **INCOMPLETE**. The diagnostic correction is accepted with qualifications.
-The previous retry was incomplete. The projection diagnostics are accepted
-with qualifications. Aggregate diagnostics are accepted with qualifications.
-One attended verification under the
-[historical RF control policy](analysis-historical-3d.md#historical-rf-control-policy)
-is conditional on guest qualification and preflight.
+**Increment 3D is [CLOSED WITH QUALIFICATIONS](analysis-historical-3d.md#operator-acceptance).**
+The operator accepted both attended selections, exact independent
+reconciliation and the [qualified historical RF comparison](analysis-historical-3d.md#historical-rf-control-policy).
+The execution exception has expired.
+
+**Next planned activity · [3E reporting review](analysis-occurrences.md#implementation-and-decision-gates).**
+Review schema, event-day buckets, carry-in, unresolved times and optional
+diagnostics. Preserve sighting counts separately from candidate counts.
+This review has not started. Rates require a defensible denominator.
+
 The batch report counts sightings, including repeats. Daily and longitudinal
 event totals remain gated on validation and reporting decisions.
 These increments use offline data and are independent of Lagrange
@@ -84,7 +83,7 @@ completes the accepted replay work. The single-file report remains available.
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
-| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** Further 3D execution remains on HOLD pending separate authorization. |
+| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** [3D closed with qualifications](analysis-historical-3d.md#operator-acceptance). Next is 3E reporting review. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
@@ -257,9 +256,9 @@ retained-result size estimates matched exactly on repeat. Production
 sizing and historical applicability remain open.
 
 The [approved 3D selection strategy](analysis-historical-3d.md#selection-and-existing-evidence)
-starts with a fixed prefix, then returns to the accepted 2.2 rollover
-window if the operator confirms its frozen boundaries and controls.
-That window can test global suppression and separate local measurements.
+covered a fixed prefix and the accepted 2.2 rollover window with verified
+boundaries and controls. That window exercised global suppression and
+separate local measurements.
 Successful global counters, a modern session across UTC midnight and
 historical supplements remain unverified. Additional selections require
 separate decisions. The [acceptance gates](analysis-historical-3d.md#decision-gates)

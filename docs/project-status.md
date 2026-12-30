@@ -6,6 +6,16 @@ Implementation descriptions come from source and test inspection. Verification
 counts come from the cited prior records. December 25 hardware, service and
 recovery observations were supplied by the operator.
 
+### Analytical status
+
+**Increment 3D · CLOSED WITH QUALIFICATIONS.** The operator accepted the
+[attended pilot and multi-archive verification](analysis-historical-3d.md#operator-acceptance).
+Independent reconciliation and ordinary versus integrated health were exact.
+The historical comparison passed under the restricted RF policy.
+[Increment 3E](analysis-occurrences.md#implementation-and-decision-gates)
+is next for reporting schema, time buckets and carry-in review. It has
+not started. No further historical execution is authorized.
+
 ### December 29 commissioning checkpoint
 
 **24-hour provisional collection in progress.** The operator reported a
@@ -286,7 +296,7 @@ wall time relative to ordinary analysis was 1.28–2.20× initially and
 
 **Increment 3C is CLOSED WITH QUALIFICATIONS.** All prior qualifications
 remain in force. [Increment 3D](analysis-occurrences.md#implementation-and-decision-gates)
-is the next historical verification gate and requires separate authorization.
+followed under separate authorization.
 Reporting changes and persistence remain outside this acceptance.
 
 ### Analytics Increment 3D · Historical verification design
@@ -310,7 +320,7 @@ Independent supplementary review is complete. [F-3D-01 and Q-3D-05](analysis-his
 are resolved. The documentation closeout retains Codex's 23 focused and
 403 isolated analytical passes with all eight reviewed Python files unchanged.
 
-**Increment 3D remains open.** The operator accepted [attended 128-record
+The operator accepted [attended 128-record
 pilot preparation](analysis-historical-3d.md#single-prefix-pilot) with
 qualifications, including 46 focused synthetic passes and the
 [Q-3D-06 containment controls](analysis-historical-3d.md#q-3d-06--whole-job-containment-on-solstice).
@@ -332,8 +342,9 @@ was incomplete. The operator accepted aggregate diagnostics with
 qualifications, including the cross-platform synthetic reproduction and
 434 analytical passes. The operator accepted the diagnostic findings as
 numerically insignificant and approved the [historical RF control policy](analysis-historical-3d.md#historical-rf-control-policy).
-One attended verification requires clean sources, focused guest
-qualification, containment and fresh preflight. Final review remains open.
+The final attended verification passed after clean source, focused
+guest, containment and preflight checks. The operator closed 3D with
+qualifications. The prior incomplete attempts remain recorded separately.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance
