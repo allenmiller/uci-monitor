@@ -2,7 +2,7 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only the conditional diagnostic execution below is authorized.
+The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only one conditional attended verification under the [RF control policy](#historical-rf-control-policy) is authorized.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -274,7 +274,7 @@ separate in every review. Passing one cannot excuse a difference in another.
 | Independent numerical reconstruction | From generated archive bytes, check ordered day, role, decompressed bytes and digest, record/tail counts, gzip and twin flags, batch ID, physical/redundant/prepared/duplicate/logical counts, point positions, identity kind and qualifications, nanosecond captures, log status, counts, capacity flags, all sighting fields and all [occurrence invariants](#exact-acceptance-invariants). |
 | Independent interval reconstruction | Global and each local point sequence, directed endpoints, elapsed time, interior, continuity, suppression reasons and counts, eligibility and pair overlap. For eligible log pairs check endpoint indexes, validity, reasons, common/added/removed counts, change, order-only, replacement and possible saturation. Compare valid count and the four change/overlap flag totals. Synthetic fixtures use a 60-second gap. |
 | Ordinary versus integrated compatibility | Every field of the two health results, including full provenance, parameters, RF, codeword counters and rates, transitions, log histories, per-source and global intervals and overlap. Both use the same production health implementation. This is a compatibility test. |
-| Retained 2.2 control reconciliation | Compare ordinary health projected in memory by the [version 1 encoder](../analysis/batch_summary.py) against an independently authenticated private summary. This is a comparison with prior evidence. Only a synthetic stand-in has been exercised. |
+| Retained 2.2 control reconciliation | Compare ordinary health projected in memory by the [version 1 encoder](../analysis/batch_summary.py) against an independently authenticated private summary. This is a comparison with prior evidence. Apply the [historical RF control policy](#historical-rf-control-policy) only to the authenticated 2.2 comparison. |
 
 The first two rows describe the same independent calculation. RF
 distributions, transitions, channel validation, codeword increments,
@@ -291,8 +291,9 @@ prior `run_id`, `provenance.git_revision` and each ordered
 `provenance.archives[].physical_inputs[]` device, inode, mtime_ns and
 ctime_ns in the approved control binding. Check those values against the
 binding and verify the new revision and copy metadata against preflight
-separately. The only additional permitted difference is the
-[reviewed prior control's worktree flag](#reviewed-control-admission).
+separately. The remaining exceptions are the
+[reviewed prior control's worktree flag](#reviewed-control-admission)
+and the [historical RF control policy](#historical-rf-control-policy).
 Require clean analysis trees for all new executions and exact content
 hashes, representations, parameters and order. Block on a missing control, unknown field, schema change or
 unexplained difference. Do not narrow the inventory after seeing results.
@@ -670,8 +671,7 @@ with the raw control digest against a fixed public commitment and verifies
 the full original bytes separately. It checks the two flags independently
 before aligning the detached comparison projection. The original control
 and current health results stay unchanged. Every other control and every
-new execution must be clean. No numerical tolerance or other resource
-change applies. Structural preflight cannot establish numerical agreement.
+new execution must be clean. Admission itself changed no numerical comparison rule. Structural preflight cannot establish numerical agreement.
 
 ### Multi-archive verification attempt
 
@@ -731,14 +731,14 @@ was `64255f53c79e865d3a4b4aca85460c66d280fa7c333a8c77f5bc14a1be4ee54c`.
 ### Aggregate projection diagnostics · accepted with qualifications
 
 The operator accepted the synthetic reproduction and 434 analytical
-passes below. One attended diagnostic execution is authorized after
+passes below. One attended diagnostic execution was authorized after
 clean source, focused guest, containment and historical preflight checks.
 Keep the original selection, exact criteria and limits. No automatic retry.
 Record whether the inventory is complete. A missing or invalid inventory
 cannot establish zero discrepancies.
 
-The previous authorization has been used. The original control, exact
-comparison and publication rules remain unchanged. Only a rejected final
+That authorization has been used. This diagnostic run used the original
+control and exact comparison. Only a rejected final
 v1 comparison triggers this full diagnostic walk. Earlier binding, parsing,
 resource or integrity failures still stop immediately.
 
@@ -786,6 +786,43 @@ contained Linux probe used the existing RF code. These results cover only synthe
 The fingerprint from
 `shasum -a 256 tests_analysis/{multi_3d,synthetic_job_3d,test_multi_3d}.py | shasum -a 256`
 was `52bfa19880bebfb262b53ee741e9e1b6d8313f74679257ee0d7a20acb3a1a5a0`.
+
+### Historical RF control policy
+
+The operator accepted the aggregate diagnostic findings as numerically
+insignificant. Preserve the original exact mismatch inventory privately.
+The synthetic cross-platform reproduction above demonstrates sensitivity
+to rounding during variance accumulation. The allowance covers small
+absolute deviations near zero and scales with larger measurements.
+It does not establish the historical mechanism.
+
+Only for the authenticated, digest-bound 2.2 control, compare corresponding
+`observations.rf.distributions[].power_std` and
+`observations.rf.distributions[].snr_std` using
+`math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12)` after exact equality
+fails. Both must be finite nonnegative Python floats. Preserve exact
+signed-zero semantics by requiring exact comparison whenever either
+operand is zero. No coercion, sorting, rounding or rewriting of values.
+Keep all other fields, structure, ordering, types, nonfinite semantics,
+independent reconstruction and ordinary versus integrated health exact.
+
+Private multi-archive evidence schema `multi-3d-2` requires separate
+`control_rounding` counts for the two fields. Count only pairs that
+needed the exception. A failure still withholds the success receipt.
+The operator authorized one attended verification under unchanged
+limits after clean source, focused guest, containment and fresh preflight
+checks. No automatic retry. Final acceptance requires operator review.
+
+On public baseline `73de895` plus the correction, five focused checks
+passed in 17.938 s. Final macOS arm64 Python 3.15.3 analytical discovery
+using the same command above passed 438 tests in 150.682 s (434 prior
+plus four new, all 26 multi-archive tests, zero failures, errors or skips).
+Application and deployment suites were omitted because only offline
+verification changed. No native runner interface, fixture or runtime
+changed. The production analysis and independent reference are unchanged.
+The output of
+`shasum -a 256 tests_analysis/{multi_3d,test_multi_3d,verify_3d}.py | shasum -a 256`
+was `cdeb442fcaaa93af15dd3a1e8bf67c192a2e37f44b1d7b7692314a711600990f`.
 
 ### Q-3D-04 · Reference qualification
 
@@ -977,7 +1014,7 @@ execution remain on HOLD.
 Require independent review of the private evidence at each gate. Advance
 from the pilot only on explicit disposition. For proposed 3D acceptance
 require both planned selections or an approved replacement, exact agreement
-on every required comparison, at least one exercised eligible family with
+except for the [explicit historical RF qualification](#historical-rf-control-policy), at least one exercised eligible family with
 verified thresholds and witnesses, and a recorded usefulness judgment.
 Otherwise leave the relevant gate open. List missing coverage explicitly.
 The operator decides whether to accept with qualifications or authorize a

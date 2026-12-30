@@ -52,6 +52,14 @@ class Multi(unittest.TestCase):
         r = self.invoke("run")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn(b"timeout generated", r.stdout)
+        metrics = json.loads(r.stdout.splitlines()[1])
+        self.assertEqual(metrics["control_rounding"], {"power_std": 0, "snr_std": 0})
+        for key in ("elapsed_ms", "worker_rss", "reserved_and_visible"):
+            metrics.pop(key)
+        for invalid in (None, {}, {"power_std": True, "snr_std": 0},
+                        {"power_std": 1, "snr_std": 0}, {"power_std": -1, "snr_std": 0}):
+            with self.assertRaises(multi.job.Incomplete):
+                multi._validate(dict(metrics, control_rounding=invalid), self.p)
         self.assertNotIn(self.p["files"][0]["name"].encode(), r.stdout)
         data, receipt = self.root/"evidence", self.root/"receipt"
         multi.job._write(data, r.stdout)
@@ -89,9 +97,24 @@ class Multi(unittest.TestCase):
                 with self.assertRaises(multi.job.Incomplete):
                     multi._plan(self.plan)
 
+    def test_other_control_remains_exact(self):
+        from tests_analysis.verify_3d import compare_control, Mismatch
+
+        self.prior["observations"]["rf"]["distributions"][0]["power_std"] = 1.
+        self.stage()
+        current = deepcopy(self.prior)
+        current["observations"]["rf"]["distributions"][0]["power_std"] = math.nextafter(1., 2.)
+        pread = multi.os.pread
+        with self.packet.open("rb") as stream, \
+                patch.object(multi.os, "pread", lambda fd, size, offset: pread(stream.fileno(), size, offset)), \
+                patch("tests_analysis.verify_3d.control_projection", return_value=current), \
+                self.assertRaisesRegex(Mismatch, "v1 control"):
+            compare_control(current, None, None, {}, frozen_plan=self.p)
+
     def test_reviewed_control_only(self):
         from tests_analysis.verify_3d import compare_control, Mismatch
 
+        self.prior["observations"]["rf"]["distributions"][0].update(power_std=1.0, snr_std=2.0)
         self.prior["provenance"]["analysis_worktree_dirty"] = True
         self.stage()
         self.assertNotEqual(self.invoke("preflight").returncode, 0)
@@ -108,7 +131,11 @@ class Multi(unittest.TestCase):
             pread = multi.os.pread
             with patch.object(multi.os, "pread", lambda fd, size, offset: pread(stream.fileno(), size, offset)), \
                     patch("tests_analysis.verify_3d.control_projection", side_effect=lambda h, _: deepcopy(h)):
-                compare_control(current, None, None, {}, frozen_plan=plan)
+                row = current["observations"]["rf"]["distributions"][0]
+                row.update(power_std=math.nextafter(1., 2.), snr_std=math.nextafter(2., 1.))
+                self.assertEqual(compare_control(current, None, None, {}, frozen_plan=plan),
+                                 {"power_std": 1, "snr_std": 1})
+                row.update(power_std=1., snr_std=2.)
                 self.assertIs(current["provenance"]["analysis_worktree_dirty"], False)
                 current["provenance"]["analysis_worktree_dirty"] = True
                 with self.assertRaisesRegex(Mismatch, "control clean"):
@@ -267,6 +294,68 @@ class Multi(unittest.TestCase):
         files[name] += record
         with self.assertRaises(ValueError):
             replay(files, multi=True)
+
+
+class HistoricalRounding(unittest.TestCase):
+    @staticmethod
+    def projection(power=1., snr=2.):
+        return {"observations": {"rf": {"distributions": [
+            {"power_std": power, "snr_std": snr, "power_median": 1.}]}}}
+
+    def test_absolute_and_relative_bounds_without_mutation(self):
+        from tests_analysis.verify_3d import _historical_rf_check, same
+
+        old = self.projection(1e-6, 1e6)
+        new = self.projection(1e-6 + 9e-13, 1e6 + 9e-7)
+        before = deepcopy((old, new))
+        self.assertFalse(same(old, new))
+        self.assertEqual(_historical_rf_check(old, new), {"power_std": 1, "snr_std": 1})
+        self.assertTrue(same(before, (old, new)))
+        self.assertFalse(same(old, new))
+
+    def test_reject_outside_policy_and_keep_special_values_exact(self):
+        from tests_analysis.verify_3d import _historical_rf_check, Mismatch
+
+        for a, b in ((1e-6, 1e-6 + 1.1e-12), (1e6, 1e6 + 1.1e-6), (1., 1), (1., True),
+                     (-1., math.nextafter(-1., 0.)), (0., -0.), (-0., 1e-15), (0., 1e-15),
+                     (math.inf, -math.inf), (math.inf, 1.), (math.nan, math.inf), (None, 0.)):
+            for key in ("power", "snr"):
+                with self.subTest(a=a, b=b, key=key), self.assertRaises(Mismatch):
+                    _historical_rf_check(self.projection(**{key: a}), self.projection(**{key: b}))
+        for value in (None, -0., 0., math.inf, math.nan):
+            self.assertEqual(_historical_rf_check(self.projection(value), self.projection(value)),
+                             {"power_std": 0, "snr_std": 0})
+
+    def test_wrong_paths_and_structure_stay_exact(self):
+        from tests_analysis.verify_3d import _historical_rf_check, Mismatch
+
+        for path in ((), ("observations",), ("observations", "rf"),
+                     ("observations", "rf", "distributions", 0, "nested")):
+            old = self.projection()
+            obj = old
+            for key in path:
+                if key == "nested":
+                    obj[key] = {}
+                obj = obj[key]
+            obj["power_std"] = 1.
+            new = deepcopy(old)
+            obj["power_std"] = math.nextafter(1., 2.)
+            with self.assertRaises(Mismatch):
+                _historical_rf_check(old, new)
+        for change in ("median", "missing", "length", "container"):
+            new = self.projection()
+            rf = new["observations"]["rf"]
+            rows = rf["distributions"]
+            if change == "median":
+                rows[0]["power_median"] = math.nextafter(1., 2.)
+            elif change == "missing":
+                del rows[0]["snr_std"]
+            elif change == "length":
+                rows.append(rows[0])
+            else:
+                rf["distributions"] = tuple(rows)
+            with self.assertRaises(Mismatch):
+                _historical_rf_check(self.projection(), new)
 
 
 class ProjectionDiagnostics(unittest.TestCase):

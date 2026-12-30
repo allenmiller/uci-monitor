@@ -7,6 +7,7 @@ from dataclasses import fields, is_dataclass
 from decimal import Decimal
 from hashlib import sha256
 import errno
+import math
 import os
 from pathlib import Path
 import struct
@@ -222,6 +223,40 @@ def control_projection(health, slot_evidence):
     return batch_summary.summary(health, "0"*32, scope, slot_evidence)
 
 
+def _historical_rf_check(prior, current):
+    """Check only the authenticated 2.2 projection. Never alter either operand."""
+    label = "v1 control"
+    # At each fixed level, compare every sibling exactly before descending.
+    for key in ("observations", "rf", "distributions"):
+        if type(prior) is not dict or type(current) is not dict:
+            raise Mismatch(label)
+        old, new = prior.copy(), current.copy()
+        if key not in old or key not in new:
+            raise Mismatch(label)
+        prior, current = old.pop(key), new.pop(key)
+        _check(label, old, new)
+    if type(prior) is not list or type(current) is not list or len(prior) != len(current):
+        raise Mismatch(label)
+    counts = {"power_std": 0, "snr_std": 0}
+    for left, right in zip(prior, current):
+        if type(left) is not dict or type(right) is not dict:
+            raise Mismatch(label)
+        old, new = left.copy(), right.copy()
+        for field in counts:
+            if field not in old or field not in new:
+                raise Mismatch(label)
+            a, b = old.pop(field), new.pop(field)
+            if same(a, b):
+                continue
+            # Both signs of zero, nonfinite values and non-floats stay bit/type exact.
+            if not (type(a) is type(b) is float and math.isfinite(a) and math.isfinite(b)
+                    and a > 0 and b > 0 and math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12)):
+                raise Mismatch(label)
+            counts[field] += 1
+        _check(label, old, new)
+    return counts
+
+
 def compare_control(health, prior, binding, slot_evidence, *, frozen_plan=None):
     """Check a separately authenticated control. The binding must be fixed before comparison."""
     reviewed = False
@@ -244,15 +279,17 @@ def compare_control(health, prior, binding, slot_evidence, *, frozen_plan=None):
                (provenance["analysis_worktree_dirty"], current["provenance"]["analysis_worktree_dirty"]))
         # Only the detached comparison projection takes the prior value.
         current["provenance"]["analysis_worktree_dirty"] = reviewed
-        # Replace only pre-bound run metadata. Every other field and array position must match.
+        # Replace only pre-bound run metadata in the detached projection.
         current["run_id"] = previous["run_id"]
         current["provenance"]["git_revision"] = provenance["git_revision"]
         for old, new in zip(provenance["archives"], current["provenance"]["archives"], strict=True):
             for a, b in zip(old["physical_inputs"], new["physical_inputs"], strict=True):
                 for key in ("device", "inode", "mtime_ns", "ctime_ns"):
                     b[key] = a[key]
+        if reviewed:
+            return _historical_rf_check(previous, current)
         _check("v1 control", previous, current)
-        return
+        return {"power_std": 0, "snr_std": 0}
     except Mismatch as exc:
         if frozen_plan is not None and exc.args == ("v1 control",):
             # Explain only an already rejected comparison. Never alter its verdict.

@@ -23,7 +23,7 @@ from tests_analysis.reference_replay_3d import (
 )
 
 
-SCHEMA = "multi-3d-1"
+SCHEMA = "multi-3d-2"
 # From git show of each analysis/*.py at the clean public baseline.
 EXPORT_REVISION = "5879b3ada6749398933e71ff3e7052e5e298cce8"
 EXPORT_SHA256 = "6af704878e5f9e6c14cf836fd6d69fb500473ef78c66ac5573e36c125948de35"
@@ -495,7 +495,8 @@ class Comparison:
             prov = dict(prov, git_revision=EXPORT_REVISION, analysis_worktree_dirty=False)
         _require(prov["git_revision"] == self.plan["revision"] and prov["analysis_worktree_dirty"] is False)
         self.stage = "control"
-        compare_control(dict(health, provenance=prov), None, None, {}, frozen_plan=self.plan)
+        self.control_rounding = compare_control(
+            dict(health, provenance=prov), None, None, {}, frozen_plan=self.plan)
 
 
 def _measure(p):
@@ -505,6 +506,7 @@ def _measure(p):
     try:
         ref, _, _, metrics = _compare_bytes(_inputs(p, load=True), zone=SETTINGS["zone"],
                                            capacity=20, multi=comparison)
+        metrics["control_rounding"] = comparison.control_rounding
         return job._encoded(p), ref, metrics
     except Exception as exc:
         if isinstance(exc, Mismatch) and exc.projection_detail is not None:
@@ -516,6 +518,12 @@ def _measure(p):
 
 
 def _validate(metrics, p):
+    _require(type(metrics) is dict)
+    metrics = metrics.copy()
+    counts = metrics.pop("control_rounding", None)
+    _require(type(counts) is dict and set(counts) == {"power_std", "snr_std"})
+    _require(all(type(n) is int and 0 <= n < 2**63 for n in counts.values()))
+    _require("review_nonce" in p["control"] or not any(counts.values()))
     job._validate_shape(metrics, sha256(job._encoded(p)).hexdigest(), phases=5)
     points, sightings, families, candidates, work = metrics["population"]
     records = sum(x["records"] for x in p["logical"])

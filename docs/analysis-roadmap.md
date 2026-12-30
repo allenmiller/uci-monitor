@@ -13,8 +13,10 @@ remains open. The [multi-archive implementation and synthetic qualification](ana
 is accepted with qualifications. The [Increment 2.2 multi-archive comparison](analysis-historical-3d.md#multi-archive-verification-attempt)
 is **INCOMPLETE**. The diagnostic correction is accepted with qualifications.
 The previous retry was incomplete. The projection diagnostics are accepted
-with qualifications. Aggregate diagnostics are accepted with qualifications
-for one conditional attended execution.
+with qualifications. Aggregate diagnostics are accepted with qualifications.
+One attended verification under the
+[historical RF control policy](analysis-historical-3d.md#historical-rf-control-policy)
+is conditional on guest qualification and preflight.
 The batch report counts sightings, including repeats. Daily and longitudinal
 event totals remain gated on validation and reporting decisions.
 These increments use offline data and are independent of Lagrange

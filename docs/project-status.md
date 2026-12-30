@@ -330,8 +330,10 @@ That retry was incomplete. The operator accepted the projection diagnostics
 with qualifications and 430 analytical passes. The subsequent attempt
 was incomplete. The operator accepted aggregate diagnostics with
 qualifications, including the cross-platform synthetic reproduction and
-434 analytical passes. One attended diagnostic execution requires clean
-sources, focused guest qualification, containment and fresh preflight.
+434 analytical passes. The operator accepted the diagnostic findings as
+numerically insignificant and approved the [historical RF control policy](analysis-historical-3d.md#historical-rf-control-policy).
+One attended verification requires clean sources, focused guest
+qualification, containment and fresh preflight. Final review remains open.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance
