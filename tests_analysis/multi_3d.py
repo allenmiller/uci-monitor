@@ -82,9 +82,103 @@ _WORKER_CODES = {
 }
 
 
+# Fixed v1 field names only. Array positions and data-dependent map keys
+# must never enter the worker frame, even when a key resembles a field.
+_FIELDS = frozenset("""
+schema schema_version policies requested_scope completed_scope parameters reference
+provenance archives physical_inputs observations batch_id version range_supplied
+inventory_range unselected_dates selected gzip_verified original_equivalence_verified
+name bytes sha256 day role records ignored_tail_bytes logical_records prepared_records
+capture points stamp positions sources continuity identity presentation_indexes
+rf availability readings distributions table_counts tables upstream_vectors DS-SCQAM US-SCQAM
+upstream_frequencies_mhz frequencies_mhz frequency_mhz channel_type freq pwr snr
+power_min power_median power_max power_std power_range snr_min snr_median snr_max
+snr_std valid_power_count valid_snr_count channel_rows duplicate_rows states slots
+docsis snapshots sightings statuses by_type parsing status event_type event_utc
+capture_utc oldest_event_utc newest_event_utc newest_age_seconds span_seconds
+within_capture_span cm_status_code docsis_channel_id profile_id severity
+global_intervals source_intervals pair_overlap eligible candidates suppressed
+eligible_seconds eligible_share transitions upstream changes runs state
+rolling_log codewords per_frequency complete totals coverage pairs channels
+left right seconds valid valid_seconds interval_seconds previous_utc current_utc
+received_delta correctable_delta uncorrectable_delta received_per_second
+correctable_per_second uncorrectable_per_second correctable_to_received
+uncorrectable_to_received value reason source source_index
+""".split())
+_TYPES = {dict: "object", list: "array", bool: "bool", int: "int", float: "float",
+          str: "string", type(None): "null"}
+_KINDS = {"type", "missing", "extra", "length", "float_bits", "value"}
+
+
+def _projection_detail(prior, current, same):
+    """Locate one JSON difference in prior order, without collecting differences."""
+    absent = object()
+
+    def walk(a, b, path):
+        if a is absent or b is absent:
+            kind = "extra" if a is absent else "missing"
+        elif type(a) is not type(b):
+            kind = "type"
+        elif type(a) is dict:
+            for key, value in a.items():
+                detail = walk(value, b.get(key, absent), path + (key,))
+                if detail:
+                    return detail
+            for key in b:
+                if key not in a:
+                    return walk(absent, b[key], path + (key,))
+            return None
+        elif type(a) is list:
+            if len(a) == len(b):
+                for left, right in zip(a, b):
+                    detail = walk(left, right, path + ("[]",))
+                    if detail:
+                        return detail
+                return None
+            kind = "length"
+        elif same(a, b):
+            return None
+        else:
+            kind = "float_bits" if type(a) is float else "value"
+
+        def tag(value):
+            return "absent" if value is absent else _TYPES.get(type(value), "other")
+
+        safe = []
+        for key in path:
+            if (key not in _FIELDS and key != "[]") or (safe and safe[-1] == "by_type"):
+                safe.append("*")
+                break
+            safe.append(key)
+        # Keep both ends of long paths within the existing 96-byte frame.
+        if len(".".join(safe)) > 64:
+            safe = [safe[0], "*", safe[-1]]
+        return f"P {kind} {tag(a)} {tag(b)} {'.'.join(safe) or '*'}".encode("ascii")
+
+    return walk(prior, current, ())
+
+
+def _decode_projection(frame):
+    # Treat even the private worker pipe as untrusted. No free text fallback.
+    parts = frame.decode("ascii", errors="replace").split(" ")
+    if len(parts) != 5 or len(frame) > 94:
+        return None
+    _, kind, prior, current, path = parts
+    tags = {*_TYPES.values(), "absent", "other"}
+    keys = path.split(".")
+    if (kind not in _KINDS or prior not in tags or current not in tags or len(path) > 64
+            or any(k not in _FIELDS and k not in ("*", "[]") for k in keys)
+            or ("by_type" in keys[:-1] and keys[keys.index("by_type") + 1:] != ["*"])):
+        return None
+    return ("control", f"control projection_difference path={path} prior={prior} current={current} mismatch={kind}")
+
+
 def _diagnostic(stage, exc, mismatch=()):
     if isinstance(exc, job.WorkerFailure):
-        return _WORKER_CODES.get(exc.args[0], ("supervisor", "supervision protocol"))
+        frame = exc.args[0]
+        if frame.startswith(b"P "):
+            return _decode_projection(frame) or ("supervisor", "supervision protocol")
+        return _WORKER_CODES.get(frame, ("supervisor", "supervision protocol"))
     if isinstance(exc, MemoryError) or (isinstance(exc, OSError) and exc.errno == errno.ENOMEM):
         return stage, "resource memory"
     if isinstance(exc, OSError) and exc.errno in (errno.ENOSPC, errno.EDQUOT, errno.EFBIG):
@@ -321,8 +415,12 @@ def _measure(p):
                                            capacity=20, multi=comparison)
         return job._encoded(p), ref, metrics
     except Exception as exc:
-        stage, code = _diagnostic(comparison.stage, exc, Mismatch)
-    raise job.WorkerFailure(f"{stage} {code}".encode())
+        if isinstance(exc, Mismatch) and exc.projection_detail is not None:
+            frame = exc.projection_detail
+        else:
+            stage, code = _diagnostic(comparison.stage, exc, Mismatch)
+            frame = f"{stage} {code}".encode()
+    raise job.WorkerFailure(frame)
 
 
 def _validate(metrics, p):
@@ -387,7 +485,7 @@ def main(args):
             return 2
     except Exception as exc:
         stage, code = _diagnostic(stage, exc)
-        category, reason = code.split()
+        category, reason = code.split(" ", 1)
         print(f"Multi-archive incomplete stage={stage} category={category} reason={reason}", file=sys.stderr)
         return 1
     return 0

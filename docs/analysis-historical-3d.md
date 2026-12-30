@@ -2,7 +2,7 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only the conditional attended retry below is authorized.
+The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only the conditional attended attempt below is authorized.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -685,7 +685,7 @@ their accepted dispositions and qualifications.
 **Diagnostic correction ACCEPTED WITH QUALIFICATIONS.** The multi-archive CLI reports
 fixed stage, category and reason codes on failure. A terminal worker failure
 frame can only fail the run. The parent checks the codes against a closed
-list and keeps worker stderr suppressed. No paths, values, exception text
+list and keeps worker stderr suppressed. No filesystem paths, values, exception text
 or tracebacks are included. A control projection difference alone does
 not identify a numerical field. A worker lost without a frame may leave
 only a supervision code. Neither the success receipt nor numerical rules
@@ -705,6 +705,28 @@ fixtures and environment were unchanged. No guest or historical run.
 Candidate fingerprint from
 `shasum -a 256 tests_analysis/{multi_3d,synthetic_job_3d,test_multi_3d,verify_3d}.py | shasum -a 256`
 is `b954f57cf3068006d21496caa6cd81b07b784055a34f73e54037e43e0e77fed6`.
+
+**Projection diagnostics ACCEPTED WITH QUALIFICATIONS.** The previous
+attended retry was incomplete. Its authorization is spent. The operator
+accepted the extension and 430 passes below and authorized one further
+attended attempt after clean source, guest qualification, containment and
+fresh preflight checks. No automatic retries or tolerance changes. The 2.2 report and
+current comparison use the same version 1 summary encoder. The exact check
+still runs first. Only a rejected frozen projection triggers a second
+walk to locate one difference in prior field order. This may add up to
+one traversal on failure. The existing worker frame carries an allowlisted
+field path (at most 64 characters), prior and current type tags and one
+of `missing`, `extra`, `length`, `type`, `float_bits` or `value`. Array positions
+use `[]`. A star masks unknown or dynamic keys and omitted path segments.
+The parent validates the frame. Failure cannot produce a valid receipt.
+
+On baseline `bb60dc8` the same macOS analytical discovery command above
+passed 430 tests in 153.090 s (426 existing plus four new, all 18
+multi-archive tests included, zero failures, errors or skips). Application,
+deployment and native checks remain outside scope for the same reasons.
+No guest or historical run. The output of
+`shasum -a 256 tests_analysis/{multi_3d,test_multi_3d,verify_3d}.py | shasum -a 256`
+was `64255f53c79e865d3a4b4aca85460c66d280fa7c333a8c77f5bc14a1be4ee54c`.
 
 ### Q-3D-04 · Reference qualification
 

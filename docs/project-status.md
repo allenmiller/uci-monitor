@@ -326,6 +326,9 @@ Increment 2.2 selection with full parameters. The [attempt](analysis-historical-
 is **INCOMPLETE**. No numerical discrepancy was established. The operator accepted
 the diagnostic correction with qualifications and authorized one attended
 retry after guest qualification, isolation checks and fresh preflight.
+That retry was incomplete. The operator accepted the projection diagnostics
+with qualifications and 430 analytical passes. One further attended attempt
+requires fresh qualification, containment and preflight checks.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance

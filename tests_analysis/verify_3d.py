@@ -27,6 +27,7 @@ from tests_analysis.reference_docsis_3d import reference
 
 class Mismatch(ValueError):
     """Only fixed comparison categories are safe to report."""
+    projection_detail = None
 
 
 def _masked_failure(label, exc):
@@ -252,7 +253,11 @@ def compare_control(health, prior, binding, slot_evidence, *, frozen_plan=None):
                     b[key] = a[key]
         _check("v1 control", previous, current)
         return
-    except Mismatch:
+    except Mismatch as exc:
+        if frozen_plan is not None and exc.args == ("v1 control",):
+            # Explain only an already rejected comparison. Never alter its verdict.
+            from tests_analysis.multi_3d import _projection_detail
+            exc.projection_detail = _projection_detail(previous, current, same)
         raise
     except Exception as exc:
         failure = _masked_failure("invalid control", exc)

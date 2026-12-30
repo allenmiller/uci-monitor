@@ -4,6 +4,7 @@ from copy import deepcopy
 from hashlib import sha256
 import errno
 import itertools
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -113,8 +114,12 @@ class Multi(unittest.TestCase):
                     compare_control(current, None, None, {}, frozen_plan=plan)
                 current["provenance"]["analysis_worktree_dirty"] = False
                 current["global_intervals"]["eligible"] += 1
-                with self.assertRaisesRegex(Mismatch, "v1 control"):
+                before = deepcopy(current)
+                with self.assertRaisesRegex(Mismatch, "v1 control") as rejected:
                     compare_control(current, None, None, {}, frozen_plan=plan)
+                self.assertEqual(rejected.exception.projection_detail,
+                                 b"P value int int global_intervals.eligible")
+                self.assertEqual(current, before)
                 plan["control"]["review_nonce"] = "e"*64
                 with self.assertRaises(multi.job.Incomplete):
                     multi._control(plan)
@@ -142,7 +147,8 @@ class Multi(unittest.TestCase):
         self.stage()
         result = self.invoke("run")
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"",
-            b"Multi-archive incomplete stage=control category=control reason=projection_difference\n"))
+            b"Multi-archive incomplete stage=control category=control reason=projection_difference "
+            b"path=global_intervals.eligible prior=int current=int mismatch=value\n"))
 
     def test_reject_wrong_parameters_and_unbound_control(self):
         self.prior["parameters"]["reference"].pop()
@@ -250,6 +256,62 @@ class Multi(unittest.TestCase):
         files[name] += record
         with self.assertRaises(ValueError):
             replay(files, multi=True)
+
+
+class ProjectionDiagnostics(unittest.TestCase):
+    def detail(self, prior, current):
+        from tests_analysis.verify_3d import same
+
+        self.assertFalse(same(prior, current))
+        frame = multi._projection_detail(prior, current, same)
+        self.assertLessEqual(len(b"F " + frame), 96)
+        stage, code = multi._diagnostic("supervisor", multi.job.WorkerFailure(frame))
+        self.assertEqual(stage, "control")
+        self.assertTrue(code.startswith("control projection_difference "))
+        return code.removeprefix("control projection_difference ")
+
+    def test_exact_float_bits_and_redacted_array_position(self):
+        def rf(value):
+            return {"observations": {"rf": {"distributions": [{"power_std": 1.0},
+                                                                {"power_std": value}]}}}
+
+        for old, new in ((0.0, -0.0), (1.0, math.nextafter(1.0, 2.0))):
+            self.assertEqual(self.detail(rf(old), rf(new)),
+                             "path=observations.rf.distributions.[].power_std "
+                             "prior=float current=float mismatch=float_bits")
+
+    def test_shape_types_and_first_difference_only(self):
+        for old, new, expected in (
+                ({"eligible": True}, {"eligible": 1}, "eligible prior=bool current=int mismatch=type"),
+                ({"pairs": [1]}, {"pairs": []}, "pairs prior=array current=array mismatch=length"),
+                ({"stamp": None}, {}, "stamp prior=null current=absent mismatch=missing"),
+                ({}, {"stamp": None}, "stamp prior=absent current=null mismatch=extra"),
+                ({"seconds": "1.0", "valid": True}, {"valid": False, "seconds": "1"},
+                 "seconds prior=string current=string mismatch=value")):
+            self.assertEqual(self.detail(old, new), "path=" + expected)
+
+    def test_dynamic_keys_values_and_long_paths(self):
+        for key in ("SECRET.123\n", "power_std"):
+            old = {"docsis": {"by_type": {key: "PRIVATE"}}}
+            self.assertEqual(self.detail(old, {"docsis": {"by_type": {}}}),
+                             "path=docsis.by_type.* prior=string current=absent mismatch=missing")
+        self.assertEqual(self.detail({"SECRET": {"name": 1}}, {"SECRET": {"name": 2}}),
+                         "path=* prior=int current=int mismatch=value")
+
+        def nested(value):
+            return {"source_intervals": [{"codewords": {"pairs": [{"channels": [
+                {"value": {"uncorrectable_per_second": value}}]}]}}]}
+        self.assertEqual(self.detail(nested("PRIVATE"), nested("OTHER")),
+                         "path=source_intervals.*.uncorrectable_per_second "
+                         "prior=string current=string mismatch=value")
+
+    def test_reject_forged_projection_frames(self):
+        for frame in (b"P value int int observations.123", b"P value int int SECRET",
+                      b"P value int int docsis.by_type.power_std",
+                      b"P value str int pairs", b"P value int int pairs\n",
+                      b"P SECRET int int pairs", b"P type int int \xff", b"P " + b"x"*95):
+            self.assertEqual(multi._diagnostic("supervisor", multi.job.WorkerFailure(frame)),
+                             ("supervisor", "supervision protocol"))
 
 
 class Closure(unittest.TestCase):
