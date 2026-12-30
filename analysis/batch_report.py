@@ -15,8 +15,9 @@ from uuid import uuid4
 from . import batch_figures, batch_markdown
 from .archive_reader import _invalid_constant, _unique_object
 from .archive_replay import _NAME
-from .batch_health import analyze_batch
-from .batch_summary import SCHEMA, VERSION, summary
+from .batch_health import analyze_batch, analyze_batch_with_occurrences
+from .occurrence_summary import project_occurrences
+from .batch_summary import SCHEMA, VERSION, OCCURRENCE_VERSION, summary, validate_occurrences
 from .health_report import json_bytes, write_status
 from .source_projection import SourceKey
 
@@ -118,12 +119,16 @@ def _verify(output, required, inventory):
 
 def _validate_header(data, run_id):
     if (data["schema"] != SCHEMA or type(data["schema_version"]) is not int
-            or data["schema_version"] != VERSION or data["run_id"] != run_id
+            or data["schema_version"] not in (VERSION, OCCURRENCE_VERSION) or data["run_id"] != run_id
             or not re.fullmatch("[0-9a-f]{32}", run_id)):
         raise ValueError("Invalid report identity")
+    keys = {"observations", "global_intervals", "source_local", "source_indexes"}
+    extended = data["schema_version"] == OCCURRENCE_VERSION
+    if extended:
+        keys.add("occurrences")
     for scope in (data["requested_scope"], data["completed_scope"]):
         indexes = scope["source_indexes"]
-        if (set(scope) != {"observations", "global_intervals", "source_local", "source_indexes"}
+        if (set(scope) != keys or (extended and scope["occurrences"] is not True)
                 or scope["observations"] is not True or scope["global_intervals"] is not True
                 or type(indexes) is not list or scope["source_local"] is not bool(indexes)
                 or any(type(index) is not int or index != i for i, index in enumerate(indexes))):
@@ -154,6 +159,10 @@ def _validate_summary(report, run_id, scope):
     _validate_header(report, run_id)
     if report["requested_scope"] != scope:
         raise ValueError("Unexpected summary scope")
+    if scope.get("occurrences"):
+        validate_occurrences(report)
+    elif "occurrences" in report:
+        raise ValueError("Unexpected occurrence results")
     local = report["source_intervals"]
     archives = report["provenance"]["archives"]
     if scope["source_local"]:
@@ -182,7 +191,7 @@ def verify_report(output, expected_run_id):
         final = _load(path)
         _validate_completion(final, expected_run_id)
         return final == status
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError, OverflowError):
         return False
 
 
@@ -203,7 +212,7 @@ def _publish_completion(output, completed):
         raise
 
 
-def generate_report(paths, output, *, source_local=False, slot_inventory=None, **options):
+def generate_report(paths, output, *, source_local=False, occurrences=False, slot_inventory=None, **options):
     """Return zero only after atomic publication. Diagnostics contain fixed stages only."""
     try:
         output.mkdir(mode=0o700)
@@ -212,23 +221,36 @@ def generate_report(paths, output, *, source_local=False, slot_inventory=None, *
         return 1
 
     stage = "initializing"
-    status = dict(schema=SCHEMA, schema_version=VERSION, run_id=uuid4().hex)
+    version = OCCURRENCE_VERSION if occurrences is True else VERSION
+    status = dict(schema=SCHEMA, schema_version=version, run_id=uuid4().hex)
     try:
         paths = tuple(paths)
         sources = _inventory(paths)
         scope = dict(observations=True, global_intervals=True, source_local=source_local,
                      source_indexes=list(range(len(sources))) if source_local else [])
+        if type(occurrences) is not bool:
+            raise ValueError("Invalid occurrence selection")
+        if occurrences:
+            scope["occurrences"] = True
         required = _required(len(scope["source_indexes"]))
         status.update(requested_scope=scope, required=required, disposition="in_progress")
         write_status(output, status)
         stage = "validating inventory evidence"
         evidence = _slot_evidence(slot_inventory, sources)
         stage = "computing and verifying replay"
-        result = analyze_batch(paths, source_local=source_local,
-                               verified_slots={k: v["slots"] for k, v in evidence.items()}, **options)
+        slots = {k: v["slots"] for k, v in evidence.items()}
+        projection = None
+        if occurrences:
+            result, private = analyze_batch_with_occurrences(
+                paths, source_local=source_local, verified_slots=slots, **options)
+            stage = "projecting occurrence evidence"
+            projection = project_occurrences(result, private)
+            del private
+        else:
+            result = analyze_batch(paths, source_local=source_local, verified_slots=slots, **options)
         _check_scope(result, sources, source_local)
         stage = "serializing summaries"
-        data = summary(result, status["run_id"], scope, evidence)
+        data = summary(result, status["run_id"], scope, evidence, occurrences=projection)
         _validate_summary(data, status["run_id"], scope)
         inventory = {BASE[1]: _write(output / BASE[1], json_bytes(data)),
                      BASE[0]: _write(output / BASE[0], batch_markdown.render(data).encode("utf-8"))}
@@ -242,6 +264,8 @@ def generate_report(paths, output, *, source_local=False, slot_inventory=None, *
             inventory[name] = _write(output / name, _png(batch_figures.timeline(result, local)))
         stage = "verifying artifacts"
         _verify(output, required, inventory)
+        if occurrences:
+            _validate_summary(_load(output / BASE[1]), status["run_id"], scope)
         if _load(output / STATUS) != status:
             raise ValueError("Unexpected status")
         stage = "publishing completion"
@@ -275,13 +299,15 @@ def main(argv=None):
     parser.add_argument("--reference-frequencies", help="Comma-separated downstream SC-QAM MHz")
     parser.add_argument("--slot-inventory", type=Path, help="Private verified slot evidence JSON")
     parser.add_argument("--source-local", action="store_true")
+    parser.add_argument("--occurrences", action="store_true",
+                        help="Include batch DOCSIS candidate counts and local coverage (schema v2)")
     args = parser.parse_args(argv)
     return generate_report(
         args.archives, args.output_dir, temp_dir=args.temp_dir, zone=args.timezone,
         expected_range=tuple(args.expected_range) if args.expected_range else None,
         max_gap=args.max_gap_seconds, capacity=args.capacity, source_local=args.source_local,
         reference=args.reference_frequencies.split(",") if args.reference_frequencies is not None else None,
-        slot_inventory=args.slot_inventory)
+        slot_inventory=args.slot_inventory, occurrences=args.occurrences)
 
 
 if __name__ == "__main__":

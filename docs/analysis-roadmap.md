@@ -1,6 +1,6 @@
 # DOCSIS analytics readiness and implementation plan
 
-December 29, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
+December 30, 2026 · Increment 1 accepted · Increment 2.2 closed with qualifications
 
 The frozen-window connection-health report and the separate
 [multi-archive report](analysis.md#multi-archive-health-report) are accepted.
@@ -11,14 +11,15 @@ The operator accepted both attended selections, exact independent
 reconciliation and the [qualified historical RF comparison](analysis-historical-3d.md#historical-rf-control-policy).
 The execution exception has expired.
 
-**[3E.1 aggregate projection](analysis-occurrences.md#increment-3e1-aggregate-projection) · ACCEPTED WITH QUALIFICATIONS.**
-The approved design separates sighting counts, candidate event days and
-observation coverage. 3E.2 will separate the frozen 3D fixture from working
-sources while retaining strict historical integrity checks, then integrate
-opt-in batch reporting and publication. Rates require a defensible denominator.
+**[Increment 3E](analysis-occurrences.md#increment-3e-acceptance) · ACCEPTED WITH QUALIFICATIONS · CLOSED.**
+F-3E-01 is resolved. The corrected analytical suite passed 460/460.
+Version 1 remains the default. Opt-in version 2 separates sightings,
+candidate event days and capture coverage. The report cannot independently
+reconstruct missing versus invalid device-clock counts.
 
-The batch report counts sightings, including repeats. Daily and longitudinal
-event totals remain gated on validation and reporting decisions.
+**Next planned activity · Increment 3F** covers batch revisions and staged
+versus full replay equivalence. It has not started.
+Rates and cross-batch totals remain deferred.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.
 
@@ -84,7 +85,7 @@ completes the accepted replay work. The single-file report remains available.
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
-| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** [3D closed with qualifications](analysis-historical-3d.md#operator-acceptance). 3E.1 accepted with qualifications. |
+| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** [3D closed with qualifications](analysis-historical-3d.md#operator-acceptance). 3E closed with qualifications. 3F is next. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |
@@ -193,8 +194,8 @@ before measurement eligibility checks, report exclusions and preserve
 uncertainty about first observations. Keep presentation ordering separate.
 Use one [fixed downstream SC-QAM reference](analysis-integration.md#fixed-downstream-sc-qam-reference)
 and report [measurement coverage by stage](analysis-integration.md#codeword-measurement-accounting).
-Keep the existing transition gap rule. Limit DOCSIS presentation to
-sightings until occurrence reporting is separately accepted.
+Keep the existing transition gap rule. Default reports retain DOCSIS
+sightings. Version 2 adds opt-in candidate reporting.
 
 The [synthetic resource measurements](analysis-integration.md#synthetic-resource-measurements)
 cover computation only. The [bounded report measurements](analysis-integration.md#bounded-report-measurements)
@@ -270,7 +271,7 @@ The following remain longer-term verification goals.
 - Preserve original positions, observation-local time evidence and simultaneous
   multiplicity across bases and supplements. A day or file boundary alone
   cannot establish a new event. Keep independent acquisition chains distinct.
-- In 3E, review how to attribute each resolved candidate once to its
+- Preserve the 3E attribution of each resolved candidate once to its
   reconstructed event-day bucket.
   Keep capture-based evidence separate from reconstructed event time.
   Mark initial membership, carry-in and unresolved times independently.

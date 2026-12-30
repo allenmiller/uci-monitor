@@ -529,7 +529,7 @@ describes only its own projection. Keep it separate from all other totals.
     [--expected-range FIRST LAST] [--timezone ZONE]
     [--max-gap-seconds SECONDS] [--capacity LINES]
     [--reference-frequencies MHz[,MHz...]] [--slot-inventory FILE]
-    [--source-local]
+    [--source-local] [--occurrences]
 ```
 
 Supply [canonical inputs](#explicit-archive-preparation) individually.
@@ -599,7 +599,32 @@ reference, counter measurements are unavailable.
 ### Batch schema and completion
 
 The [JSON schema](../analysis/batch_summary.py) uses `schema` =
-`uci-monitor.batch-health` and `schema_version` = 1. Keep all results private.
+`uci-monitor.batch-health` and defaults to `schema_version` = 1. Keep all results private.
+
+**3E.2 accepted with qualifications.** Add `--occurrences` to the synthetic example above
+with a fresh output directory. Version 2 adds `occurrences: true` to both
+scopes in the JSON summary and completion manifest, plus one top-level
+`occurrences` section in the summary. Read the existing sighting rows
+alongside the new Markdown tables. Figures still show repeated sightings.
+The file inventory, private directory and atomic completion protocol apply
+to both versions. The single-archive command is unchanged.
+
+- `sightings` partitions nonblank lines by [disposition](analysis-occurrences.md#families-signatures-and-dispositions).
+  `by_type` counts all candidates. `ambiguous_by_type` is the subset withheld
+  from event-day and span assignment. Read counts with `evidence_state`.
+- `resolved_days` uses local event dates. `resolved_span` independently
+  classifies the same candidates against inclusive UTC capture extrema.
+  `initial` describes eligible membership at the fixed first replay position.
+- `observation_days` uses local capture dates. Gaps in this sparse table
+  mean no observations. The configured event zone governs both date tables.
+  Verification pairs every point with its DOCSIS snapshot and checks local
+  dates, exact UTC capture extrema and daily counts using the installed
+  timezone rules. Two counts, `missing_clock` and `invalid_clock`, can
+  only be checked for nonnegative integer values and a combined total
+  within the day's point count. The report omits per-point clock status.
+  See [projection policy](analysis-occurrences.md#increment-3e1-aggregate-projection)
+  for multiplicity and temporal qualifications. Counts apply to the complete
+  selection. Never sum overlapping batches or source projections.
 
 | Section | Meaning |
 |---|---|

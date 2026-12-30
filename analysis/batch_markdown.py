@@ -56,6 +56,65 @@ def _observations(lines, obs):
     ])
 
 
+def _occurrences(lines, data, logs):
+    s, span = data["sightings"], data["resolved_span"]
+    initial, q = data["initial"], data["qualifications"]
+    states = dict(no_points="No observations", no_available_logs="No usable logs",
+                  empty_logs_only="Only empty logs available", no_eligible_family="No eligible family",
+                  qualified="Eligible evidence available")
+    lines.extend([
+        "## DOCSIS candidate occurrences · version 2", "",
+        f"**{states[data['evidence_state']]}** · {logs['nonblank_lines']} sightings, "
+        f"**{data['candidates']} candidates** ({data['resolved']} resolved, {data['ambiguous']} ambiguous).",
+        "", "Each eligible family contributes its largest simultaneous count in one export. "
+        "Repeats may conceal new events. These counts cannot establish individual identity or completeness. "
+        "Timeline markers still show sightings.", "",
+        f"Resolved sightings {s['R']}, ambiguous sightings {s['F']}. "
+        f"Excluded {data['excluded_sightings']} (unknown device {s['D']}, unparsed {s['P']}, "
+        f"unresolved or inadmissible clock {s['U']}, conflicting interpretations {s['Q']}).",
+    ])
+    if logs["by_type"]:
+        _table(lines, ["Classified type", "Sightings", "Resolved candidates", "Ambiguous candidates"],
+               ([name, count, data["by_type"].get(name, 0) - data["ambiguous_by_type"].get(name, 0),
+                 data["ambiguous_by_type"].get(name, 0)] for name, count in sorted(logs["by_type"].items())))
+    lines.extend(["", f"### Reconstructed event days · {data['timezone']}", "",
+                  f"Carry-in before the earliest capture {span['carry_in']}, "
+                  f"inside the inclusive capture span {span['in_span']}, "
+                  f"after the latest capture {span['after_span']}. Clock accuracy is unverified. "
+                  "All three groups use the reconstructed local date. Ambiguous DST folds have no "
+                  "resolved day or span assignment."])
+    if data["resolved_days"]:
+        _table(lines, ["Event day", "Resolved candidates", "By type"],
+               ([day, row["total"], _counts(row["by_type"])] for day, row in sorted(data["resolved_days"].items())))
+    else:
+        lines.extend(["", "No resolved event days.", ""])
+    membership = initial["eligible"]
+    detail = (f"{membership['R']} resolved, {membership['F']} ambiguous" if membership is not None
+              else "unavailable (" + initial["state"].replace("_", " ") + ")")
+    lines.extend([f"Initial eligible membership — {detail}. This uses the fixed first replay position "
+                  "independently of carry-in and capture clock order.", "",
+                  f"Families with simultaneous multiplicity above one {q['multiplicity_above_one_families']}, "
+                  f"multiple possible assignments {q['nonunique_assignment_families']}, "
+                  f"multiple minimum assignments {q['nonunique_minimum_families']}. "
+                  f"Tied earliest capture thresholds {q['tied_thresholds']}. "
+                  "Thresholds show when captures supported a count, without establishing onset or delay.", "",
+                  f"### Observation coverage · {data['timezone']}", "",
+                  "Local capture dates can differ from event days. Absent dates have no observations. "
+                  "Even populated days may be partial. Empty logs and zero candidates cannot prove absence of events. "
+                  "Qualification counts overlap."])
+    if data["observation_days"]:
+        days = sorted(data["observation_days"].items())
+        _table(lines, ["Capture day", "Earliest UTC", "Latest UTC", "Points", "Populated", "Empty", "Missing", "Invalid"],
+               ([day, row["earliest_utc"], row["latest_utc"], row["points"], row["populated"],
+                 row["empty"], row["missing"], row["invalid"]] for day, row in days))
+        _table(lines, ["Capture day", "At/over capacity", "Order uncertain", "Possible copy",
+                       "Unknown device", "Missing clock", "Invalid clock"],
+               ([day, row["at_or_above_capacity"], row["order_ambiguous"], row["possible_duplicate"],
+                 row["unknown_device"], row["missing_clock"], row["invalid_clock"]] for day, row in days))
+    else:
+        lines.extend(["", "No observed days.", ""])
+
+
 def _intervals(lines, domain, figure):
     cw, log = domain["codewords"], domain["rolling_log"]
     slots, complete = cw["slots"], cw["complete"]
@@ -156,6 +215,8 @@ def render(report):
                   "Tables round RF statistics to four significant digits and rates and fractions to six. "
                   "The JSON retains full computational precision.", ""])
     _observations(lines, obs)
+    if report["schema_version"] == 2:
+        _occurrences(lines, report["occurrences"], obs["docsis"])
     lines.extend(["## Global intervals", ""])
     _intervals(lines, report["global_intervals"], "codewords-and-events.png")
     lines.extend(["## Source-local intervals", ""])

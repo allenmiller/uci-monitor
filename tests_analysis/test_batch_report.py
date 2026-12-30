@@ -40,7 +40,7 @@ class BatchReportTests(unittest.TestCase):
     def status(self):
         return json.loads((self.output / "report-status.json").read_text())
 
-    def inspect(self, n_sources):
+    def inspect(self, n_sources, version=1):
         status = self.status()
         self.assertEqual(status["disposition"], "complete")
         self.assertEqual(status["requested_scope"], status["completed_scope"])
@@ -65,7 +65,14 @@ class BatchReportTests(unittest.TestCase):
             self.assertNotIn(private, raw + md)
         result = json.loads(raw)
         self.assertEqual(result["schema"], "uci-monitor.batch-health")
-        self.assertEqual(result["schema_version"], 1)
+        self.assertEqual(result["schema_version"], version)
+        self.assertEqual(status["schema_version"], version)
+        if version == 1:
+            self.assertNotIn("occurrences", result)
+            self.assertNotIn("occurrences", status["completed_scope"])
+            self.assertNotIn("DOCSIS candidate occurrences", md)
+        else:
+            self.assertIs(status["completed_scope"]["occurrences"], True)
         self.assertEqual(result["run_id"], status["run_id"])
         self.assertEqual(result["completed_scope"], status["completed_scope"])
         return result, md
@@ -606,3 +613,181 @@ class BatchReportTests(unittest.TestCase):
         self.assertEqual(domain["codewords"]["pair_rejections"], {"empty_reference": 1})
         self.assertEqual(data["observations"]["docsis"]["parsing"]["unparsed"], 1)
         self.assertEqual(data["observations"]["docsis"]["parsing"]["resolved"], 1)
+
+    def test_occurrences_cli_single_pass_and_unchanged_health_and_figures(self):
+        a = "12-31 23:59:59 T3 timeout synthetic-message"
+        b = "01-01 00:00:02 T4 timeout"
+        path = self.archive(sample(0, ev_log_docsis=a) + sample(3, ev_log_docsis=f"{a}\n{b}\n{b}"))
+        self.assertEqual(self.generate(path), 0)
+        ordinary, _ = self.inspect(1)
+        first = self.output
+        self.output = self.root / "v2"
+        with patch.object(report, "analyze_batch", side_effect=AssertionError), \
+                patch.object(report, "analyze_batch_with_occurrences",
+                             wraps=batch_health.analyze_batch_with_occurrences) as integrated:
+            self.assertEqual(report.main([str(path), "--output-dir", str(self.output), "--occurrences",
+                "--source-local", "--timezone", "UTC", "--reference-frequencies", "387",
+                "--temp-dir", str(self.root)]), 0, self.problem.getvalue())
+            integrated.assert_called_once()
+        extended, md = self.inspect(1, 2)
+        for key in ordinary.keys() - {"run_id", "requested_scope", "completed_scope", "schema_version"}:
+            self.assertEqual(ordinary[key], extended[key])
+        for image in first.glob("*.png"):
+            self.assertEqual(image.read_bytes(), (self.output / image.name).read_bytes())
+        data = extended["occurrences"]
+        self.assertEqual(data["resolved_span"], dict(carry_in=1, in_span=2, after_span=0))
+        self.assertEqual(data["by_type"], {"T3 timeout": 1, "T4 timeout": 2})
+        self.assertEqual(list(data["observation_days"]), ["2025-01-01"])
+        for text in ("4 sightings", "3 candidates", "2024-12-31 | 1", "2025-01-01 | 2",
+                     "Observation coverage", "Initial eligible membership", "Carry-in"):
+            self.assertIn(text, md)
+
+    def test_occurrences_fold_without_event_day_and_missing_first(self):
+        path = self.archive(sample(0) + sample(1, time=1762076400, ev_log_docsis="11-02 01:30:00 T3 timeout"))
+        self.assertEqual(report.generate_report([path], self.output, occurrences=True,
+                                                temp_dir=self.root), 0, self.problem.getvalue())
+        result, md = self.inspect(0, 2)
+        data = result["occurrences"]
+        self.assertEqual(data["ambiguous"], 1)
+        self.assertFalse(data["resolved_days"])
+        self.assertEqual(data["initial"], dict(state="missing", eligible=None))
+        self.assertIn("No resolved event days", md)
+        self.assertIn("unavailable (missing)", md)
+
+    def test_occurrences_empty_and_unavailable(self):
+        for i, (raw, text) in enumerate(((b"", "No observations"), (sample(0), "No usable logs"),
+                                        (sample(0, ev_log_docsis=""), "Only empty logs available"),
+                                        (sample(0, ev_log_docsis="synthetic-message"), "No eligible family"))):
+            self.output = self.root / str(i)
+            self.assertEqual(self.generate(self.archive(raw), occurrences=True, source_local=False), 0)
+            data, md = self.inspect(0, 2)
+            self.assertEqual(data["occurrences"]["candidates"], 0)
+            self.assertIn(text, md)
+
+    def test_occurrences_failure_cannot_complete(self):
+        path = self.archive(sample(0))
+        for i, (module, name) in enumerate(((report, "project_occurrences"),
+                                            (report.batch_markdown, "_occurrences"),
+                                            (report, "_publish_completion"))):
+            self.output = self.root / str(i)
+            with patch.object(module, name, side_effect=ValueError("synthetic-message")) as fault:
+                self.assertEqual(self.generate(path, occurrences=True), 1)
+                fault.assert_called_once()
+            self.failed()
+            self.assertIs(self.status()["requested_scope"]["occurrences"], True)
+
+    def test_occurrences_reject_rebound_schema_and_accounting(self):
+        path = self.archive(sample(0, ev_log_docsis="01-01 00:00:00 T3 timeout"))
+        self.assertEqual(self.generate(path, occurrences=True, source_local=False), 0)
+        original = (self.output / "health-summary.json").read_bytes()
+        for keys, value in (
+                (("schema_version",), 1), (("completed_scope", "occurrences"), 1),
+                (("occurrences",), None), (("occurrences", "candidates"), True),
+                (("occurrences", "resolved_span", "carry_in"), 1),
+                (("occurrences", "resolved_days"), {}), (("occurrences", "observation_days"), {}),
+                (("occurrences", "initial", "state"), "missing"),
+                (("occurrences", "qualifications", "private"), 1)):
+            with self.subTest(keys=keys):
+                data = json.loads(original)
+                target = data
+                for key in keys[:-1]:
+                    target = target[key]
+                target[keys[-1]] = value
+                self.reject_rebound_summary(data)
+
+    def test_occurrences_serialized_projection_required_before_completion(self):
+        original = report.json_bytes
+
+        def drop_projection(data):
+            if "occurrences" in data:
+                data = dict(data)
+                del data["occurrences"]
+            return original(data)
+
+        with patch.object(report, "json_bytes", drop_projection):
+            self.assertEqual(self.generate(self.archive(sample(0)), occurrences=True), 1)
+        self.failed()
+        self.assertEqual(self.status()["stage"], "verifying artifacts")
+
+    def test_occurrences_reject_rebound_local_day_and_bounds(self):
+        # One UTC date straddles Pacific midnight. Two captures differ by one ns
+        # and arrive in reverse timestamp order.
+        path = self.archive(sample("28799.999999999") + sample("28800.000000002", ev_log_docsis="") +
+                            sample("28800.000000001", ev_log_docsis=None))
+        self.assertEqual(report.generate_report([path], self.output, occurrences=True,
+                                                temp_dir=self.root), 0, self.problem.getvalue())
+        valid, _ = self.inspect(0, 2)
+        days = valid["occurrences"]["observation_days"]
+        self.assertEqual(list(days), ["2024-12-31", "2025-01-01"])
+        earliest = "2025-01-01T08:00:00.000000001+00:00"
+        latest = "2025-01-01T08:00:00.000000002+00:00"
+        self.assertEqual(days["2025-01-01"]["earliest_utc"], earliest)
+        self.assertEqual(days["2025-01-01"]["latest_utc"], latest)
+        for fault in ("wrong local day", "malformed UTC", "reversed bounds", "one ns", "snapshot time",
+                      "snapshot index", "point index", "excess precision"):
+            with self.subTest(fault=fault):
+                data = json.loads(report.json_bytes(valid))
+                days = data["occurrences"]["observation_days"]
+                row = days["2025-01-01"]
+                obs = data["observations"]
+                snapshot = obs["docsis"]["snapshots"][1]
+                if fault == "wrong local day":
+                    days["2025-01-02"] = days.pop("2024-12-31")
+                elif fault == "malformed UTC":
+                    row["latest_utc"] = "invalid+00:00"
+                elif fault == "reversed bounds":
+                    row.update(earliest_utc=latest, latest_utc=earliest)
+                elif fault == "one ns":
+                    row["latest_utc"] = earliest
+                elif fault == "snapshot time":
+                    snapshot["capture_utc"] = earliest
+                elif fault == "snapshot index":
+                    snapshot["snapshot"] = True
+                elif fault == "point index":
+                    obs["points"][1]["index"] = 0
+                else:
+                    invalid = latest.replace("002+", "0021+")
+                    obs["points"][1]["stamp"] = snapshot["capture_utc"] = row["latest_utc"] = invalid
+                self.reject_rebound_summary(data)
+
+    def reject_rebound_summary(self, data):
+        status = self.status()
+        name = "health-summary.json"
+        raw = report.json_bytes(data)
+        (self.output / name).write_bytes(raw)
+        status["artifacts"][name] = dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        (self.output / report.STATUS).write_bytes(report.json_bytes(status))
+        self.assertFalse(report.verify_report(self.output, status["run_id"]))
+
+    def test_occurrences_reject_rebound_daily_counts_preserving_batch_totals(self):
+        log = "01-01 00:00:00 T3 timeout"
+        duplicate = sample(28799, ev_log_docsis=log)
+        path = self.archive(sample(28798, modem=None) + duplicate + duplicate +
+                            sample(28800, ev_log_docsis=None) + sample(28801, ev_log_docsis=log + "\n" + log) +
+                            sample(28802, ev_log_docsis=""))
+        self.assertEqual(report.generate_report([path], self.output, occurrences=True, capacity=2,
+                                                temp_dir=self.root), 0, self.problem.getvalue())
+        valid, _ = self.inspect(0, 2)
+        for keys in (("missing", "invalid"), ("unknown_device",), ("at_or_above_capacity",),
+                     ("possible_duplicate",)):
+            with self.subTest(keys=keys):
+                data = json.loads(report.json_bytes(valid))
+                left, right = data["occurrences"]["observation_days"].values()
+                for key in keys:
+                    self.assertNotEqual(left[key], right[key])
+                    left[key], right[key] = right[key], left[key]
+                self.reject_rebound_summary(data)
+
+    def test_occurrences_reject_wrong_day_before_publication(self):
+        original = report.json_bytes
+
+        def move_day(data):
+            if "occurrences" in data:
+                days = data["occurrences"]["observation_days"]
+                days["2025-01-02"] = days.pop("2025-01-01")
+            return original(data)
+
+        with patch.object(report, "json_bytes", move_day):
+            self.assertEqual(self.generate(self.archive(sample(0)), occurrences=True), 1)
+        self.failed()
+        self.assertEqual(self.status()["stage"], "verifying artifacts")

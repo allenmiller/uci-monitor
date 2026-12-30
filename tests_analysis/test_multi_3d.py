@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from hashlib import sha256
+from functools import cache
 import errno
 import itertools
 import json
@@ -15,19 +16,36 @@ import unittest
 from unittest.mock import Mock, patch
 
 from tests_analysis import multi_3d as multi
-from tests_analysis.measure_multi_3d import emit, fixture
+from tests_analysis.measure_multi_3d import emit
 from tests_analysis.reference_replay_3d import _order, Node, replay
 
 
-# Exact analytical inventory at multi.EXPORT_REVISION. Later modules belong
-# to the current checkout, outside the historical Git-free worker export.
-EXPORT_MODULES = """
-archive_reader archive_replay batch_channels batch_figures batch_health
-batch_intervals batch_markdown batch_report batch_summary codeword_errors
-docsis_events docsis_log_coverage docsis_occurrences docsis_reconciliation
-docsis_temporal health_figures health_report observation_replay rf_statistics
-rf_transitions source_projection
-""".split()
+@cache
+def frozen_sources():
+    """Read the exact Git tree locally. Verify the full inventory before importing it."""
+    def git(*args):
+        return subprocess.check_output(["git", "--no-lazy-fetch", *args],
+                                       cwd=Path(__file__).resolve().parents[1])
+
+    tree = multi.EXPORT_REVISION + ":analysis"
+    names = git("ls-tree", "--name-only", tree).decode().splitlines()
+    files = {name: git("cat-file", "blob", tree + "/" + name) for name in names}
+    hashes = {name: sha256(data).hexdigest() for name, data in files.items()}
+    if sha256(multi.job._encoded(hashes)).hexdigest() != multi.EXPORT_SHA256:
+        raise ValueError("Historical analysis inventory mismatch")
+    return files
+
+
+def frozen_fixture(root):
+    """Generate the synthetic v1 control with the pinned analytical implementation."""
+    raw = subprocess.check_output([sys.executable, "-B", "-W", "error::UserWarning", "-c", """
+import json
+from tests_analysis.measure_multi_3d import fixture
+files, prior, plan = fixture(6)
+print(json.dumps([{k: v.hex() for k, v in files.items()}, prior, plan], allow_nan=False))
+"""], cwd=root, timeout=90)
+    files, prior, plan = json.loads(raw)
+    return {k: bytes.fromhex(v) for k, v in files.items()}, prior, plan
 
 
 class Multi(unittest.TestCase):
@@ -40,19 +58,18 @@ class Multi(unittest.TestCase):
         tools = self.root / "tests_analysis"
         analysis.mkdir()
         tools.mkdir()
-        for name in EXPORT_MODULES:
-            path = source.parent / "analysis" / (name + ".py")
-            (analysis / path.name).write_bytes(path.read_bytes())
+        for name, data in frozen_sources().items():
+            (analysis / name).write_bytes(data)
         for name in ("multi_3d", "pilot_3d", "synthetic_job_3d", "supervision_3d",
-                     "verify_3d", "reference_docsis_3d", "reference_replay_3d"):
+                     "verify_3d", "reference_docsis_3d", "reference_replay_3d",
+                     "measure_multi_3d", "test_batch_health"):
             path = source / (name + ".py")
             (tools / path.name).write_bytes(path.read_bytes())
-        # The in-process fixture and mocked supervisor use the same inventory
-        # root as the subprocesses. Keep the actual digest and pin checks.
-        self.enterContext(patch.object(multi.job, "__file__", str(tools / "synthetic_job_3d.py")))
-        self.files, self.prior, self.p = fixture(6)
+        if not hasattr(Multi, "generated"):
+            Multi.generated = frozen_fixture(self.root)
+        self.files, self.prior, self.p = deepcopy(Multi.generated)
         self.assertEqual(self.p["analysis_sha256"], multi.EXPORT_SHA256)
-        self.p["revision"] = multi.EXPORT_REVISION
+        self.assertEqual(self.p["revision"], multi.EXPORT_REVISION)
         self.stage()
 
     def stage(self):
@@ -298,6 +315,7 @@ class Multi(unittest.TestCase):
                 (multi.job.Incomplete("worker failed"), "supervision", "worker_exit"),
                 (RuntimeError("PRIVATE"), "unexpected", "exception")):
             with self.subTest(reason=reason), patch.object(multi, "_run", side_effect=error), \
+                    patch.object(multi.job, "__file__", str(self.root / "tests_analysis/synthetic_job_3d.py")), \
                     patch.object(multi.os, "isatty", return_value=False), \
                     patch("sys.stdout") as output, patch("sys.stderr") as diagnostic:
                 self.assertEqual(multi.main(["run", str(self.plan), self.digest]), 1)

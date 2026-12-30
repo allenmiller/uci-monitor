@@ -12,11 +12,15 @@ recovery observations were supplied by the operator.
 [attended pilot and multi-archive verification](analysis-historical-3d.md#operator-acceptance).
 Independent reconciliation and ordinary versus integrated health were exact.
 The historical comparison passed under the restricted RF policy.
-The operator approved the 3E reporting design.
-[3E.1](analysis-occurrences.md#increment-3e1-aggregate-projection) is
-**ACCEPTED WITH QUALIFICATIONS** with 451/451 analytical tests passing.
-The 3D fixture still requires unchanged pinned modules in the checkout.
-3E.2 will isolate that fixture and integrate reporting. It has not started.
+
+**[Increment 3E](analysis-occurrences.md#increment-3e-acceptance) · ACCEPTED WITH QUALIFICATIONS · CLOSED.**
+F-3E-01 is resolved. The corrected analytical suite passed 460/460.
+Version 1 remains the default. Opt-in version 2 separates sightings,
+candidate event days and capture coverage. The report cannot independently
+reconstruct missing versus invalid device-clock counts.
+
+**Next planned activity · Increment 3F** covers batch revisions and staged
+versus full replay equivalence. It has not started.
 No further historical execution is authorized.
 
 ### December 29 commissioning checkpoint

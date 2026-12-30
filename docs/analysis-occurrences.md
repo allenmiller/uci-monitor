@@ -933,12 +933,10 @@ projection and synthetic fixture correction following independent review.
 Codex verified the three reviewed Python fingerprints against the retained
 451/451 analytical result below. No tests were rerun at closeout.
 
-**Independent review qualification.** The fixture tolerates new modules but
-copies all 21 pinned modules from the working checkout. Editing even one
-of those modules breaks the historical fixture. In 3E.2, separate the frozen
-fixture from evolving analytical sources before changing pinned reporting
-modules. Preserve the original historical admission profile, exact inventory,
-fingerprints and rejection of modified, missing or extra files.
+**Independent review qualification, resolved in 3E.2.** The 3E.1 fixture
+allowed additions but required all 21 pinned modules to remain unchanged
+in the working checkout. 3E.2 isolated those sources while preserving the
+historical admission profile and fingerprints.
 
 Pass the unchanged pair from
 `analyze_batch_with_occurrences` to
@@ -1027,6 +1025,132 @@ The projection is isolated from existing callers. Defer combined application
 and analytical regression to integration. No change reaches the native runner,
 deployment, storage, shared fixtures, report renderers or runtime.
 
+## Increment 3E.2 reporting
+
+**ACCEPTED WITH QUALIFICATIONS** from `9dce6596a0761290f9878857049ad35feb4f7a51`.
+The [batch command](analysis.md#batch-schema-and-completion) uses one
+integrated replay on request. The default stays on the ordinary path.
+Only the accepted aggregate projection crosses the occurrence reporting
+boundary. Version 2 validates scope, accounting and coverage before output,
+rereads the serialized summary before atomic publication and validates it
+on retained report verification. A manifest verifies internal consistency
+and artifact integrity. It cannot independently reconstruct the private evidence.
+
+The 3D regression fixture now reads the original analytical Git tree at
+`5879b3ada6749398933e71ff3e7052e5e298cce8` locally with lazy fetching disabled.
+The initial check from a subdirectory returned an empty inventory and failed
+closed. The corrected lookup starts at the repository root and authenticates
+the complete inventory before staging it. The synthetic control generator
+and verifier subprocesses both use those pinned modules. A local Git with
+`--no-lazy-fetch` and the pinned objects are required for these tests.
+The admission profile, fingerprints and historical verifier are unchanged.
+Modified, missing and extra staged modules still fail preflight.
+
+Run from the repository root with a writable temporary Matplotlib cache.
+The environments use Python 3.15.3 on macOS arm64 and the analytical
+dependencies recorded for 3E.1.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest -v tests_analysis.test_batch_report tests_analysis.test_occurrence_summary tests_analysis.test_multi_3d
+.venv/bin/python -m unittest discover -s tests -v
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
+```
+
+Focused verification passed 74/74 in 30.855 s. Application and deployment
+passed 1,158/1,158 in 3.746 s with 31 expected synthetic warnings.
+Analytical discovery passed 457/457 in 83.878 s (451 prior and six new
+batch report tests). Neither suite had failures, errors or skips.
+Native runner checks are outside this change to offline reporting and
+test fixtures. No runner dependencies, shared runtime or storage interfaces changed.
+
+The paired synthetic reports produced identical RF, global and source-local
+figures. Visual inspection confirmed separate capture and reconstructed
+sighting lanes, including provisional DST marks in a second example.
+All three reports passed retained verification. The overlapping example
+shows 101 sightings and six resolved candidates. The Pacific fold example
+shows nine sightings, one carry-in, two in-span and two ambiguous candidates.
+No historical access or acceptance is implied.
+
+| Initial 3E.2 candidate Python input | SHA-256 |
+|---|---|
+| `analysis/batch_markdown.py` | `964eecfc288c4a188a37f0f462c1e09c1d839ead9eb8af7462a4be0736ac6f91` |
+| `analysis/batch_report.py` | `1071fa9e39f416a8899d8d3600521fc39d62144d951523f1e04d605e51133425` |
+| `analysis/batch_summary.py` | `2a74e378d998c0d9f1846b677dd8a8499c054e155bad8c123fe90a1aa213de65` |
+| `tests_analysis/test_batch_report.py` | `4f7ceaba7db0064b7aec96c575eeff8092e69f3fe737ba9157590caf2bbc8c6e` |
+| `tests_analysis/test_multi_3d.py` | `f1cdd0daed2a7742c00ef57279196cb0ca70fb3b22baff8c8e72da7fafb4288d` |
+
+### F-3E-01 observation-day validation
+
+**RESOLVED.** Independent review identified insufficient coverage validation. With summary bytes and SHA-256 rebound in
+the manifest, the initial verifier accepted a wrong local day, malformed
+UTC text and reversed bounds. It also accepted movement of counts between
+days that preserved batch totals. The first negative run reproduced these
+gaps in 11 subcases.
+
+Version 2 now pairs serialized points and DOCSIS snapshots by position,
+integer index and matching capture timestamp. The verifier groups captures
+by the configured local calendar date and computes UTC minima and maxima
+at nanosecond precision, regardless of replay order. It requires the exact
+day set and canonical UTC bounds. Status, entry counts, assumed capacity
+and point flags establish daily coverage, saturation, order ambiguity,
+possible duplicates and unknown devices. The same check runs before
+publication and in retained verification.
+
+This checks internal consistency under the installed timezone rules.
+The report records the zone name but does not freeze its rules. Missing
+and invalid device-clock counts retain only type and population bounds
+because per-point clock status is withheld. The report cannot establish
+clock accuracy, recover private family membership or independently prove
+the source observations from a rebound manifest.
+
+The focused run used the same environment as above.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest -v tests_analysis.test_batch_report -k occurrences
+```
+
+All nine focused tests passed in 2.794 s, including rejection of a one-nanosecond
+change and a wrong date during publication. All three unchanged synthetic
+review directories verified against their original run IDs. The analytical
+discovery command above passed 460/460 in 83.841 s (457 prior and three
+new methods), with no failures, errors or skips.
+The change is confined to batch v2 validation and its tests. Application
+and deployment results above remain prior evidence. Neither that suite
+nor the native runner was rerun because no shared interfaces, collector,
+deployment, storage or runtime inputs changed. Rendering is unchanged.
+
+| Corrected input | SHA-256 |
+|---|---|
+| `analysis/batch_summary.py` | `33beb05634a37eb99a524be6c9b701d63eb2b14d7053068c5a0cb624c945c0aa` |
+| `tests_analysis/test_batch_report.py` | `6ddc6bab39111549651b6a1db1611f9bcb7c02f05782516faf523e7a9b8feb4e` |
+
+## Increment 3E acceptance
+
+**ACCEPTED WITH QUALIFICATIONS · CLOSED.** The operator accepted 3E.1 and
+3E.2 including the [F-3E-01 correction](#f-3e-01-observation-day-validation).
+Closeout retained the independent findings, visual inspection and Codex
+verification above. The two corrected fingerprints supersede the corresponding
+initial entries. No tests were rerun for closeout.
+
+The synthetic review directories remain outside Git. Each manifest binds
+the reviewed JSON, Markdown and PNG sizes and SHA-256 fingerprints. All
+listed artifact sizes and digests matched at closeout.
+
+| Synthetic review directory | SHA-256 of report-status.json |
+|---|---|
+| `health-v1` | `a7ee8083259b96fb8d9eac9dd065cf781924c0bae462afa321fd596df42a81fc` |
+| `occurrences-v2` | `b44378fecca3db961a3e0a76db25fa65878c8b4a302dadbed44f41bf4c3e87a4` |
+| `pacific-fold-v2` | `8cb8693176cd7c1892a3e2e78458571b4beddaa4464df88b100c32e8d4b52bac` |
+
+Candidates reflect maximum eligible simultaneous multiplicity within the
+selected batch. Repeated lines can conceal recurrence. Neither capture
+thresholds nor reconstructed timestamps establish lineage, onset, delay,
+clock accuracy or log completeness. Ambiguous folds remain outside resolved
+days and spans. Conflicts withhold contributions. Initial membership and
+carry-in remain independent. Missing and invalid device-clock counts can
+only be bounded from the report. Late inputs can revise counts. No event
+rates, persistent identities or cross-batch totals are accepted.
+
 ## Implementation and decision gates
 
 | Stage | Deliverable and gate |
@@ -1035,8 +1159,8 @@ deployment, storage, shared fixtures, report renderers or runtime.
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
 | 3C | **Closed with qualifications.** The [approved design](#increment-3c-design) covers [3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration) and [3C.3](#increment-3c3-integrated-verification), each accepted with qualifications. |
 | 3D | **[Closed with qualifications](analysis-historical-3d.md#operator-acceptance).** Both attended selections accepted. Further execution requires separate authorization. |
-| 3E | **3E.1 accepted with qualifications.** 3E.2 must isolate the frozen 3D fixture. 3E.2 will integrate opt-in batch reporting, preserve default reports, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
-| 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
+| 3E | **[Accepted with qualifications and closed](#increment-3e-acceptance).** Defer rates pending a defensible denominator. |
+| 3F | **Next, not started.** Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 
 Later stages require separate authorization. Storage selection, live
 processing, external ingestion, dashboards and alert delivery remain outside
