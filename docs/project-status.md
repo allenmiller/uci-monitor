@@ -12,9 +12,12 @@ recovery observations were supplied by the operator.
 [attended pilot and multi-archive verification](analysis-historical-3d.md#operator-acceptance).
 Independent reconciliation and ordinary versus integrated health were exact.
 The historical comparison passed under the restricted RF policy.
-[Increment 3E](analysis-occurrences.md#implementation-and-decision-gates)
-is next for reporting schema, time buckets and carry-in review. It has
-not started. No further historical execution is authorized.
+The operator approved the 3E reporting design.
+[3E.1](analysis-occurrences.md#increment-3e1-aggregate-projection) is
+**ACCEPTED WITH QUALIFICATIONS** with 451/451 analytical tests passing.
+The 3D fixture still requires unchanged pinned modules in the checkout.
+3E.2 will isolate that fixture and integrate reporting. It has not started.
+No further historical execution is authorized.
 
 ### December 29 commissioning checkpoint
 

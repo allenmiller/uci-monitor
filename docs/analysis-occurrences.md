@@ -926,6 +926,107 @@ All earlier limits on evidence, attribution, replay and privacy remain.
 Increment 3D followed under separate authorization. Historical execution, reporting changes and persistence
 remain outside this acceptance.
 
+## Increment 3E.1 aggregate projection
+
+**ACCEPTED WITH QUALIFICATIONS.** The operator accepted the aggregate
+projection and synthetic fixture correction following independent review.
+Codex verified the three reviewed Python fingerprints against the retained
+451/451 analytical result below. No tests were rerun at closeout.
+
+**Independent review qualification.** The fixture tolerates new modules but
+copies all 21 pinned modules from the working checkout. Editing even one
+of those modules breaks the historical fixture. In 3E.2, separate the frozen
+fixture from evolving analytical sources before changing pinned reporting
+modules. Preserve the original historical admission profile, exact inventory,
+fingerprints and rejection of modified, missing or extra files.
+
+Pass the unchanged pair from
+`analyze_batch_with_occurrences` to
+[`project_occurrences(health, evidence)`](../analysis/occurrence_summary.py).
+Use the same timezone rules throughout the invocation. The private projection
+uses policy 1 and the existing summary encoder. It performs no replay or
+publication. Existing reports still count sightings.
+
+- Keep D/P/U/Q/R/F sighting totals and the batch evidence state. D, P, U and
+  Q contribute only to excluded sightings. U family counts cover unresolved-only
+  families. A U sighting may also belong to an otherwise eligible family.
+- Weight each finalized R or F family by its eligible maximum. Count F by
+  type without assigning it a day or span. Count R once by converting event
+  UTC to the configured local date, including across DST and year changes.
+  Resolved day counts plus F reconcile exactly to all candidates by type.
+- Independently partition R at the minimum and maximum capture UTC across
+  all logical points. Both endpoints are in span. Earlier events are carry-in
+  and later ones are after-span. Neither timing nor these counts establish
+  clock accuracy, individual identity or actual event rates.
+- Initial R/F membership counts eligible positions in the fixed first replay
+  point, even if a different capture has the minimum timestamp. Return an
+  unavailable reason for no points, uncertain first position, unavailable
+  log or unknown device. Never advance to the first usable log.
+- Observation days use capture dates in the same zone. Each row gives UTC
+  extrema, snapshot states and overlapping qualifications. An absent date
+  means no observed point. Empty exports, unavailable logs and zero resolved
+  candidates are distinct. Even populated days can be partial. Read gaps
+  and continuity alongside the existing health result.
+- Count tied threshold minima by level and multiplicity and assignment
+  qualifications by eligible family. No private memberships or witnesses
+  are serialized. Recompute over the whole selection after a supplement.
+
+### 3E.1 synthetic verification
+
+Baseline `42bc5c01ff0909b31824ed28567a97ab89ed5efe`, macOS arm64,
+Python 3.15.3, pandas 3.1.2, NumPy 2.5.5, Matplotlib 3.11.2.
+New Python inputs and SHA-256 fingerprints follow.
+
+| Input | SHA-256 |
+|---|---|
+| [Projection](../analysis/occurrence_summary.py) | `8db86aaf0915f7cd1b3a19ce6a34e4d11b12dd48b4ed664828b9e40674bca5c5` |
+| [Tests](../tests_analysis/test_occurrence_summary.py) | `8580e338dfc326d5159cdda991c642b9a4074a686b95fa17b04d929181f86adc` |
+
+With a temporary writable Matplotlib cache, run from the root.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest -v tests_analysis.test_occurrence_summary
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
+```
+
+Focused tests passed 13/13. An earlier fixture incorrectly assumed independent
+archives had a fixed start. Replay constrains acquisition by source and session.
+The corrected test expects ambiguous order and a separate case checks a fixed
+missing first log.
+
+**Initial regression failure.** Discovery ran 451 methods (438 prior plus 13),
+445 passed, six affected in `test_multi_3d`, no skips. Seven failure reports
+include five supervisor subtests, with three additional errors. Reproducing
+`Multi.test_control_ceiling_only` localized rejection to the plan's exact
+`EXPORT_SHA256` check. The extra module changes the 21-file analytical
+inventory to 22 files. The original files still match the accepted digest.
+Running `-m unittest -v tests_analysis.test_multi_3d` with the same interpreter,
+backend and warning flags in a temporary `git archive HEAD analysis tests_analysis`
+export passed 26/26. This verified the baseline only.
+
+**Synthetic fixture correction.** The [3D tests](../tests_analysis/test_multi_3d.py)
+stage the original 21 modules and worker tools in their temporary directory.
+The in-process fixture hashes that export and the subprocesses run there.
+The working checkout retains the additional 3E.1 module. A separate byte
+comparison against `5879b3ada6749398933e71ff3e7052e5e298cce8` verified all 21
+original files and the unchanged aggregate SHA-256
+`6af704878e5f9e6c14cf836fd6d69fb500473ef78c66ac5573e36c125948de35`.
+Preflight accepted the intact synthetic export, rejected a modified, missing
+or extra module, and accepted the restored export. These checks extend an
+existing method. The historical verifier and admission profile are unchanged.
+Future edits to pinned files will still fail the fixture digest check.
+
+Corrected `tests_analysis/test_multi_3d.py` SHA-256
+`ab05ca2d715542b66caed78c4b67aacea42ea852fc1e20385a991f3de1dfa6f8`.
+The focused command above with `tests_analysis.test_multi_3d` before
+`tests_analysis.test_occurrence_summary` passed 39/39 in 20.414 s.
+Final analytical discovery passed 451/451 in 80.619 s with no failures,
+errors or skips. The synthetic regression blocker is resolved.
+
+The projection is isolated from existing callers. Defer combined application
+and analytical regression to integration. No change reaches the native runner,
+deployment, storage, shared fixtures, report renderers or runtime.
+
 ## Implementation and decision gates
 
 | Stage | Deliverable and gate |
@@ -934,7 +1035,7 @@ remain outside this acceptance.
 | 3B.1 | [Accepted with qualifications](#acceptance-of-increment-3b1) for the bounded synthetic engine. |
 | 3C | **Closed with qualifications.** The [approved design](#increment-3c-design) covers [3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration) and [3C.3](#increment-3c3-integrated-verification), each accepted with qualifications. |
 | 3D | **[Closed with qualifications](analysis-historical-3d.md#operator-acceptance).** Both attended selections accepted. Further execution requires separate authorization. |
-| 3E | **Next, not started.** Review schema, time buckets, carry-in and optional diagnostics. Preserve sightings, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
+| 3E | **3E.1 accepted with qualifications.** 3E.2 must isolate the frozen 3D fixture. 3E.2 will integrate opt-in batch reporting, preserve default reports, verify figures and require complete artifact publication. Defer rates pending a defensible denominator. |
 | 3F | Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 
 Later stages require separate authorization. Storage selection, live

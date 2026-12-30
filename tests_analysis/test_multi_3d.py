@@ -19,12 +19,40 @@ from tests_analysis.measure_multi_3d import emit, fixture
 from tests_analysis.reference_replay_3d import _order, Node, replay
 
 
+# Exact analytical inventory at multi.EXPORT_REVISION. Later modules belong
+# to the current checkout, outside the historical Git-free worker export.
+EXPORT_MODULES = """
+archive_reader archive_replay batch_channels batch_figures batch_health
+batch_intervals batch_markdown batch_report batch_summary codeword_errors
+docsis_events docsis_log_coverage docsis_occurrences docsis_reconciliation
+docsis_temporal health_figures health_report observation_replay rf_statistics
+rf_transitions source_projection
+""".split()
+
+
 class Multi(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.packet = self.root / "input"
         self.plan = self.root / "plan"
+        source = Path(__file__).resolve().parent
+        analysis = self.root / "analysis"
+        tools = self.root / "tests_analysis"
+        analysis.mkdir()
+        tools.mkdir()
+        for name in EXPORT_MODULES:
+            path = source.parent / "analysis" / (name + ".py")
+            (analysis / path.name).write_bytes(path.read_bytes())
+        for name in ("multi_3d", "pilot_3d", "synthetic_job_3d", "supervision_3d",
+                     "verify_3d", "reference_docsis_3d", "reference_replay_3d"):
+            path = source / (name + ".py")
+            (tools / path.name).write_bytes(path.read_bytes())
+        # The in-process fixture and mocked supervisor use the same inventory
+        # root as the subprocesses. Keep the actual digest and pin checks.
+        self.enterContext(patch.object(multi.job, "__file__", str(tools / "synthetic_job_3d.py")))
         self.files, self.prior, self.p = fixture(6)
+        self.assertEqual(self.p["analysis_sha256"], multi.EXPORT_SHA256)
+        self.p["revision"] = multi.EXPORT_REVISION
         self.stage()
 
     def stage(self):
@@ -45,7 +73,7 @@ class Multi(unittest.TestCase):
         with self.packet.open("rb") as stream:
             return subprocess.run([sys.executable, "-B", "-W", "error::UserWarning", "-m",
                                    "tests_analysis.multi_3d", mode, str(self.plan), self.digest, *args],
-                                  stdin=stream, capture_output=True, timeout=90)
+                                  cwd=self.root, stdin=stream, capture_output=True, timeout=90)
 
     def test_end_to_end(self):
         self.assertEqual(self.invoke("preflight").returncode, 0)
@@ -157,6 +185,24 @@ class Multi(unittest.TestCase):
                 multi._plan(self.plan)
 
     def test_packet_and_pin(self):
+        self.assertEqual(self.invoke("preflight").returncode, 0)
+        module = self.root / "analysis" / "batch_summary.py"
+        original = module.read_bytes()
+        extra = module.with_name("unexpected.py")
+        for violation in ("modified", "missing", "extra"):
+            with self.subTest(violation=violation):
+                if violation == "modified":
+                    module.write_bytes(original + b"\n")
+                elif violation == "missing":
+                    module.unlink()
+                else:
+                    extra.write_bytes(b"")
+                result = self.invoke("preflight")
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"",
+                    b"Multi-archive incomplete stage=plan category=validation reason=rejected\n"))
+                module.write_bytes(original)
+                extra.unlink(missing_ok=True)
+        self.assertEqual(self.invoke("preflight").returncode, 0)
         self.digest = "0"*64
         self.assertNotEqual(self.invoke("preflight").returncode, 0)
         self.p["control"]["sha256"] = "0"*64
@@ -194,10 +240,12 @@ class Multi(unittest.TestCase):
         result = self.invoke("preflight")
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"",
             b"Multi-archive incomplete stage=control category=control reason=incompatible\n"))
+        size = self.p["control"]["bytes"]
         self.p["control"]["bytes"] = multi.CONTROL_BYTES + 1
         self.pin()
         with self.assertRaises(multi.job.Incomplete):
             multi._plan(self.plan)
+        self.p["control"]["bytes"] = size
         self.p["analysis_sha256"] = "0"*64
         self.pin()
         with self.assertRaises(multi.job.Incomplete):

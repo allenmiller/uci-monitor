@@ -31,8 +31,8 @@ verified workload. Preserve private measurements, receipts, integrity
 checks and cleanup records. The attended supervision exception has expired.
 No unattended execution, further replay or operational change is authorized.
 
-Next is [Increment 3E](analysis-occurrences.md#implementation-and-decision-gates),
-the reporting and time attribution review. It has not started.
+The subsequent [Increment 3E](analysis-occurrences.md#implementation-and-decision-gates)
+covers reporting and time attribution.
 
 ## Decisions for the operator
 
