@@ -29,6 +29,10 @@ class Incomplete(RuntimeError):
     pass
 
 
+class WorkerFailure(Incomplete):
+    """Untrusted failure frame. Only the multi-archive caller may decode it."""
+
+
 @dataclass(frozen=True)
 class Limits:
     spool_reserve = 8 * MIB
@@ -116,17 +120,25 @@ def _worker(measure=_measure_fixture, *, file_limit=8*MIB):
     resource.setrlimit(resource.RLIMIT_FSIZE, (file_limit, file_limit))
     thread = Thread(target=heartbeat, daemon=True)
     thread.start()
+    failure = None
     try:
         raw, ref, metrics = measure()
         groups = ref["groups"]
         population = [len(ref["points"]), len(ref["sightings"]), len(groups["families"]),
                       groups["candidates"], groups["witness_work"]]
         metrics.update(population=population, input_sha256=sha256(raw).hexdigest())
+    except WorkerFailure as exc:
+        failure = exc
     finally:
         done.set()
         thread.join()
-    os.write(fd, b"D " + _encoded(metrics) + b"\n")
-    os.close(fd)
+    try:
+        if failure is not None:
+            os.write(fd, b"F " + failure.args[0] + b"\n")
+            raise failure
+        os.write(fd, b"D " + _encoded(metrics) + b"\n")
+    finally:
+        os.close(fd)
 
 
 def _validate_shape(metrics, expected, *, phases=4):
@@ -153,10 +165,10 @@ def _validate(metrics):
         raise Incomplete("worker population")
 
 
-def _monitor(process, root, limits, start, validate=_validate):
+def _monitor(process, root, limits, start, validate=_validate, multi=False):
     last = start
     pending = b""
-    metrics = None
+    metrics = failure = None
     peak = scratch = 0
     while True:
         now = time.monotonic()
@@ -178,7 +190,10 @@ def _monitor(process, root, limits, start, validate=_validate):
             raise Incomplete("scratch threshold")
         block = process.stdout.read(8192)
         if block == b"":
-            if process.wait(timeout=1) or not peak or metrics is None or pending:
+            status = process.wait(timeout=1)
+            if status == 1 and failure is not None and not pending:
+                raise WorkerFailure(failure)
+            if status or not peak or metrics is None or pending:
                 raise Incomplete("worker failed")
             validate(metrics)
             metrics.update(worker_rss=peak, reserved_and_visible=scratch)
@@ -188,13 +203,15 @@ def _monitor(process, root, limits, start, validate=_validate):
             if len(pending) > 4096:
                 raise Incomplete("oversized message")
             for line in lines:
-                if metrics is not None:
+                if metrics is not None or failure is not None:
                     raise Incomplete("trailing message")
                 if line.startswith(b"R ") and line[2:].isdigit():
                     last = now
                     peak = max(peak, int(line[2:]))
                     if peak > limits.rss:
                         raise Incomplete("rss threshold")
+                elif multi and line.startswith(b"F ") and len(line) <= 96:
+                    failure = line[2:]
                 elif line.startswith(b"D "):
                     metrics = json.loads(line[2:])
                 else:
@@ -213,7 +230,7 @@ def _supervised(root, limits, *, pilot_plan=None, validate=_validate, multi=Fals
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         os.set_blocking(proc.stdout.fileno(), False)
-        result = _monitor(proc, root, limits, start, validate)
+        result = _monitor(proc, root, limits, start, validate, multi)
     finally:
         try:
             if proc.returncode is None:

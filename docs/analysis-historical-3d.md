@@ -2,7 +2,7 @@
 
 **[Synthetic verification preparation](#synthetic-preparation-acceptance) is ACCEPTED WITH QUALIFICATIONS.**
 The [attended historical pilot](#historical-pilot-acceptance) is **ACCEPTED WITH QUALIFICATIONS**.
-The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open and execution is on HOLD.
+The [multi-archive attempt](#multi-archive-verification-attempt) is **INCOMPLETE**. Increment 3D remains open. Only the conditional attended retry below is authorized.
 Public baseline `015ed13628d9a4f5b8be072250c27759f5213ac9`.
 [3C closed with qualifications](analysis-occurrences.md#increment-3c3-integrated-verification).
 This design tests whether the accepted version 1 accounting can be
@@ -682,9 +682,29 @@ Diagnostic usefulness remains unassessed for this selection. The pilot,
 implementation, synthetic qualification and structural preflight retain
 their accepted dispositions and qualifications.
 
-Next is a narrow diagnostic correction to report only predefined failure
-stage and reason codes. Exclude historical values, paths, exception text
-and tracebacks. Further execution requires separate authorization.
+**Diagnostic correction ACCEPTED WITH QUALIFICATIONS.** The multi-archive CLI reports
+fixed stage, category and reason codes on failure. A terminal worker failure
+frame can only fail the run. The parent checks the codes against a closed
+list and keeps worker stderr suppressed. No paths, values, exception text
+or tracebacks are included. A control projection difference alone does
+not identify a numerical field. A worker lost without a frame may leave
+only a supervision code. Neither the success receipt nor numerical rules
+change. The original failure remains unexplained. The operator authorized
+one attended retry conditional on guest qualification, identical frozen
+inputs, established containment and a fresh successful preflight. No
+additional attempts or unattended execution are authorized.
+
+Synthetic verification on macOS arm64, Python 3.15.3, baseline `a00215e`.
+With a fresh temporary `MPLCONFIGDIR`, ran
+`MPLBACKEND=Agg .venv-analysis/bin/python -B -W error::UserWarning -m unittest discover -s tests_analysis -v`.
+All 426 passed in 149.805 s (422 prior plus four new, including all 14
+multi-archive tests, zero errors, failures or skips). Application and
+deployment tests were omitted because only offline verifier tooling
+changed. Native runner checks were omitted because its code, dependencies,
+fixtures and environment were unchanged. No guest or historical run.
+Candidate fingerprint from
+`shasum -a 256 tests_analysis/{multi_3d,synthetic_job_3d,test_multi_3d,verify_3d}.py | shasum -a 256`
+is `b954f57cf3068006d21496caa6cd81b07b784055a34f73e54037e43e0e77fed6`.
 
 ### Q-3D-04 · Reference qualification
 

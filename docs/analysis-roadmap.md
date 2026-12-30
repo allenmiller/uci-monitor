@@ -11,8 +11,8 @@ Q-3D-01 through Q-3D-04 and accepted [synthetic verification preparation](analys
 with qualifications. F-3D-01 and Q-3D-05 are resolved. Increment 3D
 remains open. The [multi-archive implementation and synthetic qualification](analysis-historical-3d.md#multi-archive-synthetic-candidate) are accepted with qualifications. The [attended historical pilot](analysis-historical-3d.md#historical-pilot-acceptance)
 is accepted with qualifications. The [Increment 2.2 multi-archive comparison](analysis-historical-3d.md#multi-archive-verification-attempt)
-is **INCOMPLETE**. Next is a narrow correction for sanitized failure-stage
-and reason codes.
+is **INCOMPLETE**. The diagnostic correction is accepted with qualifications.
+Only one conditional attended retry is authorized.
 The batch report counts sightings, including repeats. Daily and longitudinal
 event totals remain gated on validation and reporting decisions.
 These increments use offline data and are independent of Lagrange

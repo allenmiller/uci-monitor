@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from dataclasses import fields, is_dataclass
 from decimal import Decimal
 from hashlib import sha256
+import errno
 import os
 from pathlib import Path
 import struct
@@ -26,6 +27,16 @@ from tests_analysis.reference_docsis_3d import reference
 
 class Mismatch(ValueError):
     """Only fixed comparison categories are safe to report."""
+
+
+def _masked_failure(label, exc):
+    # Retain only known resource conditions across the comparison privacy boundary.
+    if isinstance(exc, MemoryError):
+        return Mismatch("memory exhausted")
+    if isinstance(exc, OSError):
+        label = {errno.ENOMEM: "memory exhausted", errno.EFBIG: "file size",
+                 errno.ENOSPC: "storage exhausted", errno.EDQUOT: "storage exhausted"}.get(exc.errno, label)
+    return Mismatch(label)
 
 
 def same(left, right):
@@ -198,9 +209,9 @@ def verify(ref, ordinary, integrated):
         return
     except Mismatch:
         raise
-    except Exception:
-        pass
-    raise Mismatch("invalid result")
+    except Exception as exc:
+        failure = _masked_failure("invalid result", exc)
+    raise failure
 
 
 def control_projection(health, slot_evidence):
@@ -243,9 +254,9 @@ def compare_control(health, prior, binding, slot_evidence, *, frozen_plan=None):
         return
     except Mismatch:
         raise
-    except Exception:
-        pass
-    raise Mismatch("invalid control")
+    except Exception as exc:
+        failure = _masked_failure("invalid control", exc)
+    raise failure
 
 
 def _instrumented(paths, options, integrated, ref):
@@ -322,9 +333,13 @@ def _compare_bytes(files, *, zone, capacity, multi=None):
         return value
 
     files = dict(files)
+    if multi:
+        multi.stage = "reference"
     ref = phase(reference, files, zone=zone, capacity=capacity, **({"multi": True} if multi else {}))
     if multi:
+        multi.stage = "inventory"
         multi.check_inventory(ref)
+        multi.stage = "scratch"
     with TemporaryDirectory() as directory:
         root = Path(directory)
         paths = [root / name for name in reversed(files)]
@@ -336,15 +351,22 @@ def _compare_bytes(files, *, zone, capacity, multi=None):
         options = dict(zone=zone, capacity=capacity, temp_dir=root, source_local=True, reference=[387])
         if multi:
             options.update(multi.options)
+            multi.stage = "ordinary"
         health, ordinary = phase(_instrumented, paths, options, False, ref)
+        if multi:
+            multi.stage = "integrated"
         pair, integrated = phase(_instrumented, paths, options, True, ref)
+        if multi:
+            multi.stage = "reconcile"
         _check("decode and measurement counts", ordinary[0], integrated[0])
         _check("ordinary resolver rechecks", 0, ordinary[1])
         phase(verify, ref, health, pair)
         if multi:
             # The detached integrated result is no longer needed during projection.
             pair = None
+            multi.stage = "control_identity"
             phase(multi.check_control, health, original)
+            multi.stage = "postflight"
         _check("postflight", original, [_identity(p, files[p.name]) for p in paths])
         if set(root.iterdir()) != set(paths):
             raise Mismatch("unexpected scratch")

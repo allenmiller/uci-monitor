@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+import errno
 import fcntl
 from hashlib import sha256
 import json
@@ -33,6 +34,73 @@ REVIEWED_CONTROL = "688e1ab22ffa68f56599a7ff9d3acc5f6e7e044522b03db4699cc18e0831
 META = ("device", "inode", "mtime_ns", "ctime_ns")
 
 
+# Never serialize exception text, values or paths. The parent independently
+# recognizes complete worker messages, even though the pipe is private.
+_STAGES = ("input", "reference", "inventory", "scratch", "ordinary", "integrated",
+           "reconcile", "control_identity", "control", "postflight")
+_DIFFERENCES = {
+    "memory exhausted": "resource memory",
+    "storage exhausted": "resource storage",
+    "file size": "resource file_size",
+    "health": "numerical integrated_health",
+    "sightings": "numerical sightings",
+    "population": "numerical population",
+    "rolling totals": "numerical rolling_totals",
+    "candidates": "numerical candidates",
+    "threshold": "numerical threshold",
+    "witnesses": "numerical witnesses",
+    "control binding": "control binding",
+    "control clean": "control provenance",
+    "v1 control": "control projection_difference",
+    "invalid control": "unexpected control_comparison",
+    "invalid result": "unexpected result_comparison",
+    "structure": "validation structure",
+    "lifecycle": "validation lifecycle",
+    "spool": "validation spool",
+    "input identity": "validation identity",
+    "input digest": "validation digest",
+    "postflight": "validation identity",
+    "unexpected scratch": "validation scratch",
+    "decode and measurement counts": "validation call_counts",
+    "ordinary resolver rechecks": "validation resolver",
+    "batch": "validation batch",
+    "archives": "validation inventory",
+    "sources": "validation sources",
+    "context": "validation context",
+}
+_LIMITS = {
+    "free space": "resource storage", "scratch threshold": "resource scratch",
+    "rss threshold": "resource memory", "wall threshold": "resource deadline",
+    "late exit": "resource deadline", "missing heartbeat": "supervision heartbeat",
+    "worker failed": "supervision worker_exit",
+}
+_WORKER_CODES = {
+    f"{stage} {code}".encode(): (stage, code)
+    for stage in _STAGES
+    for code in (*_DIFFERENCES.values(), "numerical exact_comparison", "validation rejected",
+                 "control incompatible", "unexpected exception")
+}
+
+
+def _diagnostic(stage, exc, mismatch=()):
+    if isinstance(exc, job.WorkerFailure):
+        return _WORKER_CODES.get(exc.args[0], ("supervisor", "supervision protocol"))
+    if isinstance(exc, MemoryError) or (isinstance(exc, OSError) and exc.errno == errno.ENOMEM):
+        return stage, "resource memory"
+    if isinstance(exc, OSError) and exc.errno in (errno.ENOSPC, errno.EDQUOT, errno.EFBIG):
+        return stage, "resource file_size" if exc.errno == errno.EFBIG else "resource storage"
+    label = exc.args[0] if exc.args and type(exc.args[0]) is str else None
+    if isinstance(exc, mismatch):
+        return stage, _DIFFERENCES.get(label, "numerical exact_comparison")
+    if isinstance(exc, job.Incomplete):
+        if label in _LIMITS:
+            return "supervisor", _LIMITS[label]
+        if label == "control rejected":
+            return "control", "control incompatible"
+        return stage, "validation rejected"
+    return stage, "unexpected exception"
+
+
 @dataclass(frozen=True)
 class MultiLimits:
     wall_ms: int = 2_640_000
@@ -42,7 +110,9 @@ class MultiLimits:
     spool_reserve: int = MULTI_BYTES
 
     def admit(self, parent):
-        _require(self == LIMITS and shutil.disk_usage(parent).free >= self.scratch + self.floor)
+        _require(self == LIMITS)
+        if shutil.disk_usage(parent).free < self.scratch + self.floor:
+            raise job.Incomplete("free space")
 
 
 LIMITS = MultiLimits()
@@ -143,6 +213,14 @@ def _reject(_):
 
 
 def _control(p):
+    try:
+        return _read_control(p)
+    except (job.Incomplete, ValueError, KeyError, TypeError):
+        pass
+    raise job.Incomplete("control rejected")
+
+
+def _read_control(p):
     ctl = p["control"]
     raw = _section(ctl, p["packet"]["bytes"] - ctl["bytes"], load=True)
     prior = json.loads(raw, object_pairs_hook=_unique, parse_constant=_reject)
@@ -206,6 +284,7 @@ def _execution(p):
 
 class Comparison:
     def __init__(self, p):
+        self.stage = "input"
         self.plan = p
         self.options = dict(SETTINGS, expected_range=tuple(date.fromisoformat(x["day"]) for x in p["logical"]))
 
@@ -229,15 +308,21 @@ class Comparison:
             _require(self.plan["revision"] == EXPORT_REVISION)
             prov = dict(prov, git_revision=EXPORT_REVISION, analysis_worktree_dirty=False)
         _require(prov["git_revision"] == self.plan["revision"] and prov["analysis_worktree_dirty"] is False)
+        self.stage = "control"
         compare_control(dict(health, provenance=prov), None, None, {}, frozen_plan=self.plan)
 
 
 def _measure(p):
-    from tests_analysis.verify_3d import _compare_bytes
+    from tests_analysis.verify_3d import Mismatch, _compare_bytes
 
-    ref, _, _, metrics = _compare_bytes(_inputs(p, load=True), zone=SETTINGS["zone"],
-                                       capacity=20, multi=Comparison(p))
-    return job._encoded(p), ref, metrics
+    comparison = Comparison(p)
+    try:
+        ref, _, _, metrics = _compare_bytes(_inputs(p, load=True), zone=SETTINGS["zone"],
+                                           capacity=20, multi=comparison)
+        return job._encoded(p), ref, metrics
+    except Exception as exc:
+        stage, code = _diagnostic(comparison.stage, exc, Mismatch)
+    raise job.WorkerFailure(f"{stage} {code}".encode())
 
 
 def _validate(metrics, p):
@@ -269,6 +354,7 @@ def _run(path, p):
 
 def main(args):
     os.umask(0o077)
+    stage = "plan"
     try:
         mode, filename, *extra = args
         path = Path(filename)
@@ -280,23 +366,29 @@ def main(args):
         pin, *rest = extra
         _require(_execution(p)["plan_sha256"] == pin)
         if mode == "check":
+            stage = "evidence"
             packet, receipt = map(Path, rest)
             value = job._private_bytes(receipt)
             _require(re.fullmatch(rb"[0-9a-f]{64}\n", value))
             check_evidence(job._private_bytes(packet), value[:-1].decode(), p, schema=SCHEMA, validate=_validate)
         elif mode == "preflight" and not rest:
+            stage = "preflight"
             LIMITS.admit(path.parent)
             _preflight(p)
         elif mode == "run" and not rest:
             _require(not os.isatty(1) and not os.isatty(2))
+            stage = "supervisor"
             packet, digest = _run(path, p)
+            stage = "publication"
             _require(sys.stdout.buffer.write(packet) == len(packet))
             sys.stdout.buffer.flush()
             print(digest, file=sys.stderr, flush=True)
         else:
             return 2
-    except Exception:
-        print("Multi-archive incomplete", file=sys.stderr)
+    except Exception as exc:
+        stage, code = _diagnostic(stage, exc)
+        category, reason = code.split()
+        print(f"Multi-archive incomplete stage={stage} category={category} reason={reason}", file=sys.stderr)
         return 1
     return 0
 

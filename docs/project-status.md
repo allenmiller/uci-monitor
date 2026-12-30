@@ -323,9 +323,9 @@ and synthetic qualification are **ACCEPTED WITH QUALIFICATIONS**. The operator a
 [control admission and structural preflight](analysis-historical-3d.md#reviewed-control-admission)
 with qualifications and authorized one attended comparison of the exact
 Increment 2.2 selection with full parameters. The [attempt](analysis-historical-3d.md#multi-archive-verification-attempt)
-is **INCOMPLETE**. No numerical discrepancy was established. Next is a
-narrow correction for sanitized failure-stage and reason codes. Further
-historical execution is on HOLD.
+is **INCOMPLETE**. No numerical discrepancy was established. The operator accepted
+the diagnostic correction with qualifications and authorized one attended
+retry after guest qualification, isolation checks and fresh preflight.
 H3 destructive execution and all other operational holds remain in force.
 
 ### LC-04 foreground runtime acceptance

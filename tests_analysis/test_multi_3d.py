@@ -2,13 +2,15 @@
 
 from copy import deepcopy
 from hashlib import sha256
+import errno
 import itertools
 from pathlib import Path
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tests_analysis import multi_3d as multi
 from tests_analysis.measure_multi_3d import emit, fixture
@@ -139,12 +141,15 @@ class Multi(unittest.TestCase):
         self.prior["global_intervals"]["eligible"] += 1
         self.stage()
         result = self.invoke("run")
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", b"Multi-archive incomplete\n"))
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"",
+            b"Multi-archive incomplete stage=control category=control reason=projection_difference\n"))
 
     def test_reject_wrong_parameters_and_unbound_control(self):
         self.prior["parameters"]["reference"].pop()
         self.stage()
-        self.assertNotEqual(self.invoke("preflight").returncode, 0)
+        result = self.invoke("preflight")
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"",
+            b"Multi-archive incomplete stage=control category=control reason=incompatible\n"))
         self.p["control"]["bytes"] = multi.CONTROL_BYTES + 1
         self.pin()
         with self.assertRaises(multi.job.Incomplete):
@@ -153,6 +158,74 @@ class Multi(unittest.TestCase):
         self.pin()
         with self.assertRaises(multi.job.Incomplete):
             multi._plan(self.plan)
+
+    def test_worker_stage_and_redaction(self):
+        from tests_analysis import verify_3d as verifier
+
+        marker = "PRIVATE-SYNTHETIC-PAYLOAD"
+        # Exercise real phase transitions up to each injected failure.
+        for target, error, expected in (
+                ("reference", MemoryError(marker), "reference resource memory"),
+                ("_instrumented", OSError(errno.ENOSPC, marker), "ordinary resource storage"),
+                ("verify", verifier.Mismatch("threshold"), "reconcile numerical threshold"),
+                ("verify", verifier.Mismatch(marker), "reconcile numerical exact_comparison"),
+                ("_compare", MemoryError(marker), "reconcile resource memory"),
+                ("_compare", OSError(errno.EFBIG, marker), "reconcile resource file_size"),
+                ("_compare", RuntimeError(marker), "reconcile unexpected result_comparison")):
+            with self.subTest(target=target, expected=expected), \
+                    patch.object(multi, "_inputs", return_value=self.files), \
+                    patch.object(verifier, target, side_effect=error), \
+                    self.assertRaises(multi.job.WorkerFailure) as failure:
+                multi._measure(self.p)
+            self.assertEqual(failure.exception.args, (expected.encode(),))
+            self.assertEqual(multi._diagnostic("supervisor", failure.exception),
+                             tuple(expected.split(" ", 1)))
+            self.assertIsNone(failure.exception.__context__)
+
+    def test_integrated_exception_does_not_expose_payload(self):
+        from tests_analysis import verify_3d as verifier
+
+        original = verifier._instrumented
+
+        def fail_integrated(paths, options, integrated, ref):
+            if integrated:
+                raise RuntimeError("PRIVATE-SYNTHETIC-PAYLOAD")
+            return original(paths, options, integrated, ref)
+
+        with patch.object(multi, "_inputs", return_value=self.files), \
+                patch.object(verifier, "_instrumented", fail_integrated), \
+                self.assertRaises(multi.job.WorkerFailure) as failure:
+            multi._measure(self.p)
+        self.assertEqual(failure.exception.args, (b"integrated unexpected exception",))
+
+    def test_supervisor_rejects_untrusted_failure_and_reports_limits(self):
+        for error, category, reason in (
+                (multi.job.WorkerFailure(b"control control PRIVATE\n"), "supervision", "protocol"),
+                (multi.job.Incomplete("rss threshold"), "resource", "memory"),
+                (multi.job.Incomplete("wall threshold"), "resource", "deadline"),
+                (multi.job.Incomplete("worker failed"), "supervision", "worker_exit"),
+                (RuntimeError("PRIVATE"), "unexpected", "exception")):
+            with self.subTest(reason=reason), patch.object(multi, "_run", side_effect=error), \
+                    patch.object(multi.os, "isatty", return_value=False), \
+                    patch("sys.stdout") as output, patch("sys.stderr") as diagnostic:
+                self.assertEqual(multi.main(["run", str(self.plan), self.digest]), 1)
+                output.buffer.write.assert_not_called()
+                self.assertEqual("".join(c.args[0] for c in diagnostic.write.call_args_list),
+                                 f"Multi-archive incomplete stage=supervisor category={category} reason={reason}\n")
+
+    def test_failure_frame_cannot_publish_or_override_metrics(self):
+        for multi_mode, status, frame in (
+                (False, 1, b"F reference resource memory\n"),
+                (True, 0, b"F reference resource memory\n"),
+                (True, 1, b"F reference resource memory\nD {}\n"),
+                (True, 1, b"D {}\nF reference resource memory\n"),
+                (True, 1, b"F " + b"x"*100 + b"\n")):
+            worker = Mock()
+            worker.stdout.read.side_effect = [frame, b""]
+            worker.wait.return_value = status
+            with self.subTest(frame=frame), self.assertRaises(multi.job.Incomplete) as failure:
+                multi.job._monitor(worker, self.root, multi.LIMITS, time.monotonic(), multi=multi_mode)
+            self.assertNotIsInstance(failure.exception, multi.job.WorkerFailure)
 
     def test_tail_and_control_identity(self):
         self.p["logical"][1]["tail"] += 1
