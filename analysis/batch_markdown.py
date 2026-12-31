@@ -56,14 +56,14 @@ def _observations(lines, obs):
     ])
 
 
-def _occurrences(lines, data, logs):
+def _occurrences(lines, data, logs, version):
     s, span = data["sightings"], data["resolved_span"]
     initial, q = data["initial"], data["qualifications"]
     states = dict(no_points="No observations", no_available_logs="No usable logs",
                   empty_logs_only="Only empty logs available", no_eligible_family="No eligible family",
                   qualified="Eligible evidence available")
     lines.extend([
-        "## DOCSIS candidate occurrences · version 2", "",
+        f"## DOCSIS candidate occurrences · version {version}", "",
         f"**{states[data['evidence_state']]}** · {logs['nonblank_lines']} sightings, "
         f"**{data['candidates']} candidates** ({data['resolved']} resolved, {data['ambiguous']} ambiguous).",
         "", "Each eligible family contributes its largest simultaneous count in one export. "
@@ -215,8 +215,10 @@ def render(report):
                   "Tables round RF statistics to four significant digits and rates and fractions to six. "
                   "The JSON retains full computational precision.", ""])
     _observations(lines, obs)
-    if report["schema_version"] == 2:
-        _occurrences(lines, report["occurrences"], obs["docsis"])
+    if report["schema_version"] >= 2:
+        _occurrences(lines, report["occurrences"], obs["docsis"], report["schema_version"])
+    if report["schema_version"] == 3:
+        _daily(lines, report["daily"])
     lines.extend(["## Global intervals", ""])
     _intervals(lines, report["global_intervals"], "codewords-and-events.png")
     lines.extend(["## Source-local intervals", ""])
@@ -242,3 +244,69 @@ def render(report):
                           f"{local['observations']} projected observations.", ""])
             _intervals(lines, local, f"source-{i:03d}-intervals.png")
     return "\n".join(lines) + "\n"
+
+
+def _daily(lines, daily):
+    reference = daily["reference"]
+    frequencies = ", ".join(reference["frequencies_mhz"]) or "none"
+    lines.extend([f"## Daily summaries · {daily['timezone']}", "",
+                  f"Batch `{daily['batch_id']}`. Late data requires full replay and can revise earlier days. "
+                  "Compare only matching reference populations, settings and coverage.", "",
+                  f"Complete downstream reference ({reference['method']}) in MHz — {frequencies}. "
+                  "Only valid global comparisons across this entire reference contribute. "
+                  "Intervals crossing local dates are counted separately, without splitting increments.", "",
+                  "RF and coverage use capture dates. Resolved candidates use event dates. "
+                  "See the occurrence section for excluded sightings and ambiguous candidates. "
+                  "Absent days and partial coverage cannot establish zero activity.", ""])
+    if not daily["days"]:
+        lines.extend(["No capture or resolved event days.", ""])
+    rows, gaps, peaks, channels = [], [], [], []
+
+    def intervals(label, part):
+        cw = part["codewords"]
+        c = cw["coverage"]
+        t = cw["totals"] or {}
+        rows.append([label, c["candidates"], c["suppressed"], c["rejected"], c["valid"],
+                     cw["valid_seconds"], t.get("received_delta"), t.get("correctable_delta"),
+                     t.get("uncorrectable_delta"), len(part["long_separations"])])
+        for gap in part["long_separations"]:
+            gaps.append([label, gap["start"], gap["end"], gap["seconds"]])
+        peak = cw["largest_uncorrectable_burst"]
+        if peak and peak["uncorrectable_delta"]:
+            peaks.append([label, peak["previous_utc"], peak["current_utc"], peak["uncorrectable_delta"]])
+
+    for day, item in daily["days"].items():
+        coverage = item["coverage"]
+        resolved = item["resolved"]
+        lines.extend([f"### {day}", "",
+                      f"Resolved candidates {resolved['total']} ({_counts(resolved['by_type'])}).", ""])
+        if coverage is None:
+            lines.extend(["Event evidence only. No observations on this date.", ""])
+            continue
+        lines.extend([f"{coverage['points']} observations from {coverage['earliest_utc']} to "
+                      f"{coverage['latest_utc']}. Missing logs {coverage['missing']}, "
+                      f"invalid {coverage['invalid']}, empty {coverage['empty']}.", ""])
+        intervals(day, item["intervals"])
+        for stat in item["rf"]:
+            def distribution(field):
+                return " / ".join(_show(stat[field + "_" + k]) for k in ("min", "median", "max"))
+            channels.append([day, stat["channel_type"], stat["freq"], stat["observations"],
+                             stat["duplicate_rows"], stat["valid_power_count"], distribution("power"),
+                             stat["valid_snr_count"], distribution("snr")])
+    intervals("Cross-day", daily["cross_day"])
+    lines.extend(["### Codeword increments", "",
+                  f"Gaps are eligible separations over {daily['max_gap_seconds']} s. "
+                  "Suppressed boundaries can conceal gaps. Valid seconds cover complete comparisons only."])
+    _table(lines, ["Dates", "Pairs", "Suppressed", "Rejected", "Valid", "Valid s", "Received",
+                   "Correctable", "Uncorrectable", "Gaps"], rows)
+    if gaps:
+        _table(lines, ["Dates", "Gap start UTC", "Gap end UTC", "Seconds"], gaps)
+    if peaks:
+        _table(lines, ["Dates", "Start UTC", "End UTC", "Largest nonzero uncorrectable increment"], peaks)
+    lines.extend(["### Daily locked RF readings", "",
+                  "Triples show minimum / median / maximum. Missing frequencies cannot prove absence."])
+    if channels:
+        _table(lines, ["Day", "Channel", "MHz", "Observations", "Duplicate rows", "Valid power",
+                       "Power (dBmV)", "Valid SNR", "SNR (dB)"], channels)
+    else:
+        lines.extend(["", "No locked RF readings.", ""])

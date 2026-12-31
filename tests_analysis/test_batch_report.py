@@ -791,3 +791,97 @@ class BatchReportTests(unittest.TestCase):
             self.assertEqual(self.generate(self.archive(sample(0)), occurrences=True), 1)
         self.failed()
         self.assertEqual(self.status()["stage"], "verifying artifacts")
+
+    def test_daily_cli_midnight_and_unchanged_versions(self):
+        from analysis.daily_summary import daily_summary
+
+        path = self.archive(b"".join(sample(28798+i, [channel(2**60+n, i, pwr=i)],
+            ev_log_docsis="12-31 23:59:58 T3 timeout synthetic-message")
+            for i, n in enumerate((0, 10, 30, 60))))
+        args = [str(path), "--source-local", "--reference-frequencies", "387",
+                "--temp-dir", str(self.root), "--output-dir"]
+        results = []
+        for version, flags in enumerate(([], ["--occurrences"], ["--daily"]), 1):
+            self.output = self.root / str(version)
+            self.assertEqual(report.main(args + [str(self.output)] + flags), 0, self.problem.getvalue())
+            data, md = self.inspect(1, version)
+            self.assertEqual("daily" in data, version == 3)
+            self.assertEqual("daily" in data["requested_scope"], version == 3)
+            results.append(data)
+        for key in ("observations", "global_intervals", "source_intervals", "parameters", "provenance"):
+            self.assertEqual(results[0][key], results[2][key])
+        self.assertEqual(results[1]["occurrences"], results[2]["occurrences"])
+        self.assertIs(data["completed_scope"]["daily"], True)
+        direct = batch_health.analyze_batch_with_occurrences([path], temp_dir=self.root,
+                                                            source_local=True, reference=[387])
+        self.assertEqual(data["daily"], daily_summary(*direct))
+        self.assertEqual(data["daily"]["cross_day"]["codewords"]["totals"]["received_delta"], 20)
+        for text in ("Daily summaries · America/Los_Angeles", "Cross-day", "Valid s", "Daily locked RF",
+                     "2024-12-31", "2025-01-01", "Late data requires full replay"):
+            self.assertIn(text, md)
+        for image in self.output.glob("*.png"):
+            self.assertEqual(image.read_bytes(), (self.root / "1" / image.name).read_bytes())
+
+    def test_daily_sparse_gap_and_event_only_day(self):
+        path = self.archive(sample(0, ev_log_docsis="12-31 23:59:59 T3 timeout") + sample(65))
+        self.assertEqual(self.generate(path, daily=True, occurrences=True, source_local=False), 0)
+        data, md = self.inspect(0, 3)
+        before, current = data["daily"]["days"].values()
+        self.assertIsNone(before["coverage"])
+        self.assertEqual(before["resolved"]["total"], 1)
+        self.assertIsNone(current["intervals"]["codewords"]["totals"])
+        self.assertIn("Event evidence only", md)
+        self.assertIn("Gap start UTC", md)
+
+    def test_daily_empty(self):
+        self.assertEqual(self.generate(self.archive(b""), daily=True), 0)
+        data, md = self.inspect(1, 3)
+        self.assertEqual(data["daily"]["days"], {})
+        self.assertIn("No capture or resolved event days", md)
+
+    def test_daily_reject_rebound_artifacts(self):
+        path = self.archive(sample(0, [channel()]) + sample(1, [channel(103)]))
+        self.assertEqual(self.generate(path, daily=True), 0)
+        valid, _ = self.inspect(1, 3)
+        day = ("daily", "days", "2025-01-01")
+        for keys, value in (
+                (("schema_version",), 2), (("completed_scope", "daily"), 1),
+                (("daily", "reference"), {}), (("daily", "batch_id"), "a"*64),
+                (("daily", "timezone"), "Asia/Tokyo"), (("daily", "cross_day"), None),
+                (day + ("intervals", "codewords", "valid_seconds"), "2"),
+                (day + ("intervals", "codewords", "totals", "received_delta"), 3.0),
+                (day + ("rf", 0, "observations"), 3), (day + ("resolved", "total"), 1),
+                (day + ("coverage", "points"), 4)):
+            with self.subTest(keys=keys):
+                data = json.loads(report.json_bytes(valid))
+                target = data
+                for key in keys[:-1]:
+                    target = target[key]
+                target[keys[-1]] = value
+                self.reject_rebound_summary(data)
+
+    def test_daily_failure_blocks_publication(self):
+        path = self.archive(sample(0))
+        for i, (module, fn) in enumerate(((report, "project_daily"), (report.batch_markdown, "_daily"),
+                                          (report, "validate_daily"))):
+            self.output = self.root / str(i)
+            with patch.object(module, fn, side_effect=ValueError("synthetic-message")) as fault:
+                self.assertEqual(self.generate(path, daily=True), 1)
+                fault.assert_called_once()
+            self.failed()
+            self.assertIs(self.status()["requested_scope"]["daily"], True)
+
+    def test_daily_serialized_boundary_required_before_commit(self):
+        original = report.json_bytes
+
+        def corrupt(data):
+            if "daily" in data:
+                data["daily"]["cross_day"]["codewords"]["valid_seconds"] = "0"
+            return original(data)
+
+        path = self.archive(sample(MIDNIGHT - 1, [channel()], seq=1))
+        next_day = self.archive(sample(MIDNIGHT, [channel(105)], seq=2), day=1)
+        with patch.object(report, "json_bytes", corrupt):
+            self.assertEqual(self.generate(path, next_day, daily=True), 1)
+        self.failed()
+        self.assertEqual(self.status()["stage"], "verifying artifacts")

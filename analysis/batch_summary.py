@@ -20,6 +20,7 @@ from .source_projection import SourceKey
 SCHEMA = "uci-monitor.batch-health"
 VERSION = 1
 OCCURRENCE_VERSION = 2
+DAILY_VERSION = 3
 
 
 def _frequencies(mapping):
@@ -84,7 +85,7 @@ def _intervals(domain):
                 transitions=dict(transitions, channels=_channels(transitions["channels"])))
 
 
-def summary(result, run_id, scope, evidence, *, occurrences=None):
+def summary(result, run_id, scope, evidence, *, occurrences=None, daily=None):
     observations = result["observations"]
     rf = observations["rf"]
     local = None
@@ -94,6 +95,9 @@ def summary(result, run_id, scope, evidence, *, occurrences=None):
                  for source, domain in result["source_intervals"].items()]
     extra = {} if occurrences is None else {"occurrences": occurrences}
     version = OCCURRENCE_VERSION if extra else VERSION
+    if daily is not None:
+        extra["daily"] = daily
+        version = DAILY_VERSION
     return encode(dict(
         result, **extra, schema=SCHEMA, schema_version=version, run_id=run_id,
         requested_scope=scope, completed_scope=scope,

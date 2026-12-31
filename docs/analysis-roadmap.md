@@ -24,7 +24,9 @@ processing remains deferred.
 
 **[Increment 4A daily summaries](analysis.md#increment-4a-daily-summaries) · ACCEPTED WITH QUALIFICATIONS.**
 The private projection uses full batch replay and separates cross-day
-intervals. Longitudinal comparisons remain deferred.
+intervals. [4B daily reporting](analysis.md#increment-4b-daily-reporting)
+is **ACCEPTED WITH QUALIFICATIONS**. Explicit `--daily` selects version 3 and includes
+occurrences. Longitudinal comparisons remain deferred.
 Rates and cross-batch totals remain deferred.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.

@@ -1,10 +1,13 @@
 """Private daily projection of one verified batch. No file or publication side effects."""
 
 from collections import Counter, defaultdict
+from decimal import Decimal
+import json
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from .batch_health import Candidate, Point
 from .batch_intervals import CounterTotals
 from .batch_summary import encode
 from .codeword_errors import DELTAS
@@ -48,7 +51,11 @@ def _intervals(rows, max_gap):
 
 def daily_summary(health, evidence):
     """Pass the unchanged pair from analyze_batch_with_occurrences. Use global pairs only."""
-    projection = project_occurrences(health, evidence)
+    return project_daily(health, project_occurrences(health, evidence))
+
+
+def project_daily(health, projection):
+    """Share the already finalized occurrence projection with the batch report."""
     zone = ZoneInfo(projection["timezone"])
     obs = health["observations"]
     radio = obs["rf"]
@@ -99,3 +106,42 @@ def daily_summary(health, evidence):
                        reference=radio["reference"], days=days, cross_day=boundary,
                        batch_occurrences={k: v for k, v in projection.items()
                                           if k not in ("observation_days", "resolved_days")}))
+
+
+def validate_daily(report):
+    """Rebuild the daily partition from serialized global evidence, without archive access."""
+    obs = report["observations"]
+    settings = report["parameters"]
+    domain = report["global_intervals"]
+    radio = obs["rf"]
+    points = [Point(**dict(row, stamp=pd.Timestamp(row["stamp"]).as_unit("ns")))
+              for row in obs["points"]]
+    pairs = []
+    for i, row in enumerate(domain["pairs"]):
+        if (type(row["left"]) is not int or type(row["right"]) is not int
+                or (row["left"], row["right"]) != (i, i + 1)):
+            raise ValueError("Invalid daily interval endpoints")
+        left, right = points[i], points[i + 1]
+        seconds = Decimal(right.stamp.value - left.stamp.value) / 1_000_000_000
+        if row["seconds"] != str(seconds):
+            raise ValueError("Invalid daily interval duration")
+        pairs.append(Candidate(**dict(row, left=left, right=right, seconds=seconds)))
+    if len(pairs) != max(0, len(points) - 1):
+        raise ValueError("Incomplete daily intervals")
+
+    readings = []
+    for row in radio["readings"]:
+        if type(row["snapshot"]) is not int or not 0 <= row["snapshot"] < len(points):
+            raise ValueError("Invalid daily RF position")
+        readings.append(dict(row, freq=Decimal(row["freq"])))
+    cw = domain["codewords"]
+    complete = dict(cw["complete"], valid_seconds=Decimal(cw["complete"]["valid_seconds"]))
+    health = dict(provenance=report["provenance"],
+                  observations=dict(points=points, rf=dict(radio, readings=readings)),
+                  parameters=dict(settings, max_gap_seconds=Decimal(settings["max_gap_seconds"])),
+                  global_intervals=dict(domain, pairs=pairs, codewords=dict(cw, complete=complete)))
+    expected = project_daily(health, report["occurrences"])
+    # JSON comparison distinguishes bool, integer, float and signed zero.
+    if json.dumps(expected, sort_keys=True, allow_nan=False) != json.dumps(
+            report["daily"], sort_keys=True, allow_nan=False):
+        raise ValueError("Inconsistent daily partition")

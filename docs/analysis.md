@@ -529,7 +529,7 @@ describes only its own projection. Keep it separate from all other totals.
     [--expected-range FIRST LAST] [--timezone ZONE]
     [--max-gap-seconds SECONDS] [--capacity LINES]
     [--reference-frequencies MHz[,MHz...]] [--slot-inventory FILE]
-    [--source-local] [--occurrences]
+    [--source-local] [--occurrences] [--daily]
 ```
 
 Supply [canonical inputs](#explicit-archive-preparation) individually.
@@ -679,6 +679,95 @@ deployment, storage or runtime inputs changed.
 |---|---|
 | `analysis/daily_summary.py` | `7c3920353f7d14e214c91a5705f8bc4268326322da708fd6259cf715245008a0` |
 | `tests_analysis/test_daily_summary.py` | `4bf3fec71711b18d124f43ebc0602a43eb3b50715c7f4ece8ef7bfc97a58665a` |
+
+### Increment 4B daily reporting
+
+**ACCEPTED WITH QUALIFICATIONS** from `8c92a9d7dde637451b37a05250e96adccb336ffa`.
+The operator accepted 4B following independent ChatGPT review of the tracked
+source diff and both synthetic Markdown reports.
+
+ChatGPT reconstructed `analysis/daily_summary.py` from the accepted 4A
+source and supplied 4B diff. Both the baseline and candidate SHA-256
+fingerprints matched exactly. Candidate syntax passed. ChatGPT confirmed
+all six new integration test methods and independently reconciled the
+displayed daily and global measurements in the overlap and Pacific midnight
+reports, including cross-day increments, valid durations, occurrence
+attribution and coverage. Review identified no blocking correctness or
+presentation defects. ChatGPT did not independently verify the other four
+modified Python files’ full-file fingerprints or the figure bytes.
+
+Codex executed the regression and artifact checks recorded below. Closeout
+confirmed the recorded source and manifest fingerprints without rerunning
+tests. Observations may cover only part of a day. Historical scalability
+remains unqualified and longitudinal reporting remains deferred.
+
+For the synthetic example above, use a fresh output directory.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -m analysis.batch_report \
+  "$work/inputs/inform-2025-01-01.jsonl.gz" "$work/inputs/inform-2025-01-01.late.jsonl" \
+  --temp-dir "$work" --output-dir "$work/daily" --timezone UTC --capacity 3 \
+  --slot-inventory "$work/inputs/slots.json" --source-local --daily
+```
+
+| Options | Summary and manifest version | Scope |
+|---|---:|---|
+| Default | 1 | Batch health |
+| `--occurrences` | 2 | Adds batch occurrence evidence |
+| `--daily` with or without `--occurrences` | 3 | Adds both `occurrences: true` and `daily: true` |
+
+Version 3 embeds the [4A projection](#increment-4a-daily-summaries) in
+`daily` alongside the unchanged occurrence section. Use `days` for local
+capture and event dates, `cross_day` for comparisons crossing dates and
+`batch_occurrences` for batch qualifications. Complete-reference valid
+seconds measure accepted comparisons only. Gap and peak windows are UTC.
+The Markdown tables round RF figures for display. JSON retains the full
+distributions. Source-local intervals never add to global daily totals.
+Figures keep their original sighting semantics.
+
+The same private artifact inventory and atomic completion checks apply.
+Validation reconstructs the daily projection from retained global rows,
+parameters and occurrence evidence and checks typed JSON equality before
+publication and during readback. This costs additional memory and computation.
+Use matching analytical dependencies and timezone rules for verification.
+It cannot establish original archive authenticity or reconstruct private
+clock and membership evidence. Recompute the selection after late inputs.
+Keep the batch ID, report run ID, reference and configuration with results.
+No historical scalability or cross-day trend qualification follows.
+
+#### 4B synthetic verification by Codex
+
+Python 3.15.3 in the project environments with a temporary Matplotlib cache.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest -v tests_analysis.test_batch_report tests_analysis.test_daily_summary
+.venv/bin/python -m unittest discover -s tests -v
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
+```
+
+Focused tests passed 52/52 in 12.744 s. Application and deployment passed
+1,158/1,158 in 3.596 s with 31 expected synthetic warnings.
+Analytical discovery passed 480/480 in 86.448 s (474 prior plus six new
+integration tests). Neither suite had failures, errors or skips.
+The separate native runner is unaffected by offline reporting changes.
+Its dependencies, storage and deployment interfaces and runtime did not change.
+
+Both untracked synthetic reports passed retained verification. Visual review
+covered RF, global and source-local figures. Identical inputs produced
+byte-identical v1 and v3 figures. In the Pacific midnight example, the two
+dates contributed 100 and 300 received codewords with 10 and 30 valid
+seconds. The crossing added 100 over 10 seconds. The three uncorrectable
+increments were 1, 5 and 4 respectively. Three long separations were excluded.
+
+| Candidate file | SHA-256 |
+|---|---|
+| `analysis/batch_report.py` | `75e6b713f52e22bb1a18ca5134311b05d7d36f9573a568af6b450e3a290c74d8` |
+| `analysis/batch_summary.py` | `1c86444537775cc6f8a823fd846042c982490a77d89f2e9f76ca12c248808ad1` |
+| `analysis/batch_markdown.py` | `68c9003964f3222ffbe8c4fc697daa2e9b9099c8914d14c90e400400a4eec680` |
+| `analysis/daily_summary.py` | `34174f1561c89194108587fcbc9e961d83a89bc51a74eb33e55ecabd78bd5ca5` |
+| `tests_analysis/test_batch_report.py` | `a8edfb9a2f84bd0f0cafdb56cf997e6426802289a33262ad217b83cc3740d0d5` |
+| `review-4b/overlap/report-status.json` | `7beb0ecd803c3daebcf5201964b932554c478fed99d745e483d69d5b2b0ed741` |
+| `review-4b/pacific-midnight/report-status.json` | `cb00b03f0a576727a756520ca4e2fbc51a86982d27bc94e5497854197fc3a82e` |
 
 ### Batch schema and completion
 
