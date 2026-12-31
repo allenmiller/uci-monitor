@@ -23,16 +23,26 @@ reconstruct missing versus invalid device-clock counts.
 versus full replay equivalence. It has not started.
 No further historical execution is authorized.
 
+### December 30 commissioning results
+
+**24-hour provisional collection PASS.** The operator reported 3,905 records,
+75,210,343 bytes and zero failures. Together with the three earlier trials
+the verified archive totaled 6,189 records and 119,153,153 bytes. SHA-256
+checksums matched an independent backup. The separate post-upgrade
+compatibility check subsequently collected 10 records (189,920 bytes)
+in 221.9 seconds with zero failures. It is outside those backup totals.
+
+[Hardware results](lagrange-hardware.md#december-30-commissioning) include
+ten-minute RTC retention, qualified boot media migration and a bounded UPS
+trial. Permanent unattended collection, reconnect, native A1, storage
+durability, full UPS endurance and automatic low-battery shutdown remain
+open. SSD H3 destructive execution remains on HOLD.
+
 ### December 29 commissioning checkpoint
 
-**24-hour provisional collection in progress.** The operator reported a
-successful start on December 29, 2026 at 09:59:33 PST and confirmed initial
-records. Expected completion is December 30 at 09:59 PST. The transient
-service uses synchronized writes with reconnection and restart disabled.
-Solstice collection is stopped and its SSH session disconnected.
-
-[Completed Lagrange trials](lagrange-readiness.md) reported by the operator,
-excluding the current run.
+The 24-hour run started at 09:59:33 PST with synchronized writes, reconnect
+and automatic restart disabled and Solstice stopped. See December 30 above
+for closeout. Earlier [collection trials](lagrange-readiness.md) follow.
 
 | Trial | Result | Elapsed seconds | Records | Bytes |
 |---|---|---:|---:|---:|

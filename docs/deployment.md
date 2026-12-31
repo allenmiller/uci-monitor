@@ -42,15 +42,15 @@ clock accuracy guarantee nor a holdover bound.
 ## Hardware and resilience plan
 
 The selections below include the December 19 nondestructive inventory and
-the [December 24–27 hardware checkpoints](lagrange-hardware.md). Lagrange runs
+the [December 24–30 hardware checkpoints](lagrange-hardware.md). Lagrange runs
 headless over SSH. [Hardware commissioning](deployment-validation.md#hardware-commissioning)
 and failover validation remain pending.
 
 | Component | Selection | Status |
 |---|---|---|
 | Computer | Raspberry Pi 4 Model B Rev 1.5, 4 GB | Existing |
-| Boot storage | Original 32 GB microSD, 16 GB recovery card | Original restored after [independent recovery without the SSD](lagrange-hardware.md#december-27-independent-recovery) passed with qualifications |
-| RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Ordered |
+| Boot storage | SanDisk High Endurance 64 GB microSD | [Migration accepted with qualifications](lagrange-hardware.md#december-30-commissioning). Original 32 GB preserved. 16 GB [independent recovery without the SSD](lagrange-hardware.md#december-27-independent-recovery) passed with qualifications |
+| RTC | Adafruit PiRTC DS3231, product 4282, $15.95 | Installed. Ten-minute unpowered retention passed with NTP disabled |
 | Telemetry SSD | Crucial BX500 240 GB, CT240BX500SSD1 | Nondestructive characterization complete, unmounted |
 | USB 3 SATA adapter | StarTech USB3S2SAT3CB | 5 Gbps UAS, explicit SAT for SMART |
 | UPS | CyberPower CST1500SUC, 1500 VA / 900 W | Local NUT and Home Assistant telemetry operating |

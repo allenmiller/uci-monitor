@@ -422,3 +422,32 @@ The private lab index `checksums/lagrange-hardware-01.sha256` covers
 five verified manifests and 126 files across inventory, the connection
 hold, identification, headless selection and SMART inspection. Keep the
 scripts, raw reports, checksums and unique hardware identifiers private.
+
+## December 30 commissioning
+
+Operator-reported results, December 30, 2026.
+
+- **RTC PASS for ten minutes.** The installed Adafruit DS3231 retained
+  time through ten minutes without external power with NTP disabled.
+  System time matched Solstice at the displayed one-second resolution.
+  Long-term drift, battery health and bounded startup error remain open.
+- **Cooling.** The fan moved to 3.3 V on physical pins 17 and 20. Ten
+  readings peaked at 44.3 °C with no throttling flags. Sustained load
+  and thermal margin remain unqualified.
+- **Boot migration accepted with qualifications.** The SanDisk High
+  Endurance 64 GB microSD matched the original root partition and pre-boot
+  region byte for byte at comparison. The whole-disk checksum differed
+  only in FAT32, consistent with macOS mounting. The cause is unproven.
+  The original card is labelled and preserved. Expanded root has 48 GiB
+  available. Endurance and independent qualification of the second card
+  remain open.
+- **UPS transfer and approximately 16 minutes of operation passed.**
+  Charge fell from 100% to 87%. All 1,153 pings returned. Streaming and
+  network operation continued without observed interruption. Cabling was
+  reorganized and infrastructure restarted successfully. Full endurance
+  and automatic low-battery shutdown remain unverified.
+
+The separate gateway compatibility trial is recorded in
+[project status](project-status.md#december-30-commissioning-results).
+All ten native cases remain NOT_RUN. SSD H3 destructive testing stays
+on HOLD. Permanent unattended operation remains unaccepted.
