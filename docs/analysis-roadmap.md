@@ -22,9 +22,9 @@ Each revised selection uses full replay. The private comparison separates
 logical revisions from representation and coverage changes. Persistent
 processing remains deferred.
 
-**Next planned activity · Increment 4** covers daily and longitudinal
-summaries with explicit reporting zones, coverage and late-data revisions.
-It has not started.
+**[Increment 4A daily summaries](analysis.md#increment-4a-daily-summaries) · ACCEPTED WITH QUALIFICATIONS.**
+The private projection uses full batch replay and separates cross-day
+intervals. Longitudinal comparisons remain deferred.
 Rates and cross-batch totals remain deferred.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.

@@ -596,6 +596,90 @@ An explicit reference selects frequencies without asserting inventory
 completeness. Without verified complete downstream tables or an explicit
 reference, counter measurements are unavailable.
 
+### Increment 4A daily summaries
+
+**ACCEPTED WITH QUALIFICATIONS.** The operator accepted 4A following
+independent ChatGPT source review. Both reconstructed SHA-256 fingerprints
+matched the values below, both Python files passed syntax verification and
+all eight synthetic test methods were present. The review identified no
+blocking analytical correctness defects.
+
+Codex executed the focused and regression suites recorded below before
+review. Closeout verified the starting HEAD and both fingerprints without
+rerunning tests. Acceptance covers the private in-memory interface. Report
+integration, longitudinal trends, event rates and historical validation
+remain deferred.
+
+The [daily projection](../analysis/daily_summary.py)
+takes the unchanged verified pair from one offline selection. For example,
+use the synthetic gzip base and supplement from the example above.
+
+```python
+from analysis.batch_health import analyze_batch_with_occurrences
+from analysis.daily_summary import daily_summary
+
+pair = analyze_batch_with_occurrences(
+    [base_gzip, supplement], zone="UTC", reference=[387, 393], capacity=3)
+daily = daily_summary(*pair)
+for date, day in daily["days"].items():
+    if day["coverage"] is None:
+        continue
+    intervals = day["intervals"]
+    print(date, day["coverage"]["points"], day["resolved"]["total"],
+          len(intervals["long_separations"]), intervals["codewords"]["totals"])
+```
+
+Keep the result private with the batch provenance and settings. The library
+returns JSON-compatible values without publishing files or changing either
+batch report version. A changed selection requires full replay and a fresh
+projection. Use [3F.1](analysis-occurrences.md#increment-3f1-batch-revisions)
+to compare revisions. A late conflict can remove an entire event day.
+
+- Dates use the configured zone. RF and snapshot coverage use capture time.
+  Resolved candidates use reconstructed event time, counted once across the
+  entire batch. Ambiguous candidates, exclusions and carry-in totals stay
+  in `batch_occurrences`. Event-only dates have null capture coverage,
+  RF and intervals. Dates missing from the sparse result have neither
+  observations nor attributed candidates. No day implies continuous coverage.
+- Compare RF by channel type and exact MHz. Review locked-row sample counts,
+  duplicate rows and valid power and SNR counts before comparing distributions.
+  A missing frequency cannot establish absence. The codeword reference is
+  fixed across this selection. Derived references can change on revision.
+- Global acquisition neighbors contribute to a day only when both endpoints
+  fall on it. `cross_day` holds the others, including suppressed boundaries.
+  No splitting, interpolation or source-local addition occurs. For example,
+  daily received increments 10 and 30 with 20 across midnight reconcile to
+  60. Only complete-reference comparisons contribute to totals. Null totals
+  indicate no valid comparison. A measured zero is retained.
+- For closer inspection use UTC bounds of `long_separations` and
+  `largest_uncorrectable_burst` alongside rejection and suppression counts.
+  The peak is the largest complete increment, even if zero. Long separations
+  use eligible pairs over the configured limit. Suppressed boundaries can
+  hide gaps. Neither metric establishes outages, loss or causation.
+
+[Synthetic verification](../tests_analysis/test_daily_summary.py) on
+`5709f53160b12ae9ed9bd303d333f04fe486f870` used Python 3.15.3 with the
+existing analysis environment and a temporary Matplotlib cache.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest -v tests_analysis.test_daily_summary
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
+```
+
+The initial fold fixture placed a local midnight entry hours ahead of its
+device clock. The resolver correctly withheld it. Correcting the synthetic
+capture time and adding a missing-RF case gave 8/8 focused passes in 0.293 s.
+Analytical discovery passed 474/474 in 84.583 s (466 prior plus eight new)
+with no failures, errors or skips.
+Application and deployment discovery and native runner checks were omitted
+for this isolated analytical consumer. No shared fixtures, rendering,
+deployment, storage or runtime inputs changed.
+
+| Input | SHA-256 |
+|---|---|
+| `analysis/daily_summary.py` | `7c3920353f7d14e214c91a5705f8bc4268326322da708fd6259cf715245008a0` |
+| `tests_analysis/test_daily_summary.py` | `4bf3fec71711b18d124f43ebc0602a43eb3b50715c7f4ece8ef7bfc97a58665a` |
+
 ### Batch schema and completion
 
 The [JSON schema](../analysis/batch_summary.py) uses `schema` =
