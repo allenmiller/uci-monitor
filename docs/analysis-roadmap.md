@@ -17,8 +17,14 @@ Version 1 remains the default. Opt-in version 2 separates sightings,
 candidate event days and capture coverage. The report cannot independently
 reconstruct missing versus invalid device-clock counts.
 
-**Next planned activity · Increment 3F** covers batch revisions and staged
-versus full replay equivalence. It has not started.
+**[3F.1 batch revisions](analysis-occurrences.md#increment-3f1-batch-revisions) · ACCEPTED WITH QUALIFICATIONS.**
+Each revised selection uses full replay. The private comparison separates
+logical revisions from representation and coverage changes. Persistent
+processing remains deferred.
+
+**Next planned activity · Increment 4** covers daily and longitudinal
+summaries with explicit reporting zones, coverage and late-data revisions.
+It has not started.
 Rates and cross-batch totals remain deferred.
 These increments use offline data and are independent of Lagrange
 deployment and the remaining native acceptance cases.
@@ -85,7 +91,7 @@ completes the accepted replay work. The single-file report remains available.
 |---|---|
 | 1. Frozen-window report | **Accepted and closed on December 26.** One invocation creates a coverage-qualified connection-health report, two figures and a completion record. Synthetic and historical verification passed. [Acceptance record](#first-implementation-increment--frozen-window-connection-health-report) |
 | 2. Deterministic multi-archive replay | **Increment 2.2 closed with qualifications.** Reconcile explicit frozen bases, equivalent copies and supplements, retain provenance and qualify continuity before computing intervals. Synthetic coverage includes rollover, redundant and conflicting copies and late arrivals. The [historical check](analysis-integration.md#historical-acceptance-gate) validates global suppression and separate local measurements in one window. |
-| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** [3D closed with qualifications](analysis-historical-3d.md#operator-acceptance). 3E closed with qualifications. 3F is next. |
+| 3. Batch DOCSIS occurrence reconciliation | **3A, 3B.1, [3C.1](analysis-occurrences.md#increment-3c1-checkpoint), [3C.2](analysis-occurrences.md#increment-3c2-verified-replay-integration) and [3C.3](analysis-occurrences.md#increment-3c3-integrated-verification) accepted with qualifications.** [3D closed with qualifications](analysis-historical-3d.md#operator-acceptance). 3E closed with qualifications. 3F.1 accepted with qualifications. |
 | 4. Daily and longitudinal summaries | Use replay and batch-deduplicated occurrences, with one explicit reporting zone or UTC, coverage per bucket and a report revision for newly incorporated late records. Establish references from reviewed baseline windows. Add linked incident views at minute and hourly scales, with profiles and trend comparisons only where comparable. Replays of the same input produce stable summaries. Partial days and changed reference populations remain visible. |
 | 5. Persistent normalized analytical state | Carry forward batch observation provenance and event identity, then define durable checkpoints and late-data revisions. Keep derived state rebuildable and versioned. Require rerun idempotence and equivalence to batch replay on retained archives. Evaluate a local normalized store when queries, volume and correction behavior justify one. |
 | 6. Historical external-source correlation | Import a bounded, authorized static gateway CEF or probe extract separately. Preserve event, receipt and measurement-window times where available. Accept aligned, offset and missing-source fixtures. Reconstruct the recorded Incident 001 ordering with explicit uncertainty and plausible alternative explanations. Offline correlation can proceed in parallel with persistent state if both reuse a frozen time/provenance contract. |

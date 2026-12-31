@@ -19,8 +19,14 @@ Version 1 remains the default. Opt-in version 2 separates sightings,
 candidate event days and capture coverage. The report cannot independently
 reconstruct missing versus invalid device-clock counts.
 
-**Next planned activity · Increment 3F** covers batch revisions and staged
-versus full replay equivalence. It has not started.
+**[3F.1 batch revisions](analysis-occurrences.md#increment-3f1-batch-revisions) · ACCEPTED WITH QUALIFICATIONS.**
+Each revised selection uses full replay. The private comparison separates
+logical revisions from representation and coverage changes. Persistent
+processing remains deferred.
+
+**Next planned activity · Increment 4** covers daily and longitudinal
+summaries with explicit reporting zones, coverage and late-data revisions.
+It has not started.
 No further historical execution is authorized.
 
 ### December 30 commissioning results

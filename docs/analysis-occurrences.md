@@ -1151,6 +1151,81 @@ carry-in remain independent. Missing and invalid device-clock counts can
 only be bounded from the report. Late inputs can revise counts. No event
 rates, persistent identities or cross-batch totals are accepted.
 
+## Increment 3F.1 batch revisions
+
+**ACCEPTED WITH QUALIFICATIONS** on baseline `6e873549e1ffac820845d58583f3eaaf4fe7e888`.
+The operator accepted 3F.1 following independent ChatGPT source review.
+Both reconstructed Python SHA-256 fingerprints matched the recorded values.
+Both files passed syntax verification and all six synthetic test methods
+were present. Review identified no blocking correctness defects.
+
+Codex executed the focused and analytical suites recorded below before
+review. Independent review covered source and syntax. No tests were rerun
+at closeout. Every revision still requires full replay of trusted inputs.
+Historical scalability remains unqualified and no persistent event identity
+is established.
+
+Use [compare_revisions](../analysis/batch_revision.py) with two unchanged,
+verified in-memory results in one analytical environment. Supply the complete
+selection at each stage. Preserve earlier results as separate snapshots.
+
+```python
+from analysis.batch_health import analyze_batch_with_occurrences
+from analysis.batch_revision import compare_revisions
+
+previous = analyze_batch_with_occurrences([base_gzip], **settings)
+current = analyze_batch_with_occurrences([base_gzip, supplement], **settings)
+changes = compare_revisions(previous, current)
+```
+
+- Match sources by UTC archive day and role. Added or removed sources and
+  changed decompressed lengths or digests revise the batch, including a
+  changed ignored suffix. Cross-check that decision against replay's batch IDs.
+  Equivalent plain/gzip copies and physical metadata changes can alter
+  provenance alone. Coverage requests are tracked separately.
+- Require matching analysis settings, local scope and occurrence policies.
+  Unchanged logical content must reproduce exact detached occurrence evidence
+  and projection. The caller supplies trusted pairs from the same code,
+  dependencies and timezone rules. This interface cannot authenticate saved
+  JSON or establish that a replacement is an append-only extension.
+- Signed differences count sightings by disposition and resolved, ambiguous
+  and total candidates. A keyed duplicate can change the batch ID with zero
+  count change. An earlier capture can move thresholds without changing
+  multiplicity. A late conflict can withdraw an entire contribution. Consult
+  each full result for revised times, coverage and day attribution. Never
+  match family references or point indexes across revisions.
+- Recompute from scratch even after a missed stage. Reject failed replay
+  before comparing. Existing report versions and atomic completion remain
+  unchanged. The private comparison has no publication path. No persistent
+  identity, checkpoint store, incremental algorithm or rates are introduced.
+
+### Synthetic verification
+
+[Six cases](../tests_analysis/test_batch_revision.py) compare hand expectations
+with staged full replays and a fresh final replay, including reversed selection
+order. For identical final inputs the tests compare detached results and both
+summary versions with a fixed synthetic run ID. Physical provenance may differ
+when files are replaced. This establishes no incremental performance or
+historical scalability claim.
+
+```bash
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest -v tests_analysis.test_batch_revision
+MPLBACKEND=Agg .venv-analysis/bin/python -W error::UserWarning -m unittest discover -s tests_analysis -v
+```
+
+Python 3.15.3 in the analysis environment with a temporary Matplotlib cache.
+Codex focused checks passed 6/6 in 0.371 s. Analytical discovery passed 466/466
+in 82.815 s (460 existing plus six new), with no failures, errors or skips.
+The new private consumer has no
+application or deployment callers. No shared fixtures, runtime, storage,
+runner interfaces or rendering changed. Application and deployment discovery
+and native runner checks were omitted for this isolated candidate.
+
+| Input | SHA-256 |
+|---|---|
+| `analysis/batch_revision.py` | `5dd1817167d92a860488f1f68b447f6ea825e0c80e9ac15ffd890d80c2806aa2` |
+| `tests_analysis/test_batch_revision.py` | `a9de0535e3684b93a91bfda83e2e9efce974b3d1fadeeb57ea8bcca2280ea2ac` |
+
 ## Implementation and decision gates
 
 | Stage | Deliverable and gate |
@@ -1160,7 +1235,7 @@ rates, persistent identities or cross-batch totals are accepted.
 | 3C | **Closed with qualifications.** The [approved design](#increment-3c-design) covers [3C.1](#increment-3c1-checkpoint), [3C.2](#increment-3c2-verified-replay-integration) and [3C.3](#increment-3c3-integrated-verification), each accepted with qualifications. |
 | 3D | **[Closed with qualifications](analysis-historical-3d.md#operator-acceptance).** Both attended selections accepted. Further execution requires separate authorization. |
 | 3E | **[Accepted with qualifications and closed](#increment-3e-acceptance).** Defer rates pending a defensible denominator. |
-| 3F | **Next, not started.** Specify batch revisions and staged versus full replay equivalence before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
+| 3F | **3F.1 accepted with qualifications.** Compare revisions using full replay at each stage before persistent processing. Late evidence can revise counts and earliest capture evidence. No cross-batch identity guarantee. |
 
 Later stages require separate authorization. Storage selection, live
 processing, external ingestion, dashboards and alert delivery remain outside
